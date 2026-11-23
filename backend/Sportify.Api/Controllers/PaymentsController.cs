@@ -4,7 +4,6 @@ using System.Security.Claims;
 using Sportify.Application.DTOs.Common;
 using Sportify.Application.DTOs.Payments;
 using Sportify.Application.Interfaces;
-using Sportify.Application.Security;
 
 namespace Sportify.Api.Controllers;
 
@@ -21,7 +20,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PagedResult<PaymentDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] PaginationParams pagination)
     {
@@ -30,7 +29,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpGet("summary")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PaymentSummaryDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSummary()
     {
@@ -39,11 +38,44 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpGet("options")]
-    [Authorize(Roles = "CONTADOR,ADMIN")]
+    [Authorize(Roles = "CONTADOR,ADMIN,Admin")]
     public async Task<IActionResult> GetOptions()
     {
         var options = await _paymentService.GetOptionsAsync();
         return Ok(options);
+    }
+
+    /// <summary>
+    /// Consulta la Cartera en Mora (Deudas acumulables sin recargos y bandera AutorizadoEntrenarEnMora).
+    /// Visible para ADMIN, CONTADOR y el propio MIEMBRO.
+    /// </summary>
+    [HttpGet("overdue-portfolio")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR,MIEMBRO")]
+    public async Task<IActionResult> GetOverduePortfolio([FromQuery] int? usuarioId = null)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                       ?? User.FindFirst("sub")?.Value;
+        int.TryParse(userIdClaim, out var currentUserId);
+
+        var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
+        var effectiveUserId = isStaff ? usuarioId : currentUserId;
+
+        var portfolio = await _paymentService.GetOverduePortfolioAsync(effectiveUserId);
+        return Ok(portfolio);
+    }
+
+    /// <summary>
+    /// Autoriza o revoca que un deportista en mora pueda seguir entrenando (y mantenga activo su Carnet QR).
+    /// Exclusivo de ADMIN y CONTADOR.
+    /// </summary>
+    [HttpPatch("overdue-portfolio/{usuarioId:int}/authorize-training")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    public async Task<IActionResult> AuthorizeOverdueTraining(
+        int usuarioId,
+        [FromBody] AuthorizeOverdueTrainingDto dto)
+    {
+        var updated = await _paymentService.SetOverdueTrainingAuthorizationAsync(usuarioId, dto.AutorizadoEntrenarEnMora);
+        return Ok(updated);
     }
 
     [HttpPost]
@@ -59,9 +91,9 @@ public class PaymentsController : ControllerBase
         var payment = await _paymentService.CreateAsync(userId, dto);
         return CreatedAtAction(nameof(GetAll), payment);
     }
-    
+
     [HttpPost("manual")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
     public async Task<IActionResult> ManualRegister([FromBody] ManualPaymentDto dto)
     {
         var aprobadorIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -74,21 +106,15 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPost("manual-with-receipt")]
-    [Authorize(Roles = "MIEMBRO,CONTADOR,ADMIN")]
-    [RequestSizeLimit(FileUploadValidator.MaxRequestBodyBytes)]
+    [Authorize(Roles = "MIEMBRO,CONTADOR,ADMIN,Admin")]
     public async Task<IActionResult> ManualWithReceipt([FromForm] ManualPaymentWithReceiptDto dto)
     {
-        var fileValidation = FileUploadValidator.Validate(dto.Archivo);
-        if (!fileValidation.IsValid)
-            return BadRequest(new { message = fileValidation.ErrorMessage });
-
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                        ?? User.FindFirst("sub")?.Value;
         if (!int.TryParse(userIdClaim, out var currentUserId))
             return Unauthorized();
 
-        // Bloquear manipulación de UsuarioId cuando quien invoca es un MIEMBRO
-        var isStaff = User.IsInRole("ADMIN") || User.IsInRole("CONTADOR");
+        var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
         if (!isStaff || dto.UsuarioId <= 0)
         {
             dto.UsuarioId = currentUserId;
@@ -114,7 +140,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/approve")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Approve(int id)
@@ -129,7 +155,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/reject")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Reject(int id, [FromBody] RejectPaymentDto dto)

@@ -76,4 +76,21 @@ public class MembershipsController : ControllerBase
         var membership = await _membershipService.UpdateMembershipStatusAsync(id, dto);
         return Ok(membership);
     }
+
+    /// <summary>
+    /// Eliminación física definitiva de una membresía. Exclusivamente autorizada al rol ADMIN, dejando traza en AuditLog.
+    /// </summary>
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = "ADMIN,Admin")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var claimId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        int.TryParse(claimId, out var adminUserId);
+        var adminEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email") ?? "admin@sportify.com";
+
+        var deleted = await _membershipService.HardDeleteByAdminAsync(id, adminUserId, adminEmail);
+        if (!deleted) return NotFound(new { message = "Membresía no encontrada." });
+
+        return NoContent();
+    }
 }

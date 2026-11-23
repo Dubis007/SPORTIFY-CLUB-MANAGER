@@ -8,6 +8,7 @@ public class Competencia
     public DateTime FechaInicio { get; set; }
     public DateTime FechaFin { get; set; }
     public string Ubicacion { get; set; } = string.Empty;
+    public decimal CostoInscripcionCOP { get; set; } = 50_000m;
     public DateTime? EliminadoEn { get; set; } // Borrado logico
     public DateTime CreadoEn { get; set; } = DateTime.UtcNow;
 

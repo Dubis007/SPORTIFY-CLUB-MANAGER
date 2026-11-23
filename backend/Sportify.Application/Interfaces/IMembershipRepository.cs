@@ -13,4 +13,5 @@ public interface IMembershipRepository
     Task<PlanMembresia?> GetPlanByIdAsync(int planId);
     Task<Membresia> AddAsync(Membresia membresia);
     Task UpdateAsync(Membresia membresia);
+    Task HardDeleteAsync(Membresia membresia);
 }

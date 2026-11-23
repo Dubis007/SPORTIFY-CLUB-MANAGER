@@ -11,6 +11,13 @@ public interface IPaymentRepository
     Task<Pago> CreateAsync(Pago pago);
     Task UpdateAsync(Pago pago);
     Task<Membresia?> GetMembresiaByIdAsync(int membresiaId);
+    Task<Competencia?> GetCompetenciaByIdAsync(int competenciaId);
+    Task<LiquidacionMensual?> GetLiquidacionMensualAsync(int usuarioId, int year, int month);
+    Task<List<Pago>> GetApprovedPaymentsByUserAsync(int usuarioId);
+    Task<List<LiquidacionMensual>> GetLiquidacionesByUserAsync(int usuarioId);
+    Task<Usuario?> GetUserWithFinancialHistoryAsync(int usuarioId);
+    Task<List<Usuario>> GetAllMembersWithFinancialHistoryAsync();
+    Task UpdateUserAsync(Usuario usuario);
     Task<IEnumerable<Usuario>> GetMembersForOptionsAsync();
     Task<IEnumerable<Membresia>> GetMembershipsForOptionsAsync();
     Task CreateComprobanteAsync(ComprobantePago comprobante);

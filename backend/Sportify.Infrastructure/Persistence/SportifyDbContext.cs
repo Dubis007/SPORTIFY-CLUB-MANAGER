@@ -106,7 +106,7 @@ public class SportifyDbContext : DbContext
         // ─── PlanMembresia ────────────────────────────────────────────────────
         modelBuilder.Entity<PlanMembresia>(entity =>
         {
-            entity.HasKey(p => p.Id);
+            entity.HasKey(pl => pl.Id);
             entity.Property(p => p.Nombre).IsRequired().HasMaxLength(100);
             entity.Property(p => p.PrecioCOP).HasColumnType("decimal(18,2)");
         });
@@ -137,8 +137,11 @@ public class SportifyDbContext : DbContext
         // ─── Pago ─────────────────────────────────────────────────────────────
         modelBuilder.Entity<Pago>(entity =>
         {
-            entity.HasKey(p => p.Id);
+            entity.HasKey(pl => pl.Id);
             entity.Property(p => p.MontoCOP).HasColumnType("decimal(18,2)");
+            entity.Property(p => p.TipoPago).HasConversion<string>().HasMaxLength(30).HasDefaultValue(TipoPago.MENSUALIDAD_TOTAL);
+            entity.Property(p => p.DescripcionConcepto).HasMaxLength(500);
+            entity.HasOne(p => p.Competencia).WithMany().HasForeignKey(p => p.CompetenciaId).OnDelete(DeleteBehavior.NoAction);
             entity.Property(p => p.ComentarioRechazo)
                   .HasMaxLength(1000)
                   .HasConversion<NullableEncryptedStringConverter>();

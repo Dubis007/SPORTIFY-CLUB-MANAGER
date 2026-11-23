@@ -12,6 +12,12 @@ public class ManualPaymentDto
 
     public int? MembresiaId { get; set; }
 
+    public int? CompetenciaId { get; set; }
+
+    public TipoPago TipoPago { get; set; } = TipoPago.MENSUALIDAD_TOTAL;
+
+    public string? DescripcionConcepto { get; set; }
+
     [Required(ErrorMessage = "El monto es requerido")]
     [Range(1000, double.MaxValue, ErrorMessage = "El monto mínimo es de $1.000 COP")]
     public decimal MontoCOP { get; set; }
@@ -24,6 +30,12 @@ public class ManualPaymentWithReceiptDto
 
     public int? MembresiaId { get; set; }
 
+    public int? CompetenciaId { get; set; }
+
+    public TipoPago TipoPago { get; set; } = TipoPago.MENSUALIDAD_TOTAL;
+
+    public string? DescripcionConcepto { get; set; }
+
     [Required(ErrorMessage = "El monto es requerido")]
     [Range(1000, double.MaxValue, ErrorMessage = "El monto mínimo es de $1.000 COP")]
     public decimal MontoCOP { get; set; }
@@ -32,7 +44,6 @@ public class ManualPaymentWithReceiptDto
     public IFormFile Archivo { get; set; } = null!;
 }
 
-/// <summary>DTO tipado para listar opciones mínimas de miembros en formularios de pago (sin exponer credenciales).</summary>
 public class PaymentMemberOptionDto
 {
     public int Id { get; set; }
@@ -40,7 +51,6 @@ public class PaymentMemberOptionDto
     public string Apellido { get; set; } = string.Empty;
 }
 
-/// <summary>DTO tipado para listar opciones de membresías activas/pendientes en formularios de caja.</summary>
 public class PaymentMembershipOptionDto
 {
     public int Id { get; set; }
@@ -51,15 +61,37 @@ public class PaymentMembershipOptionDto
     public DateTime FechaFin { get; set; }
 }
 
-/// <summary>DTO de respuesta con los catálogos estrictamente necesarios para el formulario de pagos.</summary>
 public class PaymentOptionsDto
 {
     public IEnumerable<PaymentMemberOptionDto> Members { get; set; } = [];
     public IEnumerable<PaymentMembershipOptionDto> Memberships { get; set; } = [];
 }
 
-/// <summary>DTO de respuesta al registrar un pago con comprobante adjunto.</summary>
 public class PaymentReceiptResponseDto
 {
     public string Message { get; set; } = string.Empty;
+}
+
+/// <summary>DTO de Cartera en Mora (Deudas acumulables sin recargos ni impuestos y autorización para seguir entrenando).</summary>
+public class OverduePortfolioItemDto
+{
+    public int UsuarioId { get; set; }
+    public string NombreCompleto { get; set; } = string.Empty;
+    public string TipoDocumento { get; set; } = "CC";
+    public string NumeroDocumento { get; set; } = string.Empty;
+    public string Modalidad { get; set; } = "ESCUELA";
+    public string? Categoria { get; set; }
+    public int? MembresiaId { get; set; }
+    public string EstadoMembresia { get; set; } = string.Empty;
+    public DateTime? FechaFinMembresia { get; set; }
+    public int MesesEnMora { get; set; }
+    public decimal TotalLiquidadoSinRecargosCOP { get; set; }
+    public decimal TotalAbonadoAprobadoCOP { get; set; }
+    public decimal DeudaAcumuladaCOP { get; set; }
+    public bool AutorizadoEntrenarEnMora { get; set; }
+}
+
+public class AuthorizeOverdueTrainingDto
+{
+    public bool AutorizadoEntrenarEnMora { get; set; }
 }

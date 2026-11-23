@@ -12,4 +12,7 @@ public interface IMembershipService
 
     /// <summary>Cancela una membresía a petición de su titular; solo aplica a membresías propias activas o pendientes.</summary>
     Task<MembershipDto> CancelOwnMembershipAsync(int membershipId, int userId);
+
+    /// <summary>Elimina físicamente una membresía (exclusivo de ADMIN) conservando únicamente el registro en el Log Global de Auditoría.</summary>
+    Task<bool> HardDeleteByAdminAsync(int membershipId, int adminUserId, string adminEmail);
 }

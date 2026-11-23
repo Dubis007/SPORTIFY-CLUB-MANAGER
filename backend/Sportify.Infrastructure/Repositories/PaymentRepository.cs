@@ -26,6 +26,7 @@ public class PaymentRepository : IPaymentRepository
             .Include(p => p.Usuario)
             .Include(p => p.Comprobante)
             .Include(p => p.AprobadoPor)
+            .Include(p => p.Competencia)
             .Include(p => p.Membresia)
                 .ThenInclude(m => m!.PlanMembresia)
             .OrderByDescending(p => p.FechaPago)
@@ -53,6 +54,7 @@ public class PaymentRepository : IPaymentRepository
             .Include(p => p.Usuario)
             .Include(p => p.Comprobante)
             .Include(p => p.AprobadoPor)
+            .Include(p => p.Competencia)
             .Include(p => p.Membresia)
                 .ThenInclude(m => m!.PlanMembresia)
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -76,6 +78,66 @@ public class PaymentRepository : IPaymentRepository
         return await _context.Membresias
             .Include(m => m.PlanMembresia)
             .FirstOrDefaultAsync(m => m.Id == membresiaId);
+    }
+
+    public async Task<Competencia?> GetCompetenciaByIdAsync(int competenciaId)
+    {
+        return await _context.Competencias
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == competenciaId && c.EliminadoEn == null);
+    }
+
+    public async Task<LiquidacionMensual?> GetLiquidacionMensualAsync(int usuarioId, int year, int month)
+    {
+        return await _context.LiquidacionesMensuales
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.UsuarioId == usuarioId && l.Anio == year && l.Mes == month);
+    }
+
+    public async Task<List<Pago>> GetApprovedPaymentsByUserAsync(int usuarioId)
+    {
+        return await _context.Pagos
+            .AsNoTracking()
+            .Where(p => p.UsuarioId == usuarioId && p.Estado == EstadoPago.APROBADO)
+            .ToListAsync();
+    }
+
+    public async Task<List<LiquidacionMensual>> GetLiquidacionesByUserAsync(int usuarioId)
+    {
+        return await _context.LiquidacionesMensuales
+            .AsNoTracking()
+            .Where(l => l.UsuarioId == usuarioId)
+            .ToListAsync();
+    }
+
+    public async Task<Usuario?> GetUserWithFinancialHistoryAsync(int usuarioId)
+    {
+        return await _context.Usuarios
+            .Include(u => u.Sede)
+            .Include(u => u.Membresias)
+                .ThenInclude(m => m.PlanMembresia)
+            .Include(u => u.Pagos)
+            .FirstOrDefaultAsync(u => u.Id == usuarioId);
+    }
+
+    public async Task<List<Usuario>> GetAllMembersWithFinancialHistoryAsync()
+    {
+        return await _context.Usuarios
+            .AsNoTracking()
+            .Include(u => u.Sede)
+            .Include(u => u.UsuarioRoles)
+                .ThenInclude(ur => ur.Rol)
+            .Include(u => u.Membresias)
+                .ThenInclude(m => m.PlanMembresia)
+            .Include(u => u.Pagos)
+            .Where(u => u.Activo && u.UsuarioRoles.Any(ur => ur.Rol != null && ur.Rol.Nombre == "MIEMBRO"))
+            .ToListAsync();
+    }
+
+    public async Task UpdateUserAsync(Usuario usuario)
+    {
+        _context.Usuarios.Update(usuario);
+        await _context.SaveChangesAsync();
     }
 
     public async Task<IEnumerable<Usuario>> GetMembersForOptionsAsync()

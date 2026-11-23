@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Sportify.Application.DTOs.Competitions;
 
 public class CompetitionDto
@@ -8,14 +10,19 @@ public class CompetitionDto
     public DateTime FechaInicio { get; set; }
     public DateTime FechaFin { get; set; }
     public string Ubicacion { get; set; } = string.Empty;
+    public decimal CostoInscripcionCOP { get; set; }
     public DateTime CreadoEn { get; set; }
 }
 
 public class SaveCompetitionDto
 {
+    [Required(ErrorMessage = "El nombre de la competencia es obligatorio")]
+    [MaxLength(200)]
     public string Nombre { get; set; } = string.Empty;
+
     public string Descripcion { get; set; } = string.Empty;
     public DateTime FechaInicio { get; set; }
     public DateTime FechaFin { get; set; }
     public string Ubicacion { get; set; } = string.Empty;
+    public decimal CostoInscripcionCOP { get; set; } = 50_000m;
 }

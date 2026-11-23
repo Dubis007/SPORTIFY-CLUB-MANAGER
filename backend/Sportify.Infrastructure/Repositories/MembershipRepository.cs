@@ -81,4 +81,29 @@ public class MembershipRepository : IMembershipRepository
         _context.Membresias.Update(membresia);
         await _context.SaveChangesAsync();
     }
+
+    public async Task HardDeleteAsync(Membresia membresia)
+    {
+        var pagosAsociados = await _context.Pagos
+            .IgnoreQueryFilters()
+            .Where(p => p.MembresiaId == membresia.Id)
+            .ToListAsync();
+
+        if (pagosAsociados.Count > 0)
+        {
+            _context.Pagos.RemoveRange(pagosAsociados);
+        }
+
+        var liquidacionesAsociadas = await _context.LiquidacionesMensuales
+            .Where(l => l.MembresiaId == membresia.Id)
+            .ToListAsync();
+
+        if (liquidacionesAsociadas.Count > 0)
+        {
+            _context.LiquidacionesMensuales.RemoveRange(liquidacionesAsociadas);
+        }
+
+        _context.Membresias.Remove(membresia);
+        await _context.SaveChangesAsync();
+    }
 }

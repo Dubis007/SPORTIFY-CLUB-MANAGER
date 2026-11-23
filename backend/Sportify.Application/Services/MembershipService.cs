@@ -1,17 +1,21 @@
+using Sportify.Application.DTOs.Audit;
 using Sportify.Application.DTOs.Memberships;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
 public class MembershipService : IMembershipService
 {
     private readonly IMembershipRepository _repository;
+    private readonly IAuditLogService? _auditLogService;
 
-    public MembershipService(IMembershipRepository repository)
+    public MembershipService(IMembershipRepository repository, IAuditLogService? auditLogService = null)
     {
         _repository = repository;
+        _auditLogService = auditLogService;
     }
 
     public async Task<IEnumerable<PlanMembresiaDto>> GetPlansAsync()
@@ -47,7 +51,6 @@ public class MembershipService : IMembershipService
         if (!userExists)
             throw new KeyNotFoundException("Usuario no encontrado.");
 
-        // Regla de Negocio: Un usuario no puede tener más de una membresía activa o pendiente.
         var hasActiveMembership = await _repository.HasActiveOrPendingMembershipAsync(dto.UsuarioId);
         if (hasActiveMembership)
         {
@@ -66,8 +69,8 @@ public class MembershipService : IMembershipService
             FechaInicio = dto.FechaInicio,
             FechaFin = dto.FechaInicio.AddDays(plan.DuracionDias),
             Estado = EstadoMembresia.ACTIVA,
-            CreadoEn = DateTime.UtcNow,
-            ActualizadoEn = DateTime.UtcNow
+            CreadoEn = ColombiaClock.Now,
+            ActualizadoEn = ColombiaClock.Now
         };
 
         var saved = await _repository.AddAsync(membresia);
@@ -81,7 +84,7 @@ public class MembershipService : IMembershipService
             throw new KeyNotFoundException("Membresía no encontrada.");
 
         membresia.Estado = dto.Estado;
-        membresia.ActualizadoEn = DateTime.UtcNow;
+        membresia.ActualizadoEn = ColombiaClock.Now;
 
         await _repository.UpdateAsync(membresia);
         return MapToDto(membresia);
@@ -92,19 +95,52 @@ public class MembershipService : IMembershipService
     {
         var membresia = await _repository.GetByIdWithDetailsAsync(membershipId);
 
-        // Misma respuesta si no existe o si es de otro socio: no se revela la existencia de membresías ajenas.
         if (membresia == null || membresia.UsuarioId != userId)
             throw new KeyNotFoundException("Membresía no encontrada.");
 
         if (membresia.Estado != EstadoMembresia.ACTIVA && membresia.Estado != EstadoMembresia.PENDIENTE)
             throw new InvalidOperationException("Solo se pueden cancelar membresías activas o pendientes.");
 
-        // La baja voluntaria deja la membresía SUSPENDIDA: administración puede reactivarla sin perder el historial.
+        // La cancelación voluntaria del miembro NO elimina datos por si regresa
         membresia.Estado = EstadoMembresia.SUSPENDIDA;
-        membresia.ActualizadoEn = DateTime.UtcNow;
+        membresia.ActualizadoEn = ColombiaClock.Now;
 
         await _repository.UpdateAsync(membresia);
         return MapToDto(membresia);
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> HardDeleteByAdminAsync(int membershipId, int adminUserId, string adminEmail)
+    {
+        var membresia = await _repository.GetByIdWithDetailsAsync(membershipId);
+        if (membresia is null)
+            return false;
+
+        var titularId = membresia.UsuarioId;
+        var titularNombre = $"{membresia.Usuario?.Nombre} {membresia.Usuario?.Apellido}".Trim();
+        var planNombre = membresia.PlanMembresia?.Nombre ?? $"Plan #{membresia.PlanMembresiaId}";
+
+        await _repository.HardDeleteAsync(membresia);
+
+        if (_auditLogService is not null)
+        {
+            await _auditLogService.RecordAsync(new CreateAuditLogDto
+            {
+                UsuarioId = adminUserId,
+                UsuarioNombre = adminEmail,
+                UsuarioCorreo = adminEmail,
+                Rol = "ADMIN",
+                Accion = "HARD_DELETE",
+                Entidad = "Membresia",
+                EntidadId = membershipId.ToString(),
+                MetodoHttp = "DELETE",
+                Ruta = $"/api/memberships/{membershipId}",
+                CodigoEstado = 204,
+                Detalle = $"Eliminación física definitiva de membresía #{membershipId} ({planNombre}) del usuario #{titularId} ({titularNombre}) por ADMIN"
+            });
+        }
+
+        return true;
     }
 
     private static MembershipDto MapToDto(Membresia m)

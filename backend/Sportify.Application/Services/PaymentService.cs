@@ -4,10 +4,12 @@ using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Rules;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
-/// <summary>Implementación del servicio de gestión de pagos.</summary>
+/// <summary>Implementación del servicio de gestión de pagos, abonos, competencias y cartera en mora.</summary>
 public class PaymentService : IPaymentService
 {
     private readonly IPaymentRepository _paymentRepository;
@@ -60,17 +62,59 @@ public class PaymentService : IPaymentService
         };
     }
 
-    private async Task<Membresia?> ValidateMembershipAndPriceAsync(int usuarioId, int? membresiaId, decimal montoCOP)
+    private async Task<(Membresia? Membresia, Competencia? Competencia, string? CleanConcepto)> ValidatePaymentRulesAsync(
+        int usuarioId,
+        TipoPago tipoPago,
+        int? membresiaId,
+        int? competenciaId,
+        string? descripcionConcepto,
+        decimal montoCOP)
     {
         if (montoCOP <= 0)
             throw new ArgumentException("El monto del pago debe ser mayor a cero.", nameof(montoCOP));
 
+        var cleanConcepto = XssSanitizer.ValidateAndSanitizeOptional(descripcionConcepto, nameof(descripcionConcepto));
+
+        if (tipoPago == TipoPago.OTRO)
+        {
+            if (string.IsNullOrWhiteSpace(cleanConcepto))
+            {
+                throw new ArgumentException(
+                    "Para pagos de tipo OTRO, el campo de descripción o concepto es estrictamente obligatorio.",
+                    nameof(descripcionConcepto));
+            }
+
+            return (null, null, cleanConcepto);
+        }
+
+        if (tipoPago == TipoPago.COMPETENCIA)
+        {
+            if (!competenciaId.HasValue || competenciaId.Value <= 0)
+            {
+                throw new ArgumentException(
+                    "Para pagos de competencia, el identificador CompetenciaId es obligatorio y no permite valores nulos.",
+                    nameof(competenciaId));
+            }
+
+            var competencia = await _paymentRepository.GetCompetenciaByIdAsync(competenciaId.Value)
+                ?? throw new KeyNotFoundException($"La competencia con Id={competenciaId.Value} no existe.");
+
+            if (competencia.CostoInscripcionCOP > 0 && montoCOP != competencia.CostoInscripcionCOP)
+            {
+                throw new InvalidOperationException(
+                    $"El monto enviado ({montoCOP:N0} COP) no coincide con el costo oficial de inscripción a la competencia ({competencia.CostoInscripcionCOP:N0} COP).");
+            }
+
+            return (null, competencia, cleanConcepto ?? $"Inscripción a competencia: {competencia.Nombre}");
+        }
+
+        // MENSUALIDAD_TOTAL o ABONO_PARCIAL
         if (!membresiaId.HasValue)
-            return null;
+            return (null, null, cleanConcepto);
 
         var membresia = await _paymentRepository.GetMembresiaByIdAsync(membresiaId.Value);
         if (membresia is null)
-            return null;
+            return (null, null, cleanConcepto);
 
         if (membresia.UsuarioId != 0 && usuarioId != 0 && membresia.UsuarioId != usuarioId)
         {
@@ -78,41 +122,64 @@ public class PaymentService : IPaymentService
                 "No se permite registrar o asociar pagos sobre una membresía perteneciente a otro usuario.");
         }
 
-        if (membresia.PlanMembresia is not null &&
-            membresia.PlanMembresia.PrecioCOP > 0 &&
-            montoCOP != membresia.PlanMembresia.PrecioCOP)
+        var now = ColombiaClock.Now;
+        var liquidacion = await _paymentRepository.GetLiquidacionMensualAsync(usuarioId, now.Year, now.Month);
+        var montoObjetivo = liquidacion?.MontoLiquidadoCOP
+                         ?? membresia.PlanMembresia?.PrecioCOP
+                         ?? 0m;
+
+        if (tipoPago == TipoPago.MENSUALIDAD_TOTAL && montoObjetivo > 0)
+        {
+            var coincideConLiquidacion = liquidacion is not null && montoCOP == liquidacion.MontoLiquidadoCOP;
+            var coincideConPlan = membresia.PlanMembresia is not null && montoCOP == membresia.PlanMembresia.PrecioCOP;
+
+            if (!coincideConLiquidacion && !coincideConPlan)
+            {
+                throw new InvalidOperationException(
+                    $"El monto enviado ({montoCOP:N0} COP) no coincide con el precio oficial o liquidación del plan ({montoObjetivo:N0} COP).");
+            }
+        }
+        else if (tipoPago == TipoPago.ABONO_PARCIAL && montoObjetivo > 0 && montoCOP > montoObjetivo)
         {
             throw new InvalidOperationException(
-                $"El monto enviado ({montoCOP:N0} COP) no coincide con el precio oficial del plan ({membresia.PlanMembresia.PrecioCOP:N0} COP).");
+                $"El abono parcial ({montoCOP:N0} COP) no puede superar el valor total de la obligación ({montoObjetivo:N0} COP).");
         }
 
-        return membresia;
+        return (membresia, null, cleanConcepto);
     }
 
     public async Task<PaymentDto> ManualRegisterAsync(int aprobadorId, ManualPaymentDto dto)
     {
-        var membresia = await ValidateMembershipAndPriceAsync(dto.UsuarioId, dto.MembresiaId, dto.MontoCOP);
+        var (membresia, competencia, cleanConcepto) = await ValidatePaymentRulesAsync(
+            dto.UsuarioId,
+            dto.TipoPago,
+            dto.MembresiaId,
+            dto.CompetenciaId,
+            dto.DescripcionConcepto,
+            dto.MontoCOP);
 
+        var now = ColombiaClock.Now;
         var pago = new Pago
         {
             UsuarioId = dto.UsuarioId,
             MembresiaId = dto.MembresiaId,
+            CompetenciaId = dto.CompetenciaId,
+            TipoPago = dto.TipoPago,
+            DescripcionConcepto = cleanConcepto,
             MontoCOP = dto.MontoCOP,
             Estado = EstadoPago.APROBADO,
-            FechaPago = DateTime.UtcNow,
-            FechaAprobacion = DateTime.UtcNow,
-            AprobadoPorId = aprobadorId
+            FechaPago = now,
+            FechaAprobacion = now,
+            AprobadoPorId = aprobadorId,
+            Competencia = competencia
         };
 
         await _paymentRepository.CreateAsync(pago);
 
-        if (dto.MembresiaId.HasValue)
+        if (membresia != null && dto.TipoPago == TipoPago.MENSUALIDAD_TOTAL && membresia.Estado != EstadoMembresia.ACTIVA)
         {
-        if (membresia != null && membresia.Estado != EstadoMembresia.ACTIVA)
-            {
-                membresia.Estado = EstadoMembresia.ACTIVA;
-                await _paymentRepository.UpdateMembresiaAsync(membresia);
-            }
+            membresia.Estado = EstadoMembresia.ACTIVA;
+            await _paymentRepository.UpdateMembresiaAsync(membresia);
         }
 
         return MapToDto(pago);
@@ -123,18 +190,31 @@ public class PaymentService : IPaymentService
         if (dto.Archivo == null || dto.Archivo.Length == 0)
             throw new ArgumentException("Se requiere un archivo PDF/Imagen válido.", nameof(dto.Archivo));
 
-        await ValidateMembershipAndPriceAsync(dto.UsuarioId, dto.MembresiaId, dto.MontoCOP);
+        FileUploadValidator.EnsureValid(dto.Archivo);
+
+        var (_, competencia, cleanConcepto) = await ValidatePaymentRulesAsync(
+            dto.UsuarioId,
+            dto.TipoPago,
+            dto.MembresiaId,
+            dto.CompetenciaId,
+            dto.DescripcionConcepto,
+            dto.MontoCOP);
 
         var fileName = await _fileStorageService.SaveFileAsync(dto.Archivo, "receipts");
         var relativePath = Path.Combine("receipts", fileName).Replace("\\", "/");
+        var now = ColombiaClock.Now;
 
         var pago = new Pago
         {
             UsuarioId = dto.UsuarioId,
             MembresiaId = dto.MembresiaId,
+            CompetenciaId = dto.CompetenciaId,
+            TipoPago = dto.TipoPago,
+            DescripcionConcepto = cleanConcepto,
             MontoCOP = dto.MontoCOP,
             Estado = EstadoPago.PENDIENTE,
-            FechaPago = DateTime.UtcNow
+            FechaPago = now,
+            Competencia = competencia
         };
         await _paymentRepository.CreateAsync(pago);
 
@@ -142,11 +222,10 @@ public class PaymentService : IPaymentService
         {
             PagoId = pago.Id,
             RutaArchivo = relativePath,
-            NombreArchivo = dto.Archivo.FileName,
-            // El tipo se deriva de la extensión ya validada, no del MIME que declaró el cliente
-            TipoMime = FileUploadValidator.ResolveContentType(fileName),
+            NombreArchivo = Path.GetFileName(dto.Archivo.FileName),
+            TipoMime = FileUploadValidator.ResolveContentType(dto.Archivo.FileName),
             TamanoBytes = dto.Archivo.Length,
-            SubidoEn = DateTime.UtcNow
+            SubidoEn = now
         };
         await _paymentRepository.CreateComprobanteAsync(comprobante);
 
@@ -159,15 +238,25 @@ public class PaymentService : IPaymentService
     /// <inheritdoc/>
     public async Task<PaymentDto> CreateAsync(int usuarioId, CreatePaymentDto dto)
     {
-        await ValidateMembershipAndPriceAsync(usuarioId, dto.MembresiaId, dto.MontoCOP);
+        var (_, competencia, cleanConcepto) = await ValidatePaymentRulesAsync(
+            usuarioId,
+            dto.TipoPago,
+            dto.MembresiaId,
+            dto.CompetenciaId,
+            dto.DescripcionConcepto,
+            dto.MontoCOP);
 
         var pago = new Pago
         {
             UsuarioId = usuarioId,
             MembresiaId = dto.MembresiaId,
+            CompetenciaId = dto.CompetenciaId,
+            TipoPago = dto.TipoPago,
+            DescripcionConcepto = cleanConcepto,
             MontoCOP = dto.MontoCOP,
             Estado = EstadoPago.PENDIENTE,
-            FechaPago = DateTime.UtcNow
+            FechaPago = ColombiaClock.Now,
+            Competencia = competencia
         };
 
         await _paymentRepository.CreateAsync(pago);
@@ -184,25 +273,44 @@ public class PaymentService : IPaymentService
         if (pago.Estado != EstadoPago.PENDIENTE)
             throw new InvalidOperationException("Solo se pueden aprobar pagos en estado PENDIENTE");
 
+        var now = ColombiaClock.Now;
         pago.Estado = EstadoPago.APROBADO;
-        pago.FechaAprobacion = DateTime.UtcNow;
+        pago.FechaAprobacion = now;
         pago.AprobadoPorId = aprobadorId;
 
         if (pago.MembresiaId.HasValue && pago.Membresia is not null)
         {
-            if (pago.Membresia.PlanMembresia is not null)
+            var activateMembership = true;
+
+            if (pago.TipoPago == TipoPago.ABONO_PARCIAL && pago.Membresia.PlanMembresia is not null)
             {
-                if (pago.Membresia.FechaFin > DateTime.UtcNow)
-                {
-                    pago.Membresia.FechaFin = pago.Membresia.FechaFin.AddDays(pago.Membresia.PlanMembresia.DuracionDias);
-                }
-                else
-                {
-                    pago.Membresia.FechaInicio = DateTime.UtcNow;
-                    pago.Membresia.FechaFin = DateTime.UtcNow.AddDays(pago.Membresia.PlanMembresia.DuracionDias);
-                }
+                var approvedPayments = await _paymentRepository.GetApprovedPaymentsByUserAsync(pago.UsuarioId);
+                var totalAbonosMembresia = approvedPayments
+                    .Where(p => p.MembresiaId == pago.MembresiaId && p.Id != pago.Id)
+                    .Sum(p => p.MontoCOP) + pago.MontoCOP;
+
+                var liquidacion = await _paymentRepository.GetLiquidacionMensualAsync(pago.UsuarioId, now.Year, now.Month);
+                var objetivo = liquidacion?.MontoLiquidadoCOP ?? pago.Membresia.PlanMembresia.PrecioCOP;
+
+                activateMembership = totalAbonosMembresia >= objetivo;
             }
-            pago.Membresia.Estado = EstadoMembresia.ACTIVA;
+
+            if (activateMembership)
+            {
+                if (pago.Membresia.PlanMembresia is not null)
+                {
+                    if (pago.Membresia.FechaFin > now)
+                    {
+                        pago.Membresia.FechaFin = pago.Membresia.FechaFin.AddDays(pago.Membresia.PlanMembresia.DuracionDias);
+                    }
+                    else
+                    {
+                        pago.Membresia.FechaInicio = now;
+                        pago.Membresia.FechaFin = now.AddDays(pago.Membresia.PlanMembresia.DuracionDias);
+                    }
+                }
+                pago.Membresia.Estado = EstadoMembresia.ACTIVA;
+            }
         }
 
         await _paymentRepository.UpdateAsync(pago);
@@ -213,7 +321,8 @@ public class PaymentService : IPaymentService
     /// <inheritdoc/>
     public async Task<PaymentDto> RejectAsync(int pagoId, int aprobadorId, RejectPaymentDto dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.ComentarioRechazo) || dto.ComentarioRechazo.Length < 10)
+        var cleanComentario = XssSanitizer.ValidateAndSanitize(dto.ComentarioRechazo, nameof(dto.ComentarioRechazo));
+        if (string.IsNullOrWhiteSpace(cleanComentario) || cleanComentario.Length < 10)
             throw new InvalidOperationException("El comentario de rechazo es obligatorio y debe tener al menos 10 caracteres (RN-05)");
 
         var pago = await _paymentRepository.GetByIdAsync(pagoId)
@@ -223,13 +332,128 @@ public class PaymentService : IPaymentService
             throw new InvalidOperationException("Solo se pueden rechazar pagos en estado PENDIENTE");
 
         pago.Estado = EstadoPago.RECHAZADO;
-        pago.ComentarioRechazo = dto.ComentarioRechazo;
+        pago.ComentarioRechazo = cleanComentario;
         pago.AprobadoPorId = aprobadorId;
-        pago.FechaAprobacion = DateTime.UtcNow;
+        pago.FechaAprobacion = ColombiaClock.Now;
 
         await _paymentRepository.UpdateAsync(pago);
 
         return MapToDto(pago);
+    }
+
+    public async Task<IEnumerable<OverduePortfolioItemDto>> GetOverduePortfolioAsync(int? filterUserId = null)
+    {
+        var miembros = await _paymentRepository.GetAllMembersWithFinancialHistoryAsync();
+        if (filterUserId.HasValue)
+        {
+            miembros = miembros.Where(m => m.Id == filterUserId.Value).ToList();
+        }
+
+        var result = new List<OverduePortfolioItemDto>();
+        var now = ColombiaClock.Now;
+
+        foreach (var u in miembros)
+        {
+            var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(u.Id);
+            result.Add(BuildOverdueItem(u, liquidaciones, now));
+        }
+
+        return result
+            .OrderByDescending(i => i.DeudaAcumuladaCOP)
+            .ThenByDescending(i => i.MesesEnMora)
+            .ToList();
+    }
+
+    public async Task<OverduePortfolioItemDto> SetOverdueTrainingAuthorizationAsync(int usuarioId, bool autorizado)
+    {
+        var usuario = await _paymentRepository.GetUserWithFinancialHistoryAsync(usuarioId)
+            ?? throw new KeyNotFoundException($"El miembro con Id={usuarioId} no existe.");
+
+        usuario.AutorizadoEntrenarEnMora = autorizado;
+        usuario.ActualizadoEn = ColombiaClock.Now;
+        await _paymentRepository.UpdateUserAsync(usuario);
+
+        var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(usuarioId);
+        return BuildOverdueItem(usuario, liquidaciones, ColombiaClock.Now);
+    }
+
+    public static OverduePortfolioItemDto BuildOverdueItem(
+        Usuario u,
+        List<LiquidacionMensual> liquidaciones,
+        DateTime nowColombia)
+    {
+        var membresia = u.Membresias?
+            .OrderByDescending(m => m.FechaFin)
+            .FirstOrDefault();
+
+        var precioPlan = membresia?.PlanMembresia?.PrecioCOP ?? 50_000m;
+        var mesesEnMora = 0;
+
+        if (membresia is not null)
+        {
+            if (membresia.FechaFin < nowColombia.Date || membresia.Estado == EstadoMembresia.VENCIDA)
+            {
+                var diffDays = Math.Max(1, (int)(nowColombia.Date - membresia.FechaFin.Date).TotalDays);
+                mesesEnMora = Math.Max(1, (int)Math.Ceiling(diffDays / 30.0));
+            }
+            else if (ColombiaClock.IsPastMonthlyPaymentCutoff(nowColombia) && membresia.Estado == EstadoMembresia.PENDIENTE)
+            {
+                mesesEnMora = 1;
+            }
+        }
+
+        // Cálculo de deuda acumulada SIN impuestos ni recargos:
+        // Si existen liquidaciones mensuales registradas se suman; de lo contrario se multiplica mesesEnMora * precioPlan
+        decimal totalObligacionSinRecargos;
+        if (liquidaciones.Count > 0)
+        {
+            mesesEnMora = Math.Max(mesesEnMora, liquidaciones.Count);
+            totalObligacionSinRecargos = liquidaciones.Sum(l => l.MontoLiquidadoCOP);
+        }
+        else
+        {
+            totalObligacionSinRecargos = mesesEnMora * precioPlan;
+        }
+
+        var pagosAprobadosMembresia = u.Pagos?
+            .Where(p => p.Estado == EstadoPago.APROBADO
+                && p.EliminadoEn == null
+                && p.TipoPago is TipoPago.MENSUALIDAD_TOTAL or TipoPago.ABONO_PARCIAL)
+            .ToList() ?? new List<Pago>();
+
+        // Para cálculo de saldo sobre periodos en mora / liquidaciones activas
+        var totalAbonado = liquidaciones.Count > 0
+            ? pagosAprobadosMembresia.Sum(p => p.MontoCOP)
+            : pagosAprobadosMembresia
+                .Where(p => membresia == null || p.FechaPago >= membresia.FechaFin)
+                .Sum(p => p.MontoCOP);
+
+        var deudaAcumulada = Math.Max(0m, totalObligacionSinRecargos - totalAbonado);
+        if (deudaAcumulada == 0m && liquidaciones.Count > 0)
+        {
+            mesesEnMora = 0;
+        }
+
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
+        var (numDoc, _) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(u.NumeroDocumento, u.Id);
+
+        return new OverduePortfolioItemDto
+        {
+            UsuarioId = u.Id,
+            NombreCompleto = $"{u.Nombre} {u.Apellido}".Trim(),
+            TipoDocumento = string.IsNullOrWhiteSpace(u.TipoDocumento) ? "CC" : u.TipoDocumento,
+            NumeroDocumento = numDoc,
+            Modalidad = modalidad,
+            Categoria = u.Categoria,
+            MembresiaId = membresia?.Id,
+            EstadoMembresia = membresia?.Estado.ToString() ?? "SIN_MEMBRESIA",
+            FechaFinMembresia = membresia?.FechaFin,
+            MesesEnMora = mesesEnMora,
+            TotalLiquidadoSinRecargosCOP = totalObligacionSinRecargos,
+            TotalAbonadoAprobadoCOP = totalAbonado,
+            DeudaAcumuladaCOP = deudaAcumulada,
+            AutorizadoEntrenarEnMora = u.AutorizadoEntrenarEnMora
+        };
     }
 
     public async Task DeleteAsync(int pagoId)
@@ -237,7 +461,7 @@ public class PaymentService : IPaymentService
         var pago = await _paymentRepository.GetByIdAsync(pagoId)
             ?? throw new KeyNotFoundException($"Pago con Id={pagoId} no encontrado");
 
-        pago.EliminadoEn = DateTime.UtcNow;
+        pago.EliminadoEn = ColombiaClock.Now;
         await _paymentRepository.UpdateAsync(pago);
     }
 
@@ -256,13 +480,17 @@ public class PaymentService : IPaymentService
             Id = p.Id,
             UsuarioId = p.UsuarioId,
             NombreUsuario = nombreUsuario,
+            TipoPago = p.TipoPago.ToString(),
+            MembresiaId = p.MembresiaId,
+            CompetenciaId = p.CompetenciaId,
+            CompetenciaNombre = p.Competencia?.Nombre,
+            DescripcionConcepto = p.DescripcionConcepto,
             MontoCOP = p.MontoCOP,
             Estado = p.Estado.ToString(),
             FechaPago = p.FechaPago,
             FechaAprobacion = p.FechaAprobacion,
             NombreAprobador = nombreAprobador,
             ComentarioRechazo = p.ComentarioRechazo,
-            // La ruta interna del archivo no se expone: el comprobante se pide por GET /api/receipts/{id}/preview
             TieneComprobante = p.Comprobante != null
         };
     }

@@ -144,4 +144,22 @@ public class MembershipServiceTests
 
         mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Membresia>()), Times.Never);
     }
+
+    [Fact]
+    public async Task HardDeleteByAdminAsync_PhysicallyDeletesMembershipAndRecordsAuditLog()
+    {
+        var entity = BuildMembership(id: 10, usuarioId: 4, EstadoMembresia.ACTIVA);
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(entity);
+
+        var mockAudit = new Mock<IAuditLogService>();
+        var service = new MembershipService(mockRepo.Object, mockAudit.Object);
+
+        var deleted = await service.HardDeleteByAdminAsync(10, adminUserId: 1, adminEmail: "admin@sportify.com");
+
+        Assert.True(deleted);
+        mockRepo.Verify(r => r.HardDeleteAsync(entity), Times.Once);
+        mockAudit.Verify(a => a.RecordAsync(It.Is<Sportify.Application.DTOs.Audit.CreateAuditLogDto>(
+            log => log.Accion == "HARD_DELETE" && log.Entidad == "Membresia" && log.EntidadId == "10")), Times.Once);
+    }
 }

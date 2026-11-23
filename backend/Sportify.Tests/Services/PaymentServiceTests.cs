@@ -123,4 +123,118 @@ public class PaymentServiceTests
 
         _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
     }
+
+    [Fact]
+    public async Task CreateAsync_PagoCompetencia_ExigeCompetenciaIdYValidaCostoInscripcion()
+    {
+        // CompetenciaId nulo debe fallar
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(usuarioId: 7, new CreatePaymentDto
+            {
+                TipoPago = TipoPago.COMPETENCIA,
+                CompetenciaId = null,
+                MontoCOP = 45_000m
+            }));
+
+        _repositoryMock.Setup(r => r.GetCompetenciaByIdAsync(3)).ReturnsAsync(new Competencia
+        {
+            Id = 3,
+            Nombre = "Torneo Departamental",
+            CostoInscripcionCOP = 45_000m
+        });
+
+        // Monto distinto al costo de la competencia debe fallar
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.CreateAsync(usuarioId: 7, new CreatePaymentDto
+            {
+                TipoPago = TipoPago.COMPETENCIA,
+                CompetenciaId = 3,
+                MontoCOP = 10_000m
+            }));
+
+        // Monto exacto y CompetenciaId válido se asocia y registra
+        _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<Pago>())).ReturnsAsync((Pago p) => p);
+        var created = await _service.CreateAsync(usuarioId: 7, new CreatePaymentDto
+        {
+            TipoPago = TipoPago.COMPETENCIA,
+            CompetenciaId = 3,
+            MontoCOP = 45_000m
+        });
+
+        Assert.Equal("COMPETENCIA", created.TipoPago);
+        Assert.Equal(3, created.CompetenciaId);
+        Assert.Equal(45_000m, created.MontoCOP);
+    }
+
+    [Fact]
+    public async Task CreateAsync_PagoOtro_ExigeDescripcionConceptoObligatorio()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(usuarioId: 7, new CreatePaymentDto
+            {
+                TipoPago = TipoPago.OTRO,
+                MontoCOP = 35_000m,
+                DescripcionConcepto = "   "
+            }));
+
+        _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<Pago>())).ReturnsAsync((Pago p) => p);
+        var created = await _service.CreateAsync(usuarioId: 7, new CreatePaymentDto
+        {
+            TipoPago = TipoPago.OTRO,
+            MontoCOP = 35_000m,
+            DescripcionConcepto = "Uniforme oficial de competencia"
+        });
+
+        Assert.Equal("OTRO", created.TipoPago);
+        Assert.Equal("Uniforme oficial de competencia", created.DescripcionConcepto);
+    }
+
+    [Fact]
+    public void BuildOverdueItem_CalculaMoraAcumuladaSinInteresesYRespetaAutorizacion()
+    {
+        var user = new Usuario
+        {
+            Id = 4,
+            Nombre = "Mario",
+            Apellido = "Deudor",
+            AutorizadoEntrenarEnMora = true,
+            Membresias = new List<Membresia>
+            {
+                new()
+                {
+                    Id = 1,
+                    UsuarioId = 4,
+                    Estado = EstadoMembresia.VENCIDA,
+                    FechaFin = new DateTime(2026, 9, 15),
+                    PlanMembresia = new PlanMembresia { Id = 2, Nombre = "Plan Club", PrecioCOP = 100_000m }
+                }
+            },
+            Pagos = new List<Pago>
+            {
+                new()
+                {
+                    Id = 50,
+                    UsuarioId = 4,
+                    MembresiaId = 1,
+                    TipoPago = TipoPago.ABONO_PARCIAL,
+                    MontoCOP = 40_000m,
+                    Estado = EstadoPago.APROBADO,
+                    FechaPago = new DateTime(2026, 10, 5)
+                }
+            }
+        };
+
+        var liquidaciones = new List<LiquidacionMensual>
+        {
+            new() { UsuarioId = 4, Anio = 2026, Mes = 10, MontoLiquidadoCOP = 100_000m },
+            new() { UsuarioId = 4, Anio = 2026, Mes = 11, MontoLiquidadoCOP = 50_000m } // Medio mes
+        };
+
+        var item = PaymentService.BuildOverdueItem(user, liquidaciones, new DateTime(2026, 11, 20));
+
+        Assert.Equal(150_000m, item.TotalLiquidadoSinRecargosCOP);
+        Assert.Equal(40_000m, item.TotalAbonadoAprobadoCOP);
+        Assert.Equal(110_000m, item.DeudaAcumuladaCOP);
+        Assert.True(item.AutorizadoEntrenarEnMora);
+    }
 }

@@ -224,6 +224,10 @@ using (var scope = app.Services.CreateScope())
             EnsureColumn(schemaConn, "Usuarios", "FotoCarnetRuta", "VARCHAR(500) NULL");
             EnsureColumn(schemaConn, "Usuarios", "CarnetQrToken", "VARCHAR(100) NULL");
             EnsureColumn(schemaConn, "Entrenamientos", "Categoria", "VARCHAR(50) NULL");
+            EnsureColumn(schemaConn, "Competencias", "CostoInscripcionCOP", "DECIMAL(18,2) NOT NULL DEFAULT 50000");
+            EnsureColumn(schemaConn, "Pagos", "TipoPago", "VARCHAR(30) NOT NULL DEFAULT 'MENSUALIDAD_TOTAL'");
+            EnsureColumn(schemaConn, "Pagos", "CompetenciaId", "INT NULL");
+            EnsureColumn(schemaConn, "Pagos", "DescripcionConcepto", "VARCHAR(500) NULL");
 
             using var backfillCmd = schemaConn.CreateCommand();
             backfillCmd.CommandText = @"

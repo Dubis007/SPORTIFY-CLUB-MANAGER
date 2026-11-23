@@ -2,6 +2,7 @@ using Sportify.Application.DTOs.Competitions;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
@@ -22,6 +23,9 @@ public class CompetitionService : ICompetitionService
 
     public async Task<CompetitionDto> CreateAsync(SaveCompetitionDto dto)
     {
+        if (dto.CostoInscripcionCOP < 0)
+            throw new ArgumentException("El costo de inscripción a la competencia no puede ser negativo.");
+
         var entity = new Competencia
         {
             Nombre = XssSanitizer.ValidateAndSanitize(dto.Nombre, nameof(dto.Nombre)),
@@ -29,7 +33,8 @@ public class CompetitionService : ICompetitionService
             FechaInicio = dto.FechaInicio,
             FechaFin = dto.FechaFin,
             Ubicacion = XssSanitizer.ValidateAndSanitize(dto.Ubicacion, nameof(dto.Ubicacion)),
-            CreadoEn = DateTime.UtcNow
+            CostoInscripcionCOP = dto.CostoInscripcionCOP > 0 ? dto.CostoInscripcionCOP : 50_000m,
+            CreadoEn = ColombiaClock.Now
         };
 
         await _repository.AddAsync(entity);
@@ -41,11 +46,16 @@ public class CompetitionService : ICompetitionService
         var existing = await _repository.GetByIdAsync(id);
         if (existing == null || existing.EliminadoEn != null) return null;
 
+        if (dto.CostoInscripcionCOP < 0)
+            throw new ArgumentException("El costo de inscripción a la competencia no puede ser negativo.");
+
         existing.Nombre = XssSanitizer.ValidateAndSanitize(dto.Nombre, nameof(dto.Nombre));
         existing.Descripcion = XssSanitizer.ValidateAndSanitizeOptional(dto.Descripcion, nameof(dto.Descripcion)) ?? string.Empty;
         existing.FechaInicio = dto.FechaInicio;
         existing.FechaFin = dto.FechaFin;
         existing.Ubicacion = XssSanitizer.ValidateAndSanitize(dto.Ubicacion, nameof(dto.Ubicacion));
+        if (dto.CostoInscripcionCOP > 0)
+            existing.CostoInscripcionCOP = dto.CostoInscripcionCOP;
 
         await _repository.UpdateAsync(existing);
         return MapToDto(existing);
@@ -56,7 +66,7 @@ public class CompetitionService : ICompetitionService
         var existing = await _repository.GetByIdAsync(id);
         if (existing == null || existing.EliminadoEn != null) return false;
 
-        existing.EliminadoEn = DateTime.UtcNow;
+        existing.EliminadoEn = ColombiaClock.Now;
         await _repository.UpdateAsync(existing);
         return true;
     }
@@ -69,6 +79,7 @@ public class CompetitionService : ICompetitionService
         FechaInicio = c.FechaInicio,
         FechaFin = c.FechaFin,
         Ubicacion = c.Ubicacion,
+        CostoInscripcionCOP = c.CostoInscripcionCOP,
         CreadoEn = c.CreadoEn
     };
 }
