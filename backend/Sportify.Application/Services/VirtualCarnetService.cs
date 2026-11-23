@@ -1,0 +1,180 @@
+using Microsoft.AspNetCore.Http;
+using Sportify.Application.DTOs.Carnet;
+using Sportify.Application.Interfaces;
+using Sportify.Application.Security;
+using Sportify.Domain.Entities;
+using Sportify.Domain.Enums;
+using Sportify.Domain.Rules;
+using Sportify.Domain.Time;
+
+namespace Sportify.Application.Services;
+
+public class VirtualCarnetService : IVirtualCarnetService
+{
+    private static readonly string[] AllowedPhotoExtensions = [".jpg", ".jpeg", ".png"];
+
+    private readonly IUserRepository _userRepository;
+    private readonly IFileStorageService _fileStorageService;
+
+    public VirtualCarnetService(IUserRepository userRepository, IFileStorageService fileStorageService)
+    {
+        _userRepository = userRepository;
+        _fileStorageService = fileStorageService;
+    }
+
+    public static (string EstadoCarnet, string Motivo) EvaluateCarnetStatus(Usuario u, string primaryRole, DateTime todayColombia)
+    {
+        if (!u.Activo)
+            return ("INACTIVO", "Cuenta de usuario inactiva");
+
+        if (!string.Equals(primaryRole, "MIEMBRO", StringComparison.OrdinalIgnoreCase))
+            return ("ACTIVO", $"Personal institucional activo ({primaryRole})");
+
+        var hasActiveMembership = u.Membresias != null && u.Membresias.Any(m =>
+            m.Estado == EstadoMembresia.ACTIVA && m.FechaFin.Date >= todayColombia.Date);
+
+        if (hasActiveMembership)
+            return ("ACTIVO", "Membresía activa y al día");
+
+        // Regla confirmada: Si el miembro está en mora pero tiene autorización para entrenar, el QR sale ACTIVO
+        if (u.AutorizadoEntrenarEnMora)
+            return ("ACTIVO", "Activo con autorización especial de entrenamiento");
+
+        return ("INACTIVO", "Membresía vencida o inactiva");
+    }
+
+    public async Task<VirtualCarnetDto?> GetCarnetByUserIdAsync(
+        int targetUserId,
+        int requesterUserId,
+        string requesterRole)
+    {
+        var role = (requesterRole ?? string.Empty).Trim().ToUpperInvariant();
+        if (role != "ADMIN" && requesterUserId != targetUserId)
+        {
+            throw new UnauthorizedAccessException("Solo el titular o el ADMINISTRADOR pueden consultar este carnet.");
+        }
+
+        var user = await _userRepository.GetByIdAsync(targetUserId);
+        if (user is null)
+            return null;
+
+        await EnsureQrTokenAsync(user);
+        return BuildCarnetDto(user);
+    }
+
+    public async Task<PublicCarnetVerificationDto?> VerifyByQrTokenAsync(string qrToken)
+    {
+        var user = await _userRepository.GetByCarnetQrTokenAsync(qrToken);
+        if (user is null)
+            return null;
+
+        var primaryRole = ResolvePrimaryRole(user);
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre);
+        var (estado, _) = EvaluateCarnetStatus(user, primaryRole, ColombiaClock.Today);
+        var tieneFoto = !string.IsNullOrWhiteSpace(user.FotoCarnetRuta);
+
+        return new PublicCarnetVerificationDto
+        {
+            NombreCompleto = $"{user.Nombre} {user.Apellido}".Trim(),
+            Rol = primaryRole,
+            Modalidad = modalidad,
+            Categoria = user.Categoria,
+            EstadoCarnet = estado,
+            AptoBeneficiosComerciales = estado == "ACTIVO",
+            TieneFoto = tieneFoto,
+            FotoUrl = tieneFoto ? $"/api/carnet/verify/{user.CarnetQrToken}/photo" : null,
+            VerificadoEnColombia = ColombiaClock.Now
+        };
+    }
+
+    public async Task<VirtualCarnetDto> UploadCarnetPhotoAsync(
+        int targetUserId,
+        IFormFile file,
+        int requesterUserId,
+        string requesterRole)
+    {
+        var role = (requesterRole ?? string.Empty).Trim().ToUpperInvariant();
+
+        // Regla estricta: las fotos del carnet SOLO las cambia el propio usuario y el ADMIN, nadie más
+        if (role != "ADMIN" && requesterUserId != targetUserId)
+        {
+            throw new UnauthorizedAccessException(
+                "Solo el propio usuario titular o el ADMINISTRADOR están autorizados para cambiar la foto del carnet.");
+        }
+
+        FileUploadValidator.EnsureValid(file, allowedExtensions: AllowedPhotoExtensions);
+
+        var user = await _userRepository.GetByIdAsync(targetUserId)
+            ?? throw new KeyNotFoundException($"Usuario con Id={targetUserId} no encontrado.");
+
+        var savedFileName = await _fileStorageService.SaveFileAsync(file, "carnet-photos");
+        var relativePath = Path.Combine("carnet-photos", savedFileName).Replace("\\", "/");
+
+        user.FotoCarnetRuta = relativePath;
+        if (string.IsNullOrWhiteSpace(user.CarnetQrToken))
+        {
+            user.CarnetQrToken = Guid.NewGuid().ToString("N");
+        }
+        user.ActualizadoEn = ColombiaClock.Now;
+
+        await _userRepository.UpdateAsync(user);
+        return BuildCarnetDto(user);
+    }
+
+    public async Task<(byte[] Content, string ContentType, string FileName)?> GetPhotoByQrTokenAsync(string qrToken)
+    {
+        var user = await _userRepository.GetByCarnetQrTokenAsync(qrToken);
+        if (user is null || string.IsNullOrWhiteSpace(user.FotoCarnetRuta))
+            return null;
+
+        var fullPath = _fileStorageService.GetFilePath(user.FotoCarnetRuta);
+        if (!File.Exists(fullPath))
+            return null;
+
+        var bytes = await File.ReadAllBytesAsync(fullPath);
+        var contentType = FileUploadValidator.ResolveContentType(user.FotoCarnetRuta);
+        var fileName = Path.GetFileName(user.FotoCarnetRuta);
+        return (bytes, contentType, fileName);
+    }
+
+    private async Task EnsureQrTokenAsync(Usuario user)
+    {
+        if (!string.IsNullOrWhiteSpace(user.CarnetQrToken))
+            return;
+
+        user.CarnetQrToken = Guid.NewGuid().ToString("N");
+        user.ActualizadoEn = ColombiaClock.Now;
+        await _userRepository.UpdateAsync(user);
+    }
+
+    private static string ResolvePrimaryRole(Usuario u) =>
+        u.UsuarioRoles?
+            .Select(ur => ur.Rol?.Nombre)
+            .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r)) ?? "MIEMBRO";
+
+    private static VirtualCarnetDto BuildCarnetDto(Usuario user)
+    {
+        var primaryRole = ResolvePrimaryRole(user);
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre);
+        var (estado, motivo) = EvaluateCarnetStatus(user, primaryRole, ColombiaClock.Today);
+        var tieneFoto = !string.IsNullOrWhiteSpace(user.FotoCarnetRuta);
+        var token = user.CarnetQrToken ?? string.Empty;
+
+        return new VirtualCarnetDto
+        {
+            UsuarioId = user.Id,
+            NombreCompleto = $"{user.Nombre} {user.Apellido}".Trim(),
+            Rol = primaryRole,
+            Modalidad = modalidad,
+            Categoria = user.Categoria,
+            EstadoCarnet = estado,
+            MotivoEstado = motivo,
+            AutorizadoEntrenarEnMora = user.AutorizadoEntrenarEnMora,
+            TieneFoto = tieneFoto,
+            FotoUrl = tieneFoto ? $"/api/carnet/verify/{token}/photo" : null,
+            QrToken = token,
+            QrVerificationPath = $"/api/carnet/verify/{token}",
+            EmitidoEnColombia = ColombiaClock.Now
+        };
+    }
+}

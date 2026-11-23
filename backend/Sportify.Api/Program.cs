@@ -239,6 +239,10 @@ using (var scope = app.Services.CreateScope())
                     RequiereActualizarDocumento = 1
                 WHERE NumeroDocumento = '' OR NumeroDocumento IS NULL;
 
+                UPDATE Usuarios
+                SET CarnetQrToken = LOWER(REPLACE(UUID(), '-', ''))
+                WHERE CarnetQrToken IS NULL OR CarnetQrToken = '';
+
                 UPDATE Sedes SET Nombre = 'ESCUELA' WHERE Id = 1;
                 UPDATE Sedes SET Nombre = 'CLUB' WHERE Id = 2;
 

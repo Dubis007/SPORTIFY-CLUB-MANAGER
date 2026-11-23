@@ -45,6 +45,20 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Correo == normalizedEmail);
     }
 
+    public async Task<Usuario?> GetByCarnetQrTokenAsync(string qrToken)
+    {
+        if (string.IsNullOrWhiteSpace(qrToken))
+            return null;
+
+        var cleanToken = qrToken.Trim();
+        return await _context.Usuarios
+            .Include(u => u.Sede)
+            .Include(u => u.UsuarioRoles)
+                .ThenInclude(ur => ur.Rol)
+            .Include(u => u.Membresias)
+            .FirstOrDefaultAsync(u => u.CarnetQrToken == cleanToken);
+    }
+
     public async Task<Usuario> CreateAsync(Usuario usuario, string rolNombre = "MIEMBRO")
     {
         var role = await _context.Roles.FirstOrDefaultAsync(r => r.Nombre == rolNombre);

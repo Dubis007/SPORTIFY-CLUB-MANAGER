@@ -1,0 +1,114 @@
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Moq;
+using Sportify.Application.Interfaces;
+using Sportify.Application.Services;
+using Sportify.Domain.Entities;
+using Sportify.Domain.Enums;
+
+namespace Sportify.Tests.Services;
+
+public class VirtualCarnetServiceTests
+{
+    [Fact]
+    public async Task VerifyByQrTokenAsync_MemberWithActiveMembership_ReturnsActivo()
+    {
+        var today = Sportify.Domain.Time.ColombiaClock.Today;
+        var member = new Usuario
+        {
+            Id = 4,
+            Nombre = "Mario",
+            Apellido = "Miembro",
+            Activo = true,
+            CarnetQrToken = "qr-token-activo-123",
+            UsuarioRoles = new List<UsuarioRol> { new() { Rol = new Rol { Nombre = "MIEMBRO" } } },
+            Membresias = new List<Membresia>
+            {
+                new() { Estado = EstadoMembresia.ACTIVA, FechaFin = today.AddDays(10) }
+            }
+        };
+
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr-token-activo-123")).ReturnsAsync(member);
+
+        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object);
+        var qrResult = await service.VerifyByQrTokenAsync("qr-token-activo-123");
+
+        Assert.NotNull(qrResult);
+        Assert.Equal("ACTIVO", qrResult!.EstadoCarnet);
+        Assert.True(qrResult.AptoBeneficiosComerciales);
+    }
+
+    [Fact]
+    public async Task VerifyByQrTokenAsync_MemberInOverdueWithoutAuthorization_ReturnsInactivo_ButWithAuthorization_ReturnsActivo()
+    {
+        var today = Sportify.Domain.Time.ColombiaClock.Today;
+        var member = new Usuario
+        {
+            Id = 4,
+            Nombre = "Mario",
+            Apellido = "Mora",
+            Activo = true,
+            AutorizadoEntrenarEnMora = false,
+            CarnetQrToken = "qr-token-mora-456",
+            UsuarioRoles = new List<UsuarioRol> { new() { Rol = new Rol { Nombre = "MIEMBRO" } } },
+            Membresias = new List<Membresia>
+            {
+                new() { Estado = EstadoMembresia.VENCIDA, FechaFin = today.AddDays(-20) }
+            }
+        };
+
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr-token-mora-456")).ReturnsAsync(member);
+
+        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object);
+
+        // En mora sin autorización -> INACTIVO
+        var qrInactivo = await service.VerifyByQrTokenAsync("qr-token-mora-456");
+        Assert.Equal("INACTIVO", qrInactivo!.EstadoCarnet);
+        Assert.False(qrInactivo.AptoBeneficiosComerciales);
+
+        // En mora CON autorización de entrenamiento -> ACTIVO
+        member.AutorizadoEntrenarEnMora = true;
+        var qrActivoMora = await service.VerifyByQrTokenAsync("qr-token-mora-456");
+        Assert.Equal("ACTIVO", qrActivoMora!.EstadoCarnet);
+        Assert.True(qrActivoMora.AptoBeneficiosComerciales);
+    }
+
+    [Fact]
+    public async Task UploadCarnetPhotoAsync_AllowsOnlyOwnerAndAdmin_BlocksCoachAndContadorAndOtherMembers()
+    {
+        var bytes = Encoding.UTF8.GetBytes("fake-png-bytes");
+        var stream = new MemoryStream(bytes);
+        IFormFile file = new FormFile(stream, 0, bytes.Length, "archivo", "foto.png")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "image/png"
+        };
+
+        var user = new Usuario { Id = 4, Nombre = "Mario", Apellido = "Miembro", Activo = true };
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(user);
+
+        var storageMock = new Mock<IFileStorageService>();
+        storageMock.Setup(s => s.SaveFileAsync(It.IsAny<IFormFile>(), "carnet-photos"))
+            .ReturnsAsync("foto-guid.png");
+
+        var service = new VirtualCarnetService(userRepo.Object, storageMock.Object);
+
+        // Bloqueado para ENTRENADOR, CONTADOR y otro MIEMBRO
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.UploadCarnetPhotoAsync(4, file, requesterUserId: 3, requesterRole: "ENTRENADOR"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.UploadCarnetPhotoAsync(4, file, requesterUserId: 2, requesterRole: "CONTADOR"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.UploadCarnetPhotoAsync(4, file, requesterUserId: 99, requesterRole: "MIEMBRO"));
+
+        // Permitido para el propio usuario y ADMIN
+        var byOwner = await service.UploadCarnetPhotoAsync(4, file, requesterUserId: 4, requesterRole: "MIEMBRO");
+        Assert.True(byOwner.TieneFoto);
+
+        var byAdmin = await service.UploadCarnetPhotoAsync(4, file, requesterUserId: 1, requesterRole: "ADMIN");
+        Assert.True(byAdmin.TieneFoto);
+    }
+}

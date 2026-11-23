@@ -7,6 +7,7 @@ public interface IUserRepository
     Task<IEnumerable<Usuario>> GetAllAsync();
     Task<Usuario?> GetByIdAsync(int id);
     Task<Usuario?> GetByEmailAsync(string email);
+    Task<Usuario?> GetByCarnetQrTokenAsync(string qrToken);
     Task<Usuario> CreateAsync(Usuario usuario, string rolNombre = "MIEMBRO");
     Task UpdateAsync(Usuario usuario);
     Task DeleteAsync(int id);
