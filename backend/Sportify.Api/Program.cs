@@ -259,6 +259,22 @@ using (var scope = app.Services.CreateScope())
                     TipoDocumento VARCHAR(10) NOT NULL DEFAULT 'CC',
                     Identificacion VARCHAR(500) NOT NULL DEFAULT '',
                     TipoSangre VARCHAR(500) NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS LiquidacionesMensuales (
+                    Id INT AUTO_INCREMENT PRIMARY KEY,
+                    UsuarioId INT NOT NULL,
+                    MembresiaId INT NULL,
+                    Anio INT NOT NULL,
+                    Mes INT NOT NULL,
+                    DiasAsistidos INT NOT NULL DEFAULT 0,
+                    PrecioBasePlanCOP DECIMAL(18,2) NOT NULL DEFAULT 0,
+                    TipoLiquidacion VARCHAR(30) NOT NULL DEFAULT 'COMPLETO',
+                    MontoLiquidadoCOP DECIMAL(18,2) NOT NULL DEFAULT 0,
+                    Observacion VARCHAR(500) NULL,
+                    LiquidadoPorId INT NULL,
+                    FechaLiquidacion DATETIME NOT NULL,
+                    UNIQUE KEY IX_Liquidacion_Usuario_Anio_Mes (UsuarioId, Anio, Mes)
                 );";
             backfillCmd.ExecuteNonQuery();
 

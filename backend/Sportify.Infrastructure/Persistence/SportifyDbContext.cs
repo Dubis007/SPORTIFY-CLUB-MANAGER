@@ -56,6 +56,7 @@ public class SportifyDbContext : DbContext
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<FichaMedica> FichasMedicas => Set<FichaMedica>();
     public DbSet<Acudiente> Acudientes => Set<Acudiente>();
+    public DbSet<LiquidacionMensual> LiquidacionesMensuales => Set<LiquidacionMensual>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -341,6 +342,20 @@ public class SportifyDbContext : DbContext
             ac.HasOne(a => a.FichaMedica)
               .WithMany(f => f.Acudientes)
               .HasForeignKey(a => a.FichaMedicaId)
+              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LiquidacionMensual>(lm =>
+        {
+            lm.HasKey(l => l.Id);
+            lm.HasIndex(l => new { l.UsuarioId, l.Anio, l.Mes }).IsUnique();
+            lm.Property(l => l.PrecioBasePlanCOP).HasColumnType("decimal(18,2)");
+            lm.Property(l => l.MontoLiquidadoCOP).HasColumnType("decimal(18,2)");
+            lm.Property(l => l.TipoLiquidacion).IsRequired().HasMaxLength(30);
+            lm.Property(l => l.Observacion).HasMaxLength(500);
+            lm.HasOne(l => l.Usuario)
+              .WithMany()
+              .HasForeignKey(l => l.UsuarioId)
               .OnDelete(DeleteBehavior.Cascade);
         });
 

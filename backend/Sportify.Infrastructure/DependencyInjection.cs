@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IMedicalRecordRepository, MedicalRecordRepository>();
+        services.AddScoped<IAttendanceBillingRepository, AttendanceBillingRepository>();
 
         // Infrastructure Adapters & Services
         services.AddSingleton<ISensitiveDataProtector, AesSensitiveDataProtector>();
