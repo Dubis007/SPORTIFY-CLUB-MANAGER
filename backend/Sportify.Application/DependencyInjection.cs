@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<IMedicalRecordService, MedicalRecordService>();
         services.AddScoped<IAttendanceBillingService, AttendanceBillingService>();
         services.AddScoped<IVirtualCarnetService, VirtualCarnetService>();
+        services.AddScoped<IAlertsService, AlertsService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IUserService, UserService>();
