@@ -228,6 +228,8 @@ using (var scope = app.Services.CreateScope())
             EnsureColumn(schemaConn, "Pagos", "TipoPago", "VARCHAR(30) NOT NULL DEFAULT 'MENSUALIDAD_TOTAL'");
             EnsureColumn(schemaConn, "Pagos", "CompetenciaId", "INT NULL");
             EnsureColumn(schemaConn, "Pagos", "DescripcionConcepto", "VARCHAR(500) NULL");
+            EnsureColumn(schemaConn, "EvaluacionesCompetencia", "ObservacionPredeterminadaId", "INT NULL");
+            EnsureColumn(schemaConn, "EvaluacionesCompetencia", "TipoObservacion", "VARCHAR(30) NOT NULL DEFAULT 'PROPIA'");
 
             using var backfillCmd = schemaConn.CreateCommand();
             backfillCmd.CommandText = @"

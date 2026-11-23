@@ -5,6 +5,7 @@ namespace Sportify.Application.Interfaces;
 
 public interface IEvaluationService
 {
+    IReadOnlyList<PresetObservationDto> GetPresetObservations();
     Task<PagedResult<EvaluationDto>> GetPagedAsync(PaginationParams pagination, int? evaluadoPorId);
     Task<IEnumerable<EvaluationDto>> GetAllAsync();
     Task<IEnumerable<EvaluationOptionDto>> GetOptionsAsync();

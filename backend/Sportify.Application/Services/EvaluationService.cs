@@ -3,16 +3,83 @@ using Sportify.Application.DTOs.Evaluations;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
 public class EvaluationService : IEvaluationService
 {
+    public static readonly IReadOnlyList<PresetObservationDto> OfficialPresetObservations =
+    [
+        new() { Id = 1, Texto = "Practicar salida y reacción (explosividad en los primeros metros)." },
+        new() { Id = 2, Texto = "Mejorar técnica en recta (empuje lateral y recuperación)." },
+        new() { Id = 3, Texto = "Perfeccionar trenzado en curva (inclinación y cruce de pies sin perder velocidad)." },
+        new() { Id = 4, Texto = "Trabajar más fondo (resistencia aeróbica para pruebas largas)." },
+        new() { Id = 5, Texto = "Potenciar remate final (sprint y cierre en los últimos metros)." },
+        new() { Id = 6, Texto = "Mejorar ubicación en pelotón (táctica, adelantamientos y evitar encerrarse)." },
+        new() { Id = 7, Texto = "Mantener postura básica (flexión de rodillas y centro de gravedad bajo)." },
+        new() { Id = 8, Texto = "Aumentar velocidad de punta (frecuencia de paso y cadencia)." },
+        new() { Id = 9, Texto = "Controlar ritmos de carrera (dosificar energía y no desgastarse antes de tiempo)." },
+        new() { Id = 10, Texto = "Fortalecer potencia y estabilidad (trabajo físico fuera de pista y control de tobillo)." }
+    ];
+
     private readonly IEvaluationRepository _repository;
 
     public EvaluationService(IEvaluationRepository repository)
     {
         _repository = repository;
+    }
+
+    public IReadOnlyList<PresetObservationDto> GetPresetObservations() => OfficialPresetObservations;
+
+    public static (bool IsValid, string ErrorMessage, int? PresetId, string TipoObservacion, string TextoFinal) ValidateExclusiveObservation(
+        SaveEvaluationDto dto)
+    {
+        var hasPreset = dto.ObservacionPredeterminadaId.HasValue;
+        var rawCustom = !string.IsNullOrWhiteSpace(dto.ObservacionPropia)
+            ? dto.ObservacionPropia
+            : dto.Comentarios;
+        var hasCustom = !string.IsNullOrWhiteSpace(rawCustom);
+
+        // Regla excluyente 1 de 2 (XOR): debe elegir 1 predeterminada O redactar 1 propia, nunca ambas ni vacío
+        if (hasPreset && hasCustom)
+        {
+            return (
+                false,
+                "Regla de selección excluyente (1 de 2): debe elegir únicamente una observación predeterminada O redactar una observación propia, pero no ambas simultáneamente.",
+                null,
+                string.Empty,
+                string.Empty);
+        }
+
+        if (!hasPreset && !hasCustom)
+        {
+            return (
+                false,
+                "La observación post-competencia es obligatoria (regla 1 de 2): elija una de las 10 observaciones predeterminadas o escriba una observación propia.",
+                null,
+                string.Empty,
+                string.Empty);
+        }
+
+        if (hasPreset)
+        {
+            var preset = OfficialPresetObservations.FirstOrDefault(p => p.Id == dto.ObservacionPredeterminadaId!.Value);
+            if (preset is null)
+            {
+                return (
+                    false,
+                    $"El ID de observación predeterminada ({dto.ObservacionPredeterminadaId}) no existe. Valores válidos: 1 al 10.",
+                    null,
+                    string.Empty,
+                    string.Empty);
+            }
+
+            return (true, string.Empty, preset.Id, "PREDETERMINADA", preset.Texto);
+        }
+
+        var cleanCustom = XssSanitizer.ValidateAndSanitize(rawCustom!, nameof(dto.ObservacionPropia));
+        return (true, string.Empty, null, "PROPIA", cleanCustom);
     }
 
     public async Task<PagedResult<EvaluationDto>> GetPagedAsync(PaginationParams pagination, int? evaluadoPorId)
@@ -53,15 +120,21 @@ public class EvaluationService : IEvaluationService
         if (exists)
             return (false, "Esta inscripción ya tiene una evaluación.", null);
 
+        var (isValid, errorMsg, presetId, tipoObs, textoFinal) = ValidateExclusiveObservation(dto);
+        if (!isValid)
+            return (false, errorMsg, null);
+
         var entity = new EvaluacionCompetencia
         {
             InscripcionId = dto.InscripcionId,
             Puntaje = dto.Puntaje,
             Posicion = dto.Posicion,
             Desempeno = XssSanitizer.ValidateAndSanitizeOptional(dto.Desempeno, nameof(dto.Desempeno)),
-            Comentarios = XssSanitizer.ValidateAndSanitizeOptional(dto.Comentarios, nameof(dto.Comentarios)),
+            ObservacionPredeterminadaId = presetId,
+            TipoObservacion = tipoObs,
+            Comentarios = textoFinal,
             EvaluadoPorId = currentUserId > 0 ? currentUserId : 1,
-            EvaluadoEn = DateTime.UtcNow
+            EvaluadoEn = ColombiaClock.Now
         };
 
         await _repository.AddAsync(entity);
@@ -73,10 +146,16 @@ public class EvaluationService : IEvaluationService
         var existing = await _repository.GetByIdAsync(id);
         if (existing == null) return null;
 
+        var (isValid, errorMsg, presetId, tipoObs, textoFinal) = ValidateExclusiveObservation(dto);
+        if (!isValid)
+            throw new InvalidOperationException(errorMsg);
+
         existing.Puntaje = dto.Puntaje;
         existing.Posicion = dto.Posicion;
         existing.Desempeno = XssSanitizer.ValidateAndSanitizeOptional(dto.Desempeno, nameof(dto.Desempeno));
-        existing.Comentarios = XssSanitizer.ValidateAndSanitizeOptional(dto.Comentarios, nameof(dto.Comentarios));
+        existing.ObservacionPredeterminadaId = presetId;
+        existing.TipoObservacion = tipoObs;
+        existing.Comentarios = textoFinal;
 
         await _repository.UpdateAsync(existing);
         return MapToDto(existing);
@@ -98,6 +177,8 @@ public class EvaluationService : IEvaluationService
         Puntaje = e.Puntaje,
         Posicion = e.Posicion,
         Desempeno = e.Desempeno,
+        ObservacionPredeterminadaId = e.ObservacionPredeterminadaId,
+        TipoObservacion = e.TipoObservacion,
         Comentarios = e.Comentarios,
         EvaluadoEn = e.EvaluadoEn,
         EvaluadoPorId = e.EvaluadoPorId,

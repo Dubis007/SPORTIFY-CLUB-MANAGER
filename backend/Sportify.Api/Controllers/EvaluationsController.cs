@@ -9,7 +9,7 @@ namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/evaluations")]
-[Authorize(Roles = "ADMIN,ENTRENADOR")]
+[Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
 public class EvaluationsController : ControllerBase
 {
     private readonly IEvaluationService _evaluationService;
@@ -24,6 +24,14 @@ public class EvaluationsController : ControllerBase
     {
         var evals = await _evaluationService.GetPagedAsync(pagination, evaluadoPorId);
         return Ok(evals);
+    }
+
+    /// <summary>Catálogo oficial de las 10 observaciones predeterminadas de patinaje para la regla excluyente 1 de 2.</summary>
+    [HttpGet("preset-observations")]
+    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR,MIEMBRO")]
+    public IActionResult GetPresetObservations()
+    {
+        return Ok(_evaluationService.GetPresetObservations());
     }
 
     [HttpGet("options")]

@@ -79,4 +79,49 @@ public class EvaluationServiceTests
         Assert.Equal(1, paged.TotalCount);
         Assert.Equal("Mario Gómez", paged.Items.First().UsuarioNombre);
     }
+
+    [Fact]
+    public async Task CreateAsync_PresetObservation1Of2_AssignsOfficialSkatingTextAndBlocksBothOrNeither()
+    {
+        var mockRepo = new Mock<IEvaluationRepository>();
+        mockRepo.Setup(r => r.ExistsByInscripcionIdAsync(It.IsAny<int>())).ReturnsAsync(false);
+
+        var service = new EvaluationService(mockRepo.Object);
+        Assert.Equal(10, service.GetPresetObservations().Count);
+
+        // 1. Elegir opción predeterminada #3 (Perfeccionar trenzado en curva...)
+        var (okPreset, _, evalPreset) = await service.CreateAsync(new SaveEvaluationDto
+        {
+            InscripcionId = 30,
+            Puntaje = 9.5m,
+            ObservacionPredeterminadaId = 3
+        }, currentUserId: 3);
+
+        Assert.True(okPreset);
+        Assert.Equal("PREDETERMINADA", evalPreset!.TipoObservacion);
+        Assert.Equal(3, evalPreset.ObservacionPredeterminadaId);
+        Assert.Contains("trenzado en curva", evalPreset.Comentarios);
+
+        // 2. Enviar AMBAS (predeterminada + propia) viola la regla excluyente 1 de 2
+        var (okBoth, errBoth, _) = await service.CreateAsync(new SaveEvaluationDto
+        {
+            InscripcionId = 31,
+            Puntaje = 8.5m,
+            ObservacionPredeterminadaId = 1,
+            ObservacionPropia = "Texto propio simultáneo no permitido"
+        }, currentUserId: 3);
+
+        Assert.False(okBoth);
+        Assert.Contains("excluyente", errBoth, StringComparison.OrdinalIgnoreCase);
+
+        // 3. No enviar NINGUNA viola la regla excluyente 1 de 2
+        var (okNone, errNone, _) = await service.CreateAsync(new SaveEvaluationDto
+        {
+            InscripcionId = 32,
+            Puntaje = 8.0m
+        }, currentUserId: 3);
+
+        Assert.False(okNone);
+        Assert.Contains("1 de 2", errNone, StringComparison.OrdinalIgnoreCase);
+    }
 }
