@@ -380,8 +380,8 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                     {
                         audit.Spacing(4);
                         audit.Item().Text("TRAZABILIDAD CONTABLE").Bold().FontSize(10).FontColor(Colors.Blue.Darken3);
-                        audit.Item().Text($"Fecha de Registro: {voucher.FechaPago:dd/MM/yyyy HH:mm} UTC");
-                        audit.Item().Text($"Fecha de Revisión Contable: {(voucher.FechaAprobacion.HasValue ? voucher.FechaAprobacion.Value.ToString("dd/MM/yyyy HH:mm") + " UTC" : "En espera de validación")}");
+                        audit.Item().Text($"Fecha de Registro: {Sportify.Domain.Time.ColombiaClock.FromUtc(voucher.FechaPago):dd/MM/yyyy HH:mm} (UTC-5 Colombia)");
+                        audit.Item().Text($"Fecha de Revisión Contable: {(voucher.FechaAprobacion.HasValue ? Sportify.Domain.Time.ColombiaClock.FromUtc(voucher.FechaAprobacion.Value).ToString("dd/MM/yyyy HH:mm") + " (UTC-5 Colombia)" : "En espera de validación")}");
                         audit.Item().Text($"Auditor Responsable: {voucher.AprobadoPorNombre ?? "Pendiente de asignación"}");
                         if (!string.IsNullOrWhiteSpace(voucher.ComentarioRechazo))
                         {
@@ -392,7 +392,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
 
                 page.Footer().Row(row =>
                 {
-                    row.RelativeItem().Text($"Emitido el {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC").FontSize(8).FontColor(Colors.Grey.Darken1);
+                    row.RelativeItem().Text($"Emitido el {Sportify.Domain.Time.ColombiaClock.Now:dd/MM/yyyy HH:mm} (UTC-5 Colombia)").FontSize(8).FontColor(Colors.Grey.Darken1);
                     row.ConstantItem(100).AlignRight().Text(t =>
                     {
                         t.Span("Página ").FontSize(8);

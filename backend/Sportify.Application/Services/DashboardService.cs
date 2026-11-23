@@ -20,8 +20,8 @@ public class DashboardService : IDashboardService
 
     public async Task<DashboardStatsDto> GetStatsAsync()
     {
-        var ahora = DateTime.UtcNow;
-        var inicioMes = new DateTime(ahora.Year, ahora.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var ahora = Sportify.Domain.Time.ColombiaClock.Now;
+        var inicioMes = new DateTime(ahora.Year, ahora.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
         var inicioSerie6 = inicioMes.AddMonths(-(MesesSerieCorta - 1));
         var inicioSerie12 = inicioMes.AddMonths(-(MesesSerieAnual - 1));
 

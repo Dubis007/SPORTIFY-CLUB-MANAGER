@@ -129,7 +129,7 @@ public class UserService : IUserService
         DateTime? referenceDate = null)
     {
         var maxWindow = Math.Clamp(withinDays, 0, 366);
-        var today = (referenceDate ?? DateTime.UtcNow).Date;
+        var today = (referenceDate ?? Sportify.Domain.Time.ColombiaClock.Today).Date;
         var usuarios = await _userRepository.GetAllAsync();
 
         static DateTime BuildBirthdayInYear(int year, int month, int day)
