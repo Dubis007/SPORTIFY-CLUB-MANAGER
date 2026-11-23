@@ -5,17 +5,39 @@ namespace Sportify.Application.Interfaces;
 
 public interface ITrainingService
 {
-    Task<IEnumerable<TrainingDto>> GetAllAsync();
+    Task<IEnumerable<TrainingDto>> GetAllAsync(
+        int? requesterUserId = null,
+        string? requesterRole = null,
+        int? year = null,
+        int? month = null,
+        string? categoria = null);
 
-    /// <summary>
-    /// Sedes y entrenadores disponibles para el formulario. <paramref name="actingCoachId"/> es el id del
-    /// entrenador que hace la petición, o null cuando la hace un administrador.
-    /// </summary>
     Task<TrainingFormOptionsDto> GetFormOptionsAsync(int? actingCoachId = null);
     Task<TrainingDto> CreateAsync(SaveTrainingDto dto, int? actingCoachId = null);
     Task<TrainingDto?> UpdateAsync(int id, SaveTrainingDto dto, int? actingCoachId = null);
     Task<bool> DeleteAsync(int id);
     Task<TrainingDto?> CloseTrainingAsync(int id);
-    Task<IEnumerable<TrainingAttendanceMemberDto>> GetAttendanceAsync(int id);
-    Task<(bool IsSuccess, string ErrorMessage)> MarkAttendanceAsync(int id, int usuarioId, EstadoAsistencia estado, string? observaciones);
+
+    Task<IEnumerable<TrainingAttendanceMemberDto>> GetAttendanceAsync(
+        int id,
+        string? categoriasFiltro = null,
+        int? edadFiltro = null);
+
+    Task<byte[]?> GenerateAttendanceSheetPdfAsync(
+        int id,
+        string? categoriasFiltro = null,
+        int? edadFiltro = null);
+
+    Task<IEnumerable<MemberMonthlyAttendanceSummaryDto>> SearchMonthlyAttendanceAsync(
+        int year,
+        int month,
+        string? search = null,
+        string? categoria = null,
+        int? usuarioId = null);
+
+    Task<(bool IsSuccess, string ErrorMessage)> MarkAttendanceAsync(
+        int id,
+        int usuarioId,
+        EstadoAsistencia estado,
+        string? observaciones);
 }

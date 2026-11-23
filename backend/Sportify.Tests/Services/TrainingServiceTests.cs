@@ -394,4 +394,78 @@ public class TrainingServiceTests
         Assert.Equal(3, unico.Id);
         Assert.Equal(2, opciones.Sedes.Count);
     }
+
+    [Fact]
+    public async Task GetAllAsync_FiltersCalendarByRole_CoachSeesOwnAndMemberSeesOwnCategory()
+    {
+        var mockRepo = new Mock<ITrainingRepository>();
+        mockRepo.Setup(r => r.GetAllActiveAsync()).ReturnsAsync(new List<Entrenamiento>
+        {
+            new() { Id = 1, EntrenadorId = 3, Categoria = "MENORES", Titulo = "Menores Coach 3", FechaHora = new DateTime(2026, 11, 10, 15, 0, 0) },
+            new() { Id = 2, EntrenadorId = 7, Categoria = "TRANSICION", Titulo = "Transición Coach 7", FechaHora = new DateTime(2026, 11, 11, 15, 0, 0) },
+            new() { Id = 3, EntrenadorId = 3, Categoria = "MAYORES", Titulo = "Mayores Coach 3", FechaHora = new DateTime(2026, 11, 12, 15, 0, 0) }
+        });
+        mockRepo.Setup(r => r.GetUserByIdAsync(4)).ReturnsAsync(new Usuario
+        {
+            Id = 4,
+            SedeId = 2,
+            Categoria = "TRANSICION"
+        });
+
+        var service = new TrainingService(mockRepo.Object);
+
+        var adminView = (await service.GetAllAsync(requesterUserId: 1, requesterRole: "ADMIN")).ToList();
+        Assert.Equal(3, adminView.Count);
+
+        var coach3View = (await service.GetAllAsync(requesterUserId: 3, requesterRole: "ENTRENADOR")).ToList();
+        Assert.Equal(2, coach3View.Count);
+        Assert.All(coach3View, t => Assert.Equal(3, t.EntrenadorId));
+
+        var memberView = (await service.GetAllAsync(requesterUserId: 4, requesterRole: "MIEMBRO")).ToList();
+        var memberTraining = Assert.Single(memberView);
+        Assert.Equal("TRANSICION", memberTraining.Categoria);
+    }
+
+    [Fact]
+    public async Task GetAttendanceAsync_SupportsFilteringByMultipleCategoriesAndSearchMonthlyAttendance()
+    {
+        var mockRepo = new Mock<ITrainingRepository>();
+        mockRepo.Setup(r => r.GetActiveMembersAsync()).ReturnsAsync(new List<Usuario>
+        {
+            new() { Id = 10, Nombre = "Camilo", Apellido = "Gómez", SedeId = 2, Categoria = "MENORES" },
+            new() { Id = 11, Nombre = "Laura", Apellido = "Ruiz", SedeId = 2, Categoria = "TRANSICION" },
+            new() { Id = 12, Nombre = "Andrés", Apellido = "Vega", SedeId = 2, Categoria = "MAYORES" }
+        });
+        mockRepo.Setup(r => r.GetAsistenciasByEntrenamientoIdAsync(1)).ReturnsAsync(new List<Asistencia>());
+
+        var asistenciasNoviembre = Enumerable.Range(1, 15).Select(day => new Asistencia
+        {
+            Id = day,
+            UsuarioId = 10,
+            EntrenamientoId = day,
+            Estado = day % 3 == 0 ? EstadoAsistencia.TARDE : EstadoAsistencia.PRESENTE,
+            Presente = true,
+            Entrenamiento = new Entrenamiento
+            {
+                Id = day,
+                Titulo = $"Sesión #{day}",
+                FechaHora = new DateTime(2026, 11, day, 16, 0, 0)
+            }
+        }).ToList();
+        mockRepo.Setup(r => r.GetAsistenciasByMonthAsync(2026, 11)).ReturnsAsync(asistenciasNoviembre);
+
+        var service = new TrainingService(mockRepo.Object);
+
+        // Filtrar planilla por "TRANSICION,MAYORES"
+        var filteredSheet = (await service.GetAttendanceAsync(1, categoriasFiltro: "TRANSICION,MAYORES")).ToList();
+        Assert.Equal(2, filteredSheet.Count);
+        Assert.DoesNotContain(filteredSheet, m => m.Categoria == "MENORES");
+
+        // Buscar "camilo" en noviembre -> 15 asistencias efectivas (PRESENTE + TARDE)
+        var searchCamilo = (await service.SearchMonthlyAttendanceAsync(2026, 11, search: "camilo")).ToList();
+        var camiloSummary = Assert.Single(searchCamilo);
+        Assert.Equal("Camilo Gómez", camiloSummary.NombreCompleto);
+        Assert.Equal(15, camiloSummary.TotalAsistenciasEfectivas);
+        Assert.Equal(15, camiloSummary.Sesiones.Count);
+    }
 }

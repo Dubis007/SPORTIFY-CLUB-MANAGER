@@ -10,14 +10,14 @@ public interface ITrainingRepository
     Task AddAsync(Entrenamiento entrenamiento);
     Task UpdateAsync(Entrenamiento entrenamiento);
 
-    // Datos para elegir y validar la sede y el entrenador de una sesión (lectura sin seguimiento)
     Task<List<Sede>> GetActiveSedesAsync();
     Task<Sede?> GetSedeByIdAsync(int sedeId);
     Task<List<Usuario>> GetActiveCoachesAsync();
-    /// <summary>Devuelve el usuario solo si está activo y tiene el rol ENTRENADOR.</summary>
     Task<Usuario?> GetActiveCoachByIdAsync(int usuarioId);
+    Task<Usuario?> GetUserByIdAsync(int usuarioId);
 
     Task<List<Asistencia>> GetAsistenciasByEntrenamientoIdAsync(int entrenamientoId);
+    Task<List<Asistencia>> GetAsistenciasByMonthAsync(int year, int month);
     Task<List<Usuario>> GetActiveMembersAsync();
     Task<Asistencia?> GetAsistenciaAsync(int entrenamientoId, int usuarioId);
     Task AddAsistenciaAsync(Asistencia asistencia);

@@ -3,21 +3,69 @@ using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Rules;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
 public class TrainingService : ITrainingService
 {
     private readonly ITrainingRepository _repository;
+    private readonly IPdfReportRenderer? _pdfReportRenderer;
 
-    public TrainingService(ITrainingRepository repository)
+    public TrainingService(ITrainingRepository repository, IPdfReportRenderer? pdfReportRenderer = null)
     {
         _repository = repository;
+        _pdfReportRenderer = pdfReportRenderer;
     }
 
-    public async Task<IEnumerable<TrainingDto>> GetAllAsync()
+    public async Task<IEnumerable<TrainingDto>> GetAllAsync(
+        int? requesterUserId = null,
+        string? requesterRole = null,
+        int? year = null,
+        int? month = null,
+        string? categoria = null)
     {
         var trainings = await _repository.GetAllActiveAsync();
+        var role = (requesterRole ?? string.Empty).Trim().ToUpperInvariant();
+
+        // Regla de Calendario Deportivo por Rol:
+        // - ADMIN: visualiza todos los entrenamientos del mes.
+        // - ENTRENADOR: visualiza únicamente los entrenamientos asignados a él.
+        // - MIEMBRO: visualiza únicamente los entrenamientos de su categoría (o generales de su modalidad).
+        if (role == "ENTRENADOR" && requesterUserId.HasValue)
+        {
+            trainings = trainings.Where(e => e.EntrenadorId == requesterUserId.Value).ToList();
+        }
+        else if (role == "MIEMBRO" && requesterUserId.HasValue)
+        {
+            var member = await _repository.GetUserByIdAsync(requesterUserId.Value);
+            if (member != null)
+            {
+                var memberCat = ResolveMemberCategory(member);
+                trainings = trainings.Where(e =>
+                    string.IsNullOrWhiteSpace(e.Categoria) ||
+                    string.Equals(e.Categoria, memberCat, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+        }
+
+        if (year.HasValue)
+            trainings = trainings.Where(e => e.FechaHora.Year == year.Value).ToList();
+
+        if (month.HasValue)
+            trainings = trainings.Where(e => e.FechaHora.Month == month.Value).ToList();
+
+        if (!string.IsNullOrWhiteSpace(categoria))
+        {
+            var requestedCats = ParseCategoryFilter(categoria);
+            if (requestedCats.Count > 0)
+            {
+                trainings = trainings.Where(e =>
+                    !string.IsNullOrWhiteSpace(e.Categoria) &&
+                    requestedCats.Contains(e.Categoria.ToUpperInvariant())).ToList();
+            }
+        }
+
         return trainings.OrderByDescending(e => e.FechaHora).Select(e => MapToDto(e)).ToList();
     }
 
@@ -26,7 +74,6 @@ public class TrainingService : ITrainingService
         var sedes = await _repository.GetActiveSedesAsync();
         var entrenadores = await _repository.GetActiveCoachesAsync();
 
-        // Un entrenador programa sesiones a su nombre: no recibe la lista de sus colegas
         if (actingCoachId is int coachId)
             entrenadores = entrenadores.Where(u => u.Id == coachId).ToList();
 
@@ -39,27 +86,32 @@ public class TrainingService : ITrainingService
             Entrenadores = entrenadores
                 .Select(u => new TrainingOptionDto { Id = u.Id, Nombre = NombreCompleto(u) })
                 .OrderBy(o => o.Nombre, StringComparer.CurrentCultureIgnoreCase)
-                .ToList()
+                .ToList(),
+            Categorias = SportifyCategoryRules.AllCategories.ToList()
         };
     }
 
     public async Task<TrainingDto> CreateAsync(SaveTrainingDto dto, int? actingCoachId = null)
     {
         var sede = await RequireActiveSedeAsync(dto.SedeId);
-        // El entrenador que crea la sesión queda como responsable; solo el administrador elige a otro
         var entrenador = await RequireActiveCoachAsync(actingCoachId ?? dto.EntrenadorId);
+
+        var categoria = !string.IsNullOrWhiteSpace(dto.Categoria)
+            ? dto.Categoria.Trim().ToUpperInvariant()
+            : null;
 
         var entity = new Entrenamiento
         {
             SedeId = sede.Id,
             EntrenadorId = entrenador.Id,
+            Categoria = categoria,
             Titulo = XssSanitizer.ValidateAndSanitize(dto.Titulo, nameof(dto.Titulo)),
             Descripcion = XssSanitizer.ValidateAndSanitizeOptional(dto.Descripcion, nameof(dto.Descripcion)) ?? string.Empty,
             FechaHora = dto.FechaHora,
             FechaFin = dto.FechaFin,
             CapacidadMaxima = dto.CapacidadMaxima > 0 ? dto.CapacidadMaxima : 20,
             Estado = "PENDIENTE",
-            CreadoEn = DateTime.UtcNow
+            CreadoEn = ColombiaClock.Now
         };
 
         await _repository.AddAsync(entity);
@@ -71,13 +123,10 @@ public class TrainingService : ITrainingService
         var existing = await _repository.GetByIdActiveAsync(id);
         if (existing == null) return null;
 
-        // La sede y el entrenador solo se validan cuando cambian: una sesión antigua conserva los que ya tenía,
-        // aunque la sede se haya desactivado después o su responsable ya no sea entrenador.
         var nuevaSede = dto.SedeId != existing.SedeId
             ? await RequireActiveSedeAsync(dto.SedeId)
             : null;
 
-        // Reasignar la sesión a otro entrenador es decisión del administrador
         var nuevoEntrenador = actingCoachId is null && dto.EntrenadorId != existing.EntrenadorId
             ? await RequireActiveCoachAsync(dto.EntrenadorId)
             : null;
@@ -87,7 +136,10 @@ public class TrainingService : ITrainingService
         existing.FechaHora = dto.FechaHora;
         existing.FechaFin = dto.FechaFin;
         existing.CapacidadMaxima = dto.CapacidadMaxima;
-        // Solo se cambia la llave foránea: EF ajusta la navegación al guardar
+        if (!string.IsNullOrWhiteSpace(dto.Categoria))
+        {
+            existing.Categoria = dto.Categoria.Trim().ToUpperInvariant();
+        }
         if (nuevaSede != null) existing.SedeId = nuevaSede.Id;
         if (nuevoEntrenador != null) existing.EntrenadorId = nuevoEntrenador.Id;
 
@@ -100,7 +152,7 @@ public class TrainingService : ITrainingService
         var existing = await _repository.GetByIdActiveAsync(id);
         if (existing == null) return false;
 
-        existing.EliminadoEn = DateTime.UtcNow;
+        existing.EliminadoEn = ColombiaClock.Now;
         await _repository.UpdateAsync(existing);
         return true;
     }
@@ -115,24 +167,149 @@ public class TrainingService : ITrainingService
         return MapToDto(existing);
     }
 
-    public async Task<IEnumerable<TrainingAttendanceMemberDto>> GetAttendanceAsync(int id)
+    public async Task<IEnumerable<TrainingAttendanceMemberDto>> GetAttendanceAsync(
+        int id,
+        string? categoriasFiltro = null,
+        int? edadFiltro = null)
     {
         var asistencia = await _repository.GetAsistenciasByEntrenamientoIdAsync(id);
         var miembrosDb = await _repository.GetActiveMembersAsync();
 
-        return miembrosDb.Select(u =>
+        var requestedCats = ParseCategoryFilter(categoriasFiltro);
+
+        var items = miembrosDb.Select(u =>
         {
             var registro = asistencia.FirstOrDefault(a => a.UsuarioId == u.Id);
+            var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
+            var categoria = ResolveMemberCategory(u);
+            var edad = SportifyCategoryRules.CalculateAge(u.FechaNacimiento);
+
             return new TrainingAttendanceMemberDto
             {
                 Id = u.Id,
                 Nombre = u.Nombre,
                 Apellido = u.Apellido,
+                Modalidad = modalidad,
+                Categoria = categoria,
+                Edad = edad,
                 Asistio = registro != null && registro.Presente,
                 Estado = registro?.Estado.ToString(),
                 Observaciones = registro?.Observaciones
             };
-        }).ToList();
+        });
+
+        if (requestedCats.Count > 0)
+        {
+            items = items.Where(m =>
+                !string.IsNullOrWhiteSpace(m.Categoria) &&
+                requestedCats.Contains(m.Categoria.ToUpperInvariant()));
+        }
+
+        if (edadFiltro.HasValue)
+        {
+            items = items.Where(m => m.Edad == edadFiltro.Value);
+        }
+
+        return items.ToList();
+    }
+
+    public async Task<byte[]?> GenerateAttendanceSheetPdfAsync(
+        int id,
+        string? categoriasFiltro = null,
+        int? edadFiltro = null)
+    {
+        if (_pdfReportRenderer is null)
+            return null;
+
+        var training = await _repository.GetByIdActiveAsync(id);
+        if (training is null)
+            return null;
+
+        var members = (await GetAttendanceAsync(id, categoriasFiltro, edadFiltro)).ToList();
+        var trainingDto = MapToDto(training);
+
+        return _pdfReportRenderer.RenderAttendanceSheet(trainingDto, members, categoriasFiltro);
+    }
+
+    public async Task<IEnumerable<MemberMonthlyAttendanceSummaryDto>> SearchMonthlyAttendanceAsync(
+        int year,
+        int month,
+        string? search = null,
+        string? categoria = null,
+        int? usuarioId = null)
+    {
+        var miembros = await _repository.GetActiveMembersAsync();
+        var asistenciasMes = await _repository.GetAsistenciasByMonthAsync(year, month);
+
+        if (usuarioId.HasValue)
+        {
+            miembros = miembros.Where(m => m.Id == usuarioId.Value).ToList();
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            miembros = miembros.Where(m =>
+                $"{m.Nombre} {m.Apellido}".Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (m.NumeroDocumento != null && m.NumeroDocumento.Contains(term, StringComparison.OrdinalIgnoreCase))).ToList();
+        }
+
+        var requestedCats = ParseCategoryFilter(categoria);
+
+        var summaries = miembros.Select(u =>
+        {
+            var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
+            var cat = ResolveMemberCategory(u);
+            var edad = SportifyCategoryRules.CalculateAge(u.FechaNacimiento);
+            var (numDoc, _) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(u.NumeroDocumento, u.Id);
+
+            var registrosUsuario = asistenciasMes
+                .Where(a => a.UsuarioId == u.Id)
+                .OrderBy(a => a.Entrenamiento.FechaHora)
+                .ToList();
+
+            var totalPresente = registrosUsuario.Count(a => a.Estado == EstadoAsistencia.PRESENTE);
+            var totalTarde = registrosUsuario.Count(a => a.Estado == EstadoAsistencia.TARDE);
+            var totalAusente = registrosUsuario.Count(a => a.Estado == EstadoAsistencia.AUSENTE);
+            var totalExcusa = registrosUsuario.Count(a => a.Estado == EstadoAsistencia.EXCUSA);
+
+            return new MemberMonthlyAttendanceSummaryDto
+            {
+                UsuarioId = u.Id,
+                NombreCompleto = NombreCompleto(u),
+                TipoDocumento = string.IsNullOrWhiteSpace(u.TipoDocumento) ? "CC" : u.TipoDocumento,
+                NumeroDocumento = numDoc,
+                Modalidad = modalidad,
+                Categoria = cat,
+                Edad = edad,
+                Anio = year,
+                Mes = month,
+                TotalAsistenciasEfectivas = totalPresente + totalTarde,
+                TotalPresente = totalPresente,
+                TotalTarde = totalTarde,
+                TotalAusente = totalAusente,
+                TotalExcusa = totalExcusa,
+                Sesiones = registrosUsuario.Select(a => new MemberAttendanceSessionDetailDto
+                {
+                    EntrenamientoId = a.EntrenamientoId,
+                    Titulo = a.Entrenamiento?.Titulo ?? string.Empty,
+                    CategoriaEntrenamiento = a.Entrenamiento?.Categoria,
+                    FechaHora = a.Entrenamiento?.FechaHora ?? a.FechaRegistro,
+                    Estado = a.Estado.ToString(),
+                    CuentaParaCobro = a.Estado is EstadoAsistencia.PRESENTE or EstadoAsistencia.TARDE,
+                    Observaciones = a.Observaciones
+                }).ToList()
+            };
+        });
+
+        if (requestedCats.Count > 0)
+        {
+            summaries = summaries.Where(s =>
+                !string.IsNullOrWhiteSpace(s.Categoria) &&
+                requestedCats.Contains(s.Categoria.ToUpperInvariant()));
+        }
+
+        return summaries.OrderByDescending(s => s.TotalAsistenciasEfectivas).ThenBy(s => s.NombreCompleto).ToList();
     }
 
     public async Task<(bool IsSuccess, string ErrorMessage)> MarkAttendanceAsync(
@@ -156,7 +333,7 @@ public class TrainingService : ITrainingService
             existingAttendance.Estado = estado;
             existingAttendance.Presente = asistioEfectivo;
             existingAttendance.Observaciones = cleanObservaciones;
-            existingAttendance.FechaRegistro = DateTime.UtcNow;
+            existingAttendance.FechaRegistro = ColombiaClock.Now;
             await _repository.SaveChangesAsync();
         }
         else
@@ -168,12 +345,34 @@ public class TrainingService : ITrainingService
                 Estado = estado,
                 Presente = asistioEfectivo,
                 Observaciones = cleanObservaciones,
-                FechaRegistro = DateTime.UtcNow
+                FechaRegistro = ColombiaClock.Now
             };
             await _repository.AddAsistenciaAsync(asistencia);
         }
 
         return (true, string.Empty);
+    }
+
+    private static HashSet<string> ParseCategoryFilter(string? rawCategories)
+    {
+        if (string.IsNullOrWhiteSpace(rawCategories))
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        return rawCategories
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(c => c.ToUpperInvariant())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string ResolveMemberCategory(Usuario u)
+    {
+        if (!string.IsNullOrWhiteSpace(u.Categoria))
+            return u.Categoria.ToUpperInvariant();
+
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
+        return modalidad == SportifyCategoryRules.ModalidadClub
+            ? SportifyCategoryRules.ResolveClubCategoryByBirthDate(u.FechaNacimiento)
+            : "PRINCIPIANTE";
     }
 
     private async Task<Sede> RequireActiveSedeAsync(int sedeId)
@@ -196,10 +395,6 @@ public class TrainingService : ITrainingService
 
     private static string NombreCompleto(Usuario u) => $"{u.Nombre} {u.Apellido}".Trim();
 
-    /// <summary>
-    /// <paramref name="sede"/> y <paramref name="entrenador"/> son los recién elegidos al crear o editar:
-    /// en ese momento la entidad todavía no trae cargadas sus navegaciones.
-    /// </summary>
     private static TrainingDto MapToDto(Entrenamiento e, Sede? sede = null, Usuario? entrenador = null)
     {
         var responsable = entrenador ?? e.Entrenador;
@@ -211,6 +406,7 @@ public class TrainingService : ITrainingService
             SedeNombre = (sede ?? e.Sede)?.Nombre,
             EntrenadorId = e.EntrenadorId,
             EntrenadorNombre = responsable is null ? null : NombreCompleto(responsable),
+            Categoria = e.Categoria,
             Titulo = e.Titulo,
             Descripcion = e.Descripcion,
             FechaHora = e.FechaHora,

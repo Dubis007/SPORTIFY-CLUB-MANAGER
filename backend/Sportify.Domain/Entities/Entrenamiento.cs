@@ -5,6 +5,7 @@ public class Entrenamiento
     public int Id { get; set; }
     public int SedeId { get; set; }
     public int EntrenadorId { get; set; } // FK a Usuario
+    public string? Categoria { get; set; } // Categoría asignada al entrenamiento (ej. MENORES, TRANSICION, MAYORES, PRINCIPIANTE)
     public string Titulo { get; set; } = string.Empty;
     public string Descripcion { get; set; } = string.Empty;
     public DateTime FechaHora { get; set; }

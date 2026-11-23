@@ -7,12 +7,13 @@ public class TrainingDto
     public int Id { get; set; }
     public int SedeId { get; set; }
 
-    /// <summary>Nombre de la sede donde se entrena, para mostrarlo en el calendario en lugar del identificador.</summary>
+    /// <summary>Nombre de la modalidad/sede donde se entrena (ESCUELA o CLUB).</summary>
     public string? SedeNombre { get; set; }
     public int EntrenadorId { get; set; }
 
-    /// <summary>Nombre completo del entrenador responsable, para mostrarlo en el listado de sesiones.</summary>
+    /// <summary>Nombre completo del entrenador responsable.</summary>
     public string? EntrenadorNombre { get; set; }
+    public string? Categoria { get; set; }
     public string Titulo { get; set; } = string.Empty;
     public string Descripcion { get; set; } = string.Empty;
     public DateTime FechaHora { get; set; }
@@ -26,6 +27,7 @@ public class SaveTrainingDto
 {
     public int SedeId { get; set; }
     public int EntrenadorId { get; set; }
+    public string? Categoria { get; set; }
     public string Titulo { get; set; } = string.Empty;
     public string Descripcion { get; set; } = string.Empty;
     public DateTime FechaHora { get; set; }
@@ -41,11 +43,12 @@ public class TrainingOptionDto
     public string Nombre { get; set; } = string.Empty;
 }
 
-/// <summary>Sedes y entrenadores que el usuario puede elegir al programar o editar una sesión.</summary>
+/// <summary>Sedes/modalidades, entrenadores y categorías disponibles al programar o editar una sesión.</summary>
 public class TrainingFormOptionsDto
 {
     public List<TrainingOptionDto> Sedes { get; set; } = new();
     public List<TrainingOptionDto> Entrenadores { get; set; } = new();
+    public List<string> Categorias { get; set; } = new();
 }
 
 public class TrainingAttendanceMemberDto
@@ -53,6 +56,9 @@ public class TrainingAttendanceMemberDto
     public int Id { get; set; }
     public string Nombre { get; set; } = string.Empty;
     public string Apellido { get; set; } = string.Empty;
+    public string Modalidad { get; set; } = "ESCUELA";
+    public string? Categoria { get; set; }
+    public int? Edad { get; set; }
     public bool Asistio { get; set; }
     public string? Estado { get; set; }
     public string? Observaciones { get; set; }
@@ -63,4 +69,34 @@ public class MarkAttendanceDto
     public int UsuarioId { get; set; }
     public EstadoAsistencia Estado { get; set; } = EstadoAsistencia.PRESENTE;
     public string? Observaciones { get; set; }
+}
+
+public class MemberAttendanceSessionDetailDto
+{
+    public int EntrenamientoId { get; set; }
+    public string Titulo { get; set; } = string.Empty;
+    public string? CategoriaEntrenamiento { get; set; }
+    public DateTime FechaHora { get; set; }
+    public string Estado { get; set; } = string.Empty;
+    public bool CuentaParaCobro { get; set; }
+    public string? Observaciones { get; set; }
+}
+
+public class MemberMonthlyAttendanceSummaryDto
+{
+    public int UsuarioId { get; set; }
+    public string NombreCompleto { get; set; } = string.Empty;
+    public string TipoDocumento { get; set; } = "CC";
+    public string NumeroDocumento { get; set; } = string.Empty;
+    public string Modalidad { get; set; } = "ESCUELA";
+    public string? Categoria { get; set; }
+    public int? Edad { get; set; }
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public int TotalAsistenciasEfectivas { get; set; } // PRESENTE + TARDE
+    public int TotalPresente { get; set; }
+    public int TotalTarde { get; set; }
+    public int TotalAusente { get; set; }
+    public int TotalExcusa { get; set; }
+    public List<MemberAttendanceSessionDetailDto> Sesiones { get; set; } = new();
 }

@@ -64,6 +64,14 @@ public class TrainingRepository : ITrainingRepository
                 && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "ENTRENADOR"));
     }
 
+    public async Task<Usuario?> GetUserByIdAsync(int usuarioId)
+    {
+        return await _context.Usuarios
+            .AsNoTracking()
+            .Include(u => u.Sede)
+            .FirstOrDefaultAsync(u => u.Id == usuarioId);
+    }
+
     public async Task<Entrenamiento?> GetByIdAsync(int id)
     {
         return await _context.Entrenamientos.FindAsync(id);
@@ -88,11 +96,26 @@ public class TrainingRepository : ITrainingRepository
             .ToListAsync();
     }
 
+    public async Task<List<Asistencia>> GetAsistenciasByMonthAsync(int year, int month)
+    {
+        return await _context.Asistencias
+            .AsNoTracking()
+            .Include(a => a.Entrenamiento)
+            .Include(a => a.Usuario)
+                .ThenInclude(u => u.Sede)
+            .Where(a => a.Entrenamiento != null
+                && a.Entrenamiento.EliminadoEn == null
+                && a.Entrenamiento.FechaHora.Year == year
+                && a.Entrenamiento.FechaHora.Month == month)
+            .ToListAsync();
+    }
+
     public async Task<List<Usuario>> GetActiveMembersAsync()
     {
         return await _context.Usuarios
+            .Include(u => u.Sede)
             .Include(u => u.UsuarioRoles)
-            .ThenInclude(ur => ur.Rol)
+                .ThenInclude(ur => ur.Rol)
             .Where(u => u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
             .ToListAsync();
     }

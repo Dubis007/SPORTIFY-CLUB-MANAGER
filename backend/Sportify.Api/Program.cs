@@ -223,6 +223,7 @@ using (var scope = app.Services.CreateScope())
             EnsureColumn(schemaConn, "Usuarios", "AutorizadoEntrenarEnMora", "TINYINT(1) NOT NULL DEFAULT 0");
             EnsureColumn(schemaConn, "Usuarios", "FotoCarnetRuta", "VARCHAR(500) NULL");
             EnsureColumn(schemaConn, "Usuarios", "CarnetQrToken", "VARCHAR(100) NULL");
+            EnsureColumn(schemaConn, "Entrenamientos", "Categoria", "VARCHAR(50) NULL");
 
             using var backfillCmd = schemaConn.CreateCommand();
             backfillCmd.CommandText = @"

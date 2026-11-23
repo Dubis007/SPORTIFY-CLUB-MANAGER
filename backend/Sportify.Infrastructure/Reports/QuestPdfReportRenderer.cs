@@ -2,7 +2,9 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using Sportify.Application.DTOs.Reports;
+using Sportify.Application.DTOs.Trainings;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Time;
 
 namespace Sportify.Infrastructure.Reports;
 
@@ -450,6 +452,80 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                         t.Span(" de ").FontSize(8);
                         t.TotalPages().FontSize(8);
                     });
+                });
+            });
+        });
+
+        return document.GeneratePdf();
+    }
+
+    public byte[] RenderAttendanceSheet(
+        TrainingDto training,
+        IReadOnlyList<TrainingAttendanceMemberDto> members,
+        string? categoriasFiltro = null)
+    {
+        var filtroLabel = string.IsNullOrWhiteSpace(categoriasFiltro) ? "TODAS LAS CATEGORÍAS" : categoriasFiltro.ToUpperInvariant();
+        var document = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(1.5f, Unit.Centimetre);
+                page.DefaultTextStyle(x => x.FontSize(10));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Text("SPORTIFY CLUB MANAGER — Planilla Oficial de Asistencia").Bold().FontSize(15).FontColor(Colors.Blue.Darken3);
+                    col.Item().Text($"Sesión: {training.Titulo} | Modalidad: {training.SedeNombre ?? "CLUB"} | Filtro Categoría: {filtroLabel}").FontSize(10);
+                    col.Item().Text($"Fecha Sesión: {training.FechaHora:dd/MM/yyyy HH:mm} | Generado: {ColombiaClock.Now:dd/MM/yyyy HH:mm} (UTC-5 Colombia)").FontSize(9).FontColor(Colors.Grey.Darken1);
+                    col.Item().PaddingTop(4).Height(1).Background(Colors.Blue.Darken3);
+                });
+
+                page.Content().PaddingVertical(10).Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        columns.ConstantColumn(35);
+                        columns.RelativeColumn(2.5f);
+                        columns.RelativeColumn(1.5f);
+                        columns.ConstantColumn(45);
+                        columns.RelativeColumn(1.5f);
+                        columns.RelativeColumn(2.5f);
+                    });
+
+                    static IContainer HeaderCell(IContainer c) =>
+                        c.DefaultTextStyle(x => x.SemiBold().FontColor(Colors.White)).Background(Colors.Blue.Darken3).Padding(5);
+
+                    static IContainer BodyCell(IContainer c) =>
+                        c.BorderBottom(1).BorderColor(Colors.Grey.Lighten2).Padding(5);
+
+                    table.Header(h =>
+                    {
+                        h.Cell().Element(HeaderCell).Text("ID");
+                        h.Cell().Element(HeaderCell).Text("Deportista");
+                        h.Cell().Element(HeaderCell).Text("Categoría");
+                        h.Cell().Element(HeaderCell).Text("Edad");
+                        h.Cell().Element(HeaderCell).Text("Estado");
+                        h.Cell().Element(HeaderCell).Text("Observaciones");
+                    });
+
+                    foreach (var m in members)
+                    {
+                        table.Cell().Element(BodyCell).Text(m.Id.ToString());
+                        table.Cell().Element(BodyCell).Text($"{m.Nombre} {m.Apellido}".Trim()).SemiBold();
+                        table.Cell().Element(BodyCell).Text(m.Categoria ?? "SIN ASIGNAR");
+                        table.Cell().Element(BodyCell).Text(m.Edad?.ToString() ?? "-");
+                        table.Cell().Element(BodyCell).Text(m.Estado ?? "SIN MARCAR");
+                        table.Cell().Element(BodyCell).Text(m.Observaciones ?? string.Empty);
+                    }
+                });
+
+                page.Footer().AlignRight().Text(t =>
+                {
+                    t.Span("Página ").FontSize(8);
+                    t.CurrentPageNumber().FontSize(8);
+                    t.Span(" de ").FontSize(8);
+                    t.TotalPages().FontSize(8);
                 });
             });
         });
