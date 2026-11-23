@@ -53,6 +53,7 @@ public class SportifyDbContext : DbContext
     public DbSet<InscripcionCompetencia> InscripcionesCompetencia => Set<InscripcionCompetencia>();
     public DbSet<EvaluacionCompetencia> EvaluacionesCompetencia => Set<EvaluacionCompetencia>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -296,6 +297,19 @@ public class SportifyDbContext : DbContext
         {
             entity.HasKey(t => t.Id);
             entity.Property(t => t.CodigoHash).IsRequired().HasMaxLength(500);
+
+        modelBuilder.Entity<AuditLog>(audit =>
+        {
+            audit.HasKey(a => a.Id);
+            audit.Property(a => a.Rol).IsRequired().HasMaxLength(50);
+            audit.Property(a => a.Accion).IsRequired().HasMaxLength(50);
+            audit.Property(a => a.Entidad).IsRequired().HasMaxLength(100);
+            audit.Property(a => a.MetodoHttp).IsRequired().HasMaxLength(20);
+            audit.Property(a => a.Ruta).IsRequired().HasMaxLength(300);
+            audit.Property(a => a.Detalle).HasMaxLength(1000);
+            audit.HasIndex(a => a.FechaHoraColombia);
+            audit.HasIndex(a => a.Rol);
+        });
 
             entity.HasOne(t => t.Usuario)
                   .WithMany(u => u.PasswordResetTokens)

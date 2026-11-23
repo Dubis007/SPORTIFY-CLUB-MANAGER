@@ -203,6 +203,26 @@ using (var scope = app.Services.CreateScope())
                 alterLockCmd.CommandText = "ALTER TABLE Usuarios ADD COLUMN BloqueadoHasta DATETIME NULL;";
                 alterLockCmd.ExecuteNonQuery();
             }
+
+            using var createAuditCmd = schemaConn.CreateCommand();
+            createAuditCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS AuditLogs (
+                    Id INT AUTO_INCREMENT PRIMARY KEY,
+                    UsuarioId INT NULL,
+                    UsuarioNombre VARCHAR(200) NOT NULL DEFAULT '',
+                    UsuarioCorreo VARCHAR(256) NOT NULL DEFAULT '',
+                    Rol VARCHAR(50) NOT NULL DEFAULT 'ANONIMO',
+                    Accion VARCHAR(50) NOT NULL DEFAULT '',
+                    Entidad VARCHAR(100) NOT NULL DEFAULT '',
+                    EntidadId VARCHAR(100) NULL,
+                    MetodoHttp VARCHAR(20) NOT NULL DEFAULT '',
+                    Ruta VARCHAR(300) NOT NULL DEFAULT '',
+                    CodigoEstado INT NOT NULL DEFAULT 200,
+                    Detalle VARCHAR(1000) NOT NULL DEFAULT '',
+                    IpAddress VARCHAR(100) NULL,
+                    FechaHoraColombia DATETIME NOT NULL
+                );";
+            createAuditCmd.ExecuteNonQuery();
         }
         catch
         {
@@ -335,7 +355,7 @@ app.UseCors("AllowFrontend");
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseMiddleware<CsrfValidationMiddleware>(); app.UseMiddleware<TenantRlsMiddleware>();
+app.UseMiddleware<CsrfValidationMiddleware>(); app.UseMiddleware<TenantRlsMiddleware>(); app.UseMiddleware<GlobalAuditMiddleware>();
 app.UseRateLimiter();
 
 // Mapear Health Checks consistente en /api/health con salida JSON estructurada
