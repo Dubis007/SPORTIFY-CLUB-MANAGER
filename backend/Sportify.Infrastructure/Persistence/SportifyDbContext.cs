@@ -54,6 +54,8 @@ public class SportifyDbContext : DbContext
     public DbSet<EvaluacionCompetencia> EvaluacionesCompetencia => Set<EvaluacionCompetencia>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<FichaMedica> FichasMedicas => Set<FichaMedica>();
+    public DbSet<Acudiente> Acudientes => Set<Acudiente>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -309,6 +311,37 @@ public class SportifyDbContext : DbContext
             audit.Property(a => a.Detalle).HasMaxLength(1000);
             audit.HasIndex(a => a.FechaHoraColombia);
             audit.HasIndex(a => a.Rol);
+        });
+
+        modelBuilder.Entity<FichaMedica>(fm =>
+        {
+            fm.HasKey(f => f.Id);
+            fm.HasIndex(f => f.UsuarioId).IsUnique();
+            fm.Property(f => f.Apellidos).IsRequired().HasMaxLength(100);
+            fm.Property(f => f.TipoDocumento).IsRequired().HasMaxLength(10);
+            fm.Property(f => f.Identificacion).IsRequired().HasMaxLength(500).HasConversion<EncryptedStringConverter>();
+            fm.Property(f => f.TipoSangre).IsRequired().HasMaxLength(500).HasConversion<EncryptedStringConverter>();
+            fm.Property(f => f.Eps).IsRequired().HasMaxLength(500).HasConversion<EncryptedStringConverter>();
+            fm.Property(f => f.PolizaSeguro).HasMaxLength(500).HasConversion<NullableEncryptedStringConverter>();
+            fm.HasOne(f => f.Usuario)
+              .WithMany()
+              .HasForeignKey(f => f.UsuarioId)
+              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Acudiente>(ac =>
+        {
+            ac.HasKey(a => a.Id);
+            ac.Property(a => a.Nombres).IsRequired().HasMaxLength(100);
+            ac.Property(a => a.Apellidos).IsRequired().HasMaxLength(100);
+            ac.Property(a => a.TipoDocumento).IsRequired().HasMaxLength(10);
+            ac.Property(a => a.Telefono).IsRequired().HasMaxLength(500).HasConversion<EncryptedStringConverter>();
+            ac.Property(a => a.Identificacion).IsRequired().HasMaxLength(500).HasConversion<EncryptedStringConverter>();
+            ac.Property(a => a.TipoSangre).IsRequired().HasMaxLength(500).HasConversion<EncryptedStringConverter>();
+            ac.HasOne(a => a.FichaMedica)
+              .WithMany(f => f.Acudientes)
+              .HasForeignKey(a => a.FichaMedicaId)
+              .OnDelete(DeleteBehavior.Cascade);
         });
 
             entity.HasOne(t => t.Usuario)

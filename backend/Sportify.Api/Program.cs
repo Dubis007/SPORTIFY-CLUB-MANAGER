@@ -233,7 +233,32 @@ using (var scope = app.Services.CreateScope())
                 WHERE NumeroDocumento = '' OR NumeroDocumento IS NULL;
 
                 UPDATE Sedes SET Nombre = 'ESCUELA' WHERE Id = 1;
-                UPDATE Sedes SET Nombre = 'CLUB' WHERE Id = 2;";
+                UPDATE Sedes SET Nombre = 'CLUB' WHERE Id = 2;
+
+                CREATE TABLE IF NOT EXISTS FichasMedicas (
+                    Id INT AUTO_INCREMENT PRIMARY KEY,
+                    UsuarioId INT NOT NULL UNIQUE,
+                    Apellidos VARCHAR(100) NOT NULL DEFAULT '',
+                    TipoDocumento VARCHAR(10) NOT NULL DEFAULT 'CC',
+                    Identificacion VARCHAR(500) NOT NULL DEFAULT '',
+                    TipoSangre VARCHAR(500) NOT NULL DEFAULT '',
+                    Eps VARCHAR(500) NOT NULL DEFAULT '',
+                    PolizaSeguro VARCHAR(500) NULL,
+                    CreadoEn DATETIME NOT NULL,
+                    ActualizadoEn DATETIME NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS Acudientes (
+                    Id INT AUTO_INCREMENT PRIMARY KEY,
+                    FichaMedicaId INT NOT NULL,
+                    Orden INT NOT NULL DEFAULT 1,
+                    Nombres VARCHAR(100) NOT NULL DEFAULT '',
+                    Apellidos VARCHAR(100) NOT NULL DEFAULT '',
+                    Telefono VARCHAR(500) NOT NULL DEFAULT '',
+                    TipoDocumento VARCHAR(10) NOT NULL DEFAULT 'CC',
+                    Identificacion VARCHAR(500) NOT NULL DEFAULT '',
+                    TipoSangre VARCHAR(500) NOT NULL DEFAULT ''
+                );";
             backfillCmd.ExecuteNonQuery();
 
             using var createAuditCmd = schemaConn.CreateCommand();

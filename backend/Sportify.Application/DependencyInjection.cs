@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<IColombiaClock, SystemColombiaClock>();
         services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IMedicalRecordService, MedicalRecordService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IUserService, UserService>();
