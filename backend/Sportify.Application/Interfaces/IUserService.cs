@@ -2,13 +2,15 @@ using Sportify.Application.DTOs.Users;
 
 namespace Sportify.Application.Interfaces;
 
-/// <summary>Interfaz del servicio CRUD de usuarios.</summary>
+/// <summary>Interfaz del servicio CRUD de usuarios, modalidades (ESCUELA/CLUB), categorías y promoción.</summary>
 public interface IUserService
 {
-    Task<IEnumerable<UserDto>> GetAllAsync();
+    Task<IEnumerable<UserDto>> GetAllAsync(string? modalidad = null, string? categoria = null, int? edad = null);
     Task<UserDto?> GetByIdAsync(int id);
     Task<UserDto> CreateAsync(CreateUserDto dto);
     Task<UserDto> UpdateAsync(int id, UpdateUserDto dto);
+    Task<UserDto> PromoteToClubAsync(int id, string? categoriaClub = null);
+    Task<UserDto> AssignCategoryAsync(int id, AssignCategoryDto dto);
     Task DeleteAsync(int id);
     Task SetStatusAsync(int id, bool activo);
     Task ResetPasswordAsync(int id, string defaultPassword);

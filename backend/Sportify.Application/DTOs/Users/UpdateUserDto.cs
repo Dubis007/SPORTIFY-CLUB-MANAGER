@@ -17,9 +17,17 @@ public class UpdateUserDto
     [EmailAddress(ErrorMessage = "El correo no es válido")]
     public string Correo { get; set; } = string.Empty;
 
+    public string? TipoDocumento { get; set; }
+
+    public string? NumeroDocumento { get; set; }
+
     public string? RolNombre { get; set; }
 
     public int? SedeId { get; set; }
+
+    public string? Categoria { get; set; }
+
+    public string? PreferenciaTema { get; set; }
 
     public DateTime? FechaNacimiento { get; set; }
 }

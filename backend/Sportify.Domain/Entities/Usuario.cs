@@ -1,3 +1,5 @@
+using Sportify.Domain.Time;
+
 namespace Sportify.Domain.Entities;
 
 public class Usuario
@@ -7,14 +9,23 @@ public class Usuario
     public string Apellido { get; set; } = string.Empty;
     public string Correo { get; set; } = string.Empty;
     public string ContrasenaHash { get; set; } = string.Empty;
+    public string TipoDocumento { get; set; } = "CC"; // CC o TI
+    public string NumeroDocumento { get; set; } = string.Empty;
+    public bool RequiereActualizarDocumento { get; set; } = false;
+    public string? Categoria { get; set; } // ESCUELA: PRINCIPIANTE, INTERMEDIO, AVANZADO | CLUB: PRECLUB, MENORES, TRANSICION, PREJUVENIL, JUVENIL, MAYORES
+    public bool CategoriaAsignadaManualmente { get; set; } = false;
+    public string PreferenciaTema { get; set; } = "dark"; // light | dark
+    public bool AutorizadoEntrenarEnMora { get; set; } = false;
+    public string? FotoCarnetRuta { get; set; }
+    public string? CarnetQrToken { get; set; }
     public bool Activo { get; set; } = true;
     public bool SolicitaCambioClave { get; set; } = false;
     public int IntentosFallidos { get; set; } = 0;
     public DateTime? BloqueadoHasta { get; set; }
     public int? SedeId { get; set; }
     public DateTime? FechaNacimiento { get; set; }
-    public DateTime CreadoEn { get; set; } = DateTime.UtcNow;
-    public DateTime ActualizadoEn { get; set; } = DateTime.UtcNow;
+    public DateTime CreadoEn { get; set; } = ColombiaClock.Now;
+    public DateTime ActualizadoEn { get; set; } = ColombiaClock.Now;
 
     // Navigation properties
     public virtual Sede? Sede { get; set; }

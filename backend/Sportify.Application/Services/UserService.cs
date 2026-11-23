@@ -1,10 +1,13 @@
 using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
+using Sportify.Application.Security;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Rules;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
-/// <summary>Implementación del servicio CRUD de usuarios.</summary>
+/// <summary>Implementación del servicio CRUD de usuarios, modalidades (ESCUELA/CLUB), categorías y documentos CC/TI.</summary>
 public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
@@ -15,10 +18,32 @@ public class UserService : IUserService
     }
 
     /// <inheritdoc/>
-    public async Task<IEnumerable<UserDto>> GetAllAsync()
+    public async Task<IEnumerable<UserDto>> GetAllAsync(
+        string? modalidad = null,
+        string? categoria = null,
+        int? edad = null)
     {
         var usuarios = await _userRepository.GetAllAsync();
-        return usuarios.Select(MapToDto);
+        var dtos = usuarios.Select(MapToDto);
+
+        if (!string.IsNullOrWhiteSpace(modalidad))
+        {
+            var normModalidad = modalidad.Trim().ToUpperInvariant();
+            dtos = dtos.Where(u => string.Equals(u.Modalidad, normModalidad, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(categoria))
+        {
+            var normCat = categoria.Trim().ToUpperInvariant();
+            dtos = dtos.Where(u => string.Equals(u.Categoria, normCat, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (edad.HasValue)
+        {
+            dtos = dtos.Where(u => u.Edad == edad.Value);
+        }
+
+        return dtos.ToList();
     }
 
     /// <inheritdoc/>
@@ -31,21 +56,40 @@ public class UserService : IUserService
     /// <inheritdoc/>
     public async Task<UserDto> CreateAsync(CreateUserDto dto)
     {
-        // Verifica unicidad de correo
         var existe = await _userRepository.GetByEmailAsync(dto.Correo);
         if (existe is not null)
             throw new InvalidOperationException($"El correo '{dto.Correo}' ya está registrado");
 
+        var nombre = XssSanitizer.ValidateAndSanitize(dto.Nombre, nameof(dto.Nombre));
+        var apellido = XssSanitizer.ValidateAndSanitize(dto.Apellido, nameof(dto.Apellido));
+        var correo = XssSanitizer.ValidateAndSanitize(dto.Correo, nameof(dto.Correo));
+        var tipoDocumento = SportifyCategoryRules.ValidateDocumentType(dto.TipoDocumento);
+        var (numeroDocumento, esProvisional) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(dto.NumeroDocumento);
+        var preferenciaTema = SportifyCategoryRules.NormalizeThemePreference(dto.PreferenciaTema);
+
+        var sedeId = dto.SedeId ?? SportifyCategoryRules.EscuelaSedeId;
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(sedeId);
+        var categoria = SportifyCategoryRules.ValidateAndResolveCategory(modalidad, dto.Categoria, dto.FechaNacimiento);
+        var asignadaManualmente = !string.IsNullOrWhiteSpace(dto.Categoria);
+
         var usuario = new Usuario
         {
-            Nombre = dto.Nombre,
-            Apellido = dto.Apellido,
-            Correo = dto.Correo,
+            Nombre = nombre,
+            Apellido = apellido,
+            Correo = correo,
             ContrasenaHash = BCrypt.Net.BCrypt.HashPassword(dto.Contrasena),
+            TipoDocumento = tipoDocumento,
+            NumeroDocumento = numeroDocumento,
+            RequiereActualizarDocumento = esProvisional,
             SedeId = dto.SedeId,
+            Categoria = categoria,
+            CategoriaAsignadaManualmente = asignadaManualmente,
+            PreferenciaTema = preferenciaTema,
+            CarnetQrToken = Guid.NewGuid().ToString("N"),
             FechaNacimiento = dto.FechaNacimiento?.Date,
             Activo = true,
-            CreadoEn = DateTime.UtcNow
+            CreadoEn = ColombiaClock.Now,
+            ActualizadoEn = ColombiaClock.Now
         };
 
         await _userRepository.CreateAsync(usuario, dto.RolNombre);
@@ -60,7 +104,6 @@ public class UserService : IUserService
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
 
-        // Verifica unicidad del correo si cambió
         if (!string.Equals(usuario.Correo, dto.Correo, StringComparison.OrdinalIgnoreCase))
         {
             var duplicado = await _userRepository.GetByEmailAsync(dto.Correo);
@@ -68,12 +111,42 @@ public class UserService : IUserService
                 throw new InvalidOperationException($"El correo '{dto.Correo}' ya está registrado por otro usuario");
         }
 
-        usuario.Nombre = dto.Nombre;
-        usuario.Apellido = dto.Apellido;
-        usuario.Correo = dto.Correo;
-        usuario.SedeId = dto.SedeId;
-        usuario.FechaNacimiento = dto.FechaNacimiento?.Date;
-        usuario.ActualizadoEn = DateTime.UtcNow;
+        usuario.Nombre = XssSanitizer.ValidateAndSanitize(dto.Nombre, nameof(dto.Nombre));
+        usuario.Apellido = XssSanitizer.ValidateAndSanitize(dto.Apellido, nameof(dto.Apellido));
+        usuario.Correo = XssSanitizer.ValidateAndSanitize(dto.Correo, nameof(dto.Correo));
+
+        if (!string.IsNullOrWhiteSpace(dto.TipoDocumento))
+        {
+            usuario.TipoDocumento = SportifyCategoryRules.ValidateDocumentType(dto.TipoDocumento);
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.NumeroDocumento))
+        {
+            var (numDoc, esProv) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(dto.NumeroDocumento);
+            usuario.NumeroDocumento = numDoc;
+            usuario.RequiereActualizarDocumento = esProv;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.PreferenciaTema))
+        {
+            usuario.PreferenciaTema = SportifyCategoryRules.NormalizeThemePreference(dto.PreferenciaTema);
+        }
+
+        usuario.SedeId = dto.SedeId ?? usuario.SedeId;
+        usuario.FechaNacimiento = dto.FechaNacimiento?.Date ?? usuario.FechaNacimiento;
+
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
+        if (!string.IsNullOrWhiteSpace(dto.Categoria))
+        {
+            usuario.Categoria = SportifyCategoryRules.ValidateAndResolveCategory(modalidad, dto.Categoria, usuario.FechaNacimiento);
+            usuario.CategoriaAsignadaManualmente = true;
+        }
+        else if (!usuario.CategoriaAsignadaManualmente && modalidad == SportifyCategoryRules.ModalidadClub)
+        {
+            usuario.Categoria = SportifyCategoryRules.ResolveClubCategoryByBirthDate(usuario.FechaNacimiento);
+        }
+
+        usuario.ActualizadoEn = ColombiaClock.Now;
 
         await _userRepository.UpdateAsync(usuario);
 
@@ -88,11 +161,70 @@ public class UserService : IUserService
     }
 
     /// <inheritdoc/>
+    public async Task<UserDto> PromoteToClubAsync(int id, string? categoriaClub = null)
+    {
+        var usuario = await _userRepository.GetByIdAsync(id)
+            ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
+
+        usuario.SedeId = SportifyCategoryRules.ClubSedeId;
+        usuario.Categoria = SportifyCategoryRules.ValidateAndResolveCategory(
+            SportifyCategoryRules.ModalidadClub,
+            categoriaClub,
+            usuario.FechaNacimiento);
+        usuario.CategoriaAsignadaManualmente = !string.IsNullOrWhiteSpace(categoriaClub);
+        usuario.ActualizadoEn = ColombiaClock.Now;
+
+        if (usuario.Sede != null)
+        {
+            usuario.Sede = new Sede { Id = SportifyCategoryRules.ClubSedeId, Nombre = SportifyCategoryRules.ModalidadClub };
+        }
+
+        await _userRepository.UpdateAsync(usuario);
+        return MapToDto(usuario);
+    }
+
+    /// <inheritdoc/>
+    public async Task<UserDto> AssignCategoryAsync(int id, AssignCategoryDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Categoria))
+            throw new ArgumentException("Debe especificar la categoría a asignar.", nameof(dto.Categoria));
+
+        var usuario = await _userRepository.GetByIdAsync(id)
+            ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
+
+        if (dto.SedeId.HasValue)
+        {
+            usuario.SedeId = dto.SedeId.Value;
+        }
+
+        var normCat = dto.Categoria.Trim().ToUpperInvariant();
+        if (SportifyCategoryRules.ClubCategories.Contains(normCat))
+        {
+            usuario.SedeId ??= SportifyCategoryRules.ClubSedeId;
+        }
+        else if (SportifyCategoryRules.EscuelaCategories.Contains(normCat))
+        {
+            usuario.SedeId ??= SportifyCategoryRules.EscuelaSedeId;
+        }
+        else
+        {
+            throw new ArgumentException($"La categoría '{dto.Categoria}' no es válida.");
+        }
+
+        usuario.Categoria = normCat;
+        usuario.CategoriaAsignadaManualmente = true;
+        usuario.ActualizadoEn = ColombiaClock.Now;
+
+        await _userRepository.UpdateAsync(usuario);
+        return MapToDto(usuario);
+    }
+
+    /// <inheritdoc/>
     public async Task DeleteAsync(int id)
     {
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
-            
+
         await _userRepository.DeleteAsync(id);
     }
 
@@ -103,12 +235,9 @@ public class UserService : IUserService
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
 
         usuario.Activo = activo;
+        usuario.ActualizadoEn = ColombiaClock.Now;
         await _userRepository.UpdateAsync(usuario);
     }
-
-    // ──────────────────────────────────────────────
-    // Métodos auxiliares
-    // ──────────────────────────────────────────────
 
     public async Task ResetPasswordAsync(int id, string defaultPassword)
     {
@@ -119,7 +248,7 @@ public class UserService : IUserService
         user.SolicitaCambioClave = false;
         user.IntentosFallidos = 0;
         user.BloqueadoHasta = null;
-        user.ActualizadoEn = DateTime.UtcNow;
+        user.ActualizadoEn = ColombiaClock.Now;
 
         await _userRepository.UpdateAsync(user);
     }
@@ -129,7 +258,7 @@ public class UserService : IUserService
         DateTime? referenceDate = null)
     {
         var maxWindow = Math.Clamp(withinDays, 0, 366);
-        var today = (referenceDate ?? Sportify.Domain.Time.ColombiaClock.Today).Date;
+        var today = (referenceDate ?? ColombiaClock.Today).Date;
         var usuarios = await _userRepository.GetAllAsync();
 
         static DateTime BuildBirthdayInYear(int year, int month, int day)
@@ -171,21 +300,44 @@ public class UserService : IUserService
             .ToList();
     }
 
-    private static UserDto MapToDto(Usuario u) => new()
+    private static UserDto MapToDto(Usuario u)
     {
-        Id = u.Id,
-        Nombre = u.Nombre,
-        Apellido = u.Apellido,
-        Correo = u.Correo,
-        Activo = u.Activo,
-        SolicitaCambioClave = u.SolicitaCambioClave,
-        SedeId = u.SedeId,
-        SedeNombre = u.Sede?.Nombre,
-        FechaNacimiento = u.FechaNacimiento,
-        CreadoEn = u.CreadoEn,
-        Roles = u.UsuarioRoles?
-            .Select(ur => ur.Rol?.Nombre ?? string.Empty)
-            .Where(r => !string.IsNullOrEmpty(r))
-            .ToList() ?? new List<string>()
-    };
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
+        var edad = SportifyCategoryRules.CalculateAge(u.FechaNacimiento);
+        var categoria = !string.IsNullOrWhiteSpace(u.Categoria)
+            ? u.Categoria
+            : (modalidad == SportifyCategoryRules.ModalidadClub
+                ? SportifyCategoryRules.ResolveClubCategoryByBirthDate(u.FechaNacimiento)
+                : "PRINCIPIANTE");
+
+        var (numDoc, esProv) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(u.NumeroDocumento, u.Id);
+
+        return new UserDto
+        {
+            Id = u.Id,
+            Nombre = u.Nombre,
+            Apellido = u.Apellido,
+            Correo = u.Correo,
+            TipoDocumento = string.IsNullOrWhiteSpace(u.TipoDocumento) ? "CC" : u.TipoDocumento,
+            NumeroDocumento = numDoc,
+            RequiereActualizarDocumento = u.RequiereActualizarDocumento || esProv,
+            Activo = u.Activo,
+            SolicitaCambioClave = u.SolicitaCambioClave,
+            SedeId = u.SedeId,
+            SedeNombre = u.Sede?.Nombre ?? modalidad,
+            Modalidad = modalidad,
+            Categoria = categoria,
+            CategoriaAsignadaManualmente = u.CategoriaAsignadaManualmente,
+            Edad = edad,
+            PreferenciaTema = string.IsNullOrWhiteSpace(u.PreferenciaTema) ? "dark" : u.PreferenciaTema,
+            AutorizadoEntrenarEnMora = u.AutorizadoEntrenarEnMora,
+            TieneFotoCarnet = !string.IsNullOrWhiteSpace(u.FotoCarnetRuta),
+            FechaNacimiento = u.FechaNacimiento,
+            CreadoEn = u.CreadoEn,
+            Roles = u.UsuarioRoles?
+                .Select(ur => ur.Rol?.Nombre ?? string.Empty)
+                .Where(r => !string.IsNullOrEmpty(r))
+                .ToList() ?? new List<string>()
+        };
+    }
 }

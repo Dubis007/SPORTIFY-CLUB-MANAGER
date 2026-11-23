@@ -44,5 +44,5 @@ INSERT IGNORE INTO planes_membresia (nombre, descripcion, precio, duracion_dias,
 -- Sede principal
 -- -----------------------------------------------------------
 INSERT IGNORE INTO sedes (nombre, direccion, activo) VALUES
-('Sede Principal', 'Calle 100 # 15-30, Bogotá', TRUE),
-('Sede Norte',     'Av. Boyacá # 72-15, Bogotá',  TRUE);
+('ESCUELA', 'Sede Formativa Escuela, Bogotá', TRUE),
+('CLUB',    'Sede Competitiva Club, Bogotá',  TRUE);

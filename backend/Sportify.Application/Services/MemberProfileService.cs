@@ -20,15 +20,54 @@ public class MemberProfileService : IMemberProfileService
         var user = await _repository.GetUserByIdAsync(userId);
         if (user == null) return null;
 
+        var modalidad = Sportify.Domain.Rules.SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre);
+        var (numDoc, esProv) = Sportify.Domain.Rules.SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(user.NumeroDocumento, user.Id);
+
         return new MemberProfileDto
         {
             Id = user.Id,
             Nombre = user.Nombre,
             Apellido = user.Apellido,
             Correo = user.Correo,
+            TipoDocumento = string.IsNullOrWhiteSpace(user.TipoDocumento) ? "CC" : user.TipoDocumento,
+            NumeroDocumento = numDoc,
+            RequiereActualizarDocumento = user.RequiereActualizarDocumento || esProv,
+            Modalidad = modalidad,
+            Categoria = user.Categoria ?? (modalidad == "CLUB"
+                ? Sportify.Domain.Rules.SportifyCategoryRules.ResolveClubCategoryByBirthDate(user.FechaNacimiento)
+                : "PRINCIPIANTE"),
+            Edad = Sportify.Domain.Rules.SportifyCategoryRules.CalculateAge(user.FechaNacimiento),
+            PreferenciaTema = string.IsNullOrWhiteSpace(user.PreferenciaTema) ? "dark" : user.PreferenciaTema,
             Activo = user.Activo,
             FechaNacimiento = user.FechaNacimiento
         };
+    }
+
+    public async Task<bool> UpdateThemePreferenceAsync(int userId, string preferenciaTema)
+    {
+        var user = await _repository.GetUserByIdAsync(userId);
+        if (user == null) return false;
+
+        user.PreferenciaTema = Sportify.Domain.Rules.SportifyCategoryRules.NormalizeThemePreference(preferenciaTema);
+        user.ActualizadoEn = Sportify.Domain.Time.ColombiaClock.Now;
+        await _repository.UpdateUserAsync(user);
+        return true;
+    }
+
+    public async Task<bool> UpdateDocumentAsync(int userId, string tipoDocumento, string numeroDocumento)
+    {
+        if (string.IsNullOrWhiteSpace(numeroDocumento) || numeroDocumento.Trim().StartsWith("PROV-", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Debe ingresar un número de documento real y definitivo.");
+
+        var user = await _repository.GetUserByIdAsync(userId);
+        if (user == null) return false;
+
+        user.TipoDocumento = Sportify.Domain.Rules.SportifyCategoryRules.ValidateDocumentType(tipoDocumento);
+        user.NumeroDocumento = numeroDocumento.Trim();
+        user.RequiereActualizarDocumento = false;
+        user.ActualizadoEn = Sportify.Domain.Time.ColombiaClock.Now;
+        await _repository.UpdateUserAsync(user);
+        return true;
     }
 
     public async Task<bool> UpdateBirthDateAsync(int userId, DateTime? fechaNacimiento)

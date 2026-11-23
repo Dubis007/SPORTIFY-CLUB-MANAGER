@@ -84,6 +84,9 @@ public class AuthService : IAuthService
         }
         var expiracion = now.AddHours(8);
 
+        var modalidad = Sportify.Domain.Rules.SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
+        var (numDoc, esProv) = Sportify.Domain.Rules.SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(usuario.NumeroDocumento, usuario.Id);
+
         return new LoginResponseDto
         {
             Token = token,
@@ -95,7 +98,13 @@ public class AuthService : IAuthService
                 Nombre = usuario.Nombre,
                 Apellido = usuario.Apellido,
                 Correo = usuario.Correo,
-                Rol = rol
+                Rol = rol,
+                TipoDocumento = string.IsNullOrWhiteSpace(usuario.TipoDocumento) ? "CC" : usuario.TipoDocumento,
+                NumeroDocumento = numDoc,
+                RequiereActualizarDocumento = usuario.RequiereActualizarDocumento || esProv,
+                Modalidad = modalidad,
+                Categoria = usuario.Categoria,
+                PreferenciaTema = string.IsNullOrWhiteSpace(usuario.PreferenciaTema) ? "dark" : usuario.PreferenciaTema
             }
         };
     }

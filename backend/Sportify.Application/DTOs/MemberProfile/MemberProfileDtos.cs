@@ -9,6 +9,13 @@ public class MemberProfileDto
     public string Nombre { get; set; } = string.Empty;
     public string Apellido { get; set; } = string.Empty;
     public string Correo { get; set; } = string.Empty;
+    public string TipoDocumento { get; set; } = "CC";
+    public string NumeroDocumento { get; set; } = string.Empty;
+    public bool RequiereActualizarDocumento { get; set; }
+    public string Modalidad { get; set; } = "ESCUELA";
+    public string? Categoria { get; set; }
+    public int? Edad { get; set; }
+    public string PreferenciaTema { get; set; } = "dark";
     public bool Activo { get; set; }
     public DateTime? FechaNacimiento { get; set; }
 }

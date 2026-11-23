@@ -204,6 +204,38 @@ using (var scope = app.Services.CreateScope())
                 alterLockCmd.ExecuteNonQuery();
             }
 
+            static void EnsureColumn(MySql.Data.MySqlClient.MySqlConnection conn, string table, string column, string definition)
+            {
+                if (!ColumnExists(conn, table, column))
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
+                    cmd.ExecuteNonQuery();
+                }
+            }
+
+            EnsureColumn(schemaConn, "Usuarios", "TipoDocumento", "VARCHAR(10) NOT NULL DEFAULT 'CC'");
+            EnsureColumn(schemaConn, "Usuarios", "NumeroDocumento", "VARCHAR(50) NOT NULL DEFAULT ''");
+            EnsureColumn(schemaConn, "Usuarios", "RequiereActualizarDocumento", "TINYINT(1) NOT NULL DEFAULT 1");
+            EnsureColumn(schemaConn, "Usuarios", "Categoria", "VARCHAR(50) NULL");
+            EnsureColumn(schemaConn, "Usuarios", "CategoriaAsignadaManualmente", "TINYINT(1) NOT NULL DEFAULT 0");
+            EnsureColumn(schemaConn, "Usuarios", "PreferenciaTema", "VARCHAR(20) NOT NULL DEFAULT 'dark'");
+            EnsureColumn(schemaConn, "Usuarios", "AutorizadoEntrenarEnMora", "TINYINT(1) NOT NULL DEFAULT 0");
+            EnsureColumn(schemaConn, "Usuarios", "FotoCarnetRuta", "VARCHAR(500) NULL");
+            EnsureColumn(schemaConn, "Usuarios", "CarnetQrToken", "VARCHAR(100) NULL");
+
+            using var backfillCmd = schemaConn.CreateCommand();
+            backfillCmd.CommandText = @"
+                UPDATE Usuarios
+                SET TipoDocumento = 'CC',
+                    NumeroDocumento = CONCAT('PROV-', LPAD(Id, 6, '0')),
+                    RequiereActualizarDocumento = 1
+                WHERE NumeroDocumento = '' OR NumeroDocumento IS NULL;
+
+                UPDATE Sedes SET Nombre = 'ESCUELA' WHERE Id = 1;
+                UPDATE Sedes SET Nombre = 'CLUB' WHERE Id = 2;";
+            backfillCmd.ExecuteNonQuery();
+
             using var createAuditCmd = schemaConn.CreateCommand();
             createAuditCmd.CommandText = @"
                 CREATE TABLE IF NOT EXISTS AuditLogs (
@@ -265,8 +297,8 @@ using (var scope = app.Services.CreateScope())
         if (!context.Sedes.Any())
         {
             context.Sedes.AddRange(
-                new Sportify.Domain.Entities.Sede { Id = 1, Nombre = "Sede Principal Norte", Direccion = "Calle 100", Ciudad = "Bogota" },
-                new Sportify.Domain.Entities.Sede { Id = 2, Nombre = "Sede Sur", Direccion = "Av Sur", Ciudad = "Medellin" }
+                new Sportify.Domain.Entities.Sede { Id = 1, Nombre = "ESCUELA", Direccion = "Sede Formativa Escuela", Ciudad = "Bogota" },
+                new Sportify.Domain.Entities.Sede { Id = 2, Nombre = "CLUB", Direccion = "Sede Competitiva Club", Ciudad = "Bogota" }
             );
             context.SaveChanges();
         }

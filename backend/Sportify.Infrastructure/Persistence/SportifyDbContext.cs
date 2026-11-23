@@ -387,8 +387,8 @@ public class SportifyDbContext : DbContext
 
         // Sedes
         modelBuilder.Entity<Sede>().HasData(
-            new Sede { Id = 1, Nombre = "Sede Principal Norte", Direccion = "Calle 100 # 15-20", Ciudad = "Bogotá" },
-            new Sede { Id = 2, Nombre = "Sede Sur", Direccion = "Avenida Sur # 45-10", Ciudad = "Medellín" }
+            new Sede { Id = 1, Nombre = "ESCUELA", Direccion = "Sede Formativa Escuela", Ciudad = "Bogotá" },
+            new Sede { Id = 2, Nombre = "CLUB", Direccion = "Sede Competitiva Club", Ciudad = "Bogotá" }
         );
 
         // Planes de Membresía

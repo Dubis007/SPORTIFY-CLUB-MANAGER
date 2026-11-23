@@ -25,7 +25,19 @@ public class CreateUserDto
     [Required(ErrorMessage = "El rol es requerido")]
     public string RolNombre { get; set; } = string.Empty;
 
+    /// <summary>Tipo de documento permitido exclusivamente: "CC" o "TI".</summary>
+    public string TipoDocumento { get; set; } = "CC";
+
+    /// <summary>Número de documento de identidad (si se omite en migración se asigna provisional).</summary>
+    public string? NumeroDocumento { get; set; }
+
+    /// <summary>1 = ESCUELA, 2 = CLUB.</summary>
     public int? SedeId { get; set; }
+
+    /// <summary>Categoría deportiva dentro de ESCUELA o CLUB.</summary>
+    public string? Categoria { get; set; }
+
+    public string PreferenciaTema { get; set; } = "dark";
 
     public DateTime? FechaNacimiento { get; set; }
 }

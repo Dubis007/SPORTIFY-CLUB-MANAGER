@@ -6,6 +6,8 @@ using Sportify.Application.Interfaces;
 namespace Sportify.Api.Controllers;
 
 public record UpdateBirthDateRequest(DateTime? FechaNacimiento);
+public record UpdateThemePreferenceRequest(string PreferenciaTema);
+public record UpdateDocumentRequest(string TipoDocumento, string NumeroDocumento);
 
 [ApiController]
 [Route("api/profile")]
@@ -41,6 +43,24 @@ public class ProfileController : ControllerBase
         var updated = await _memberProfileService.UpdateBirthDateAsync(userId, req.FechaNacimiento);
         if (!updated) return NotFound();
         return Ok(new { message = "Fecha de nacimiento actualizada." });
+    }
+
+    [HttpPatch("preferences")]
+    public async Task<IActionResult> UpdatePreferences([FromBody] UpdateThemePreferenceRequest req)
+    {
+        var userId = GetUserId();
+        var updated = await _memberProfileService.UpdateThemePreferenceAsync(userId, req.PreferenciaTema);
+        if (!updated) return NotFound();
+        return Ok(new { message = "Preferencia de tema actualizada.", preferenciaTema = req.PreferenciaTema.ToLowerInvariant() });
+    }
+
+    [HttpPatch("document")]
+    public async Task<IActionResult> UpdateDocument([FromBody] UpdateDocumentRequest req)
+    {
+        var userId = GetUserId();
+        var updated = await _memberProfileService.UpdateDocumentAsync(userId, req.TipoDocumento, req.NumeroDocumento);
+        if (!updated) return NotFound();
+        return Ok(new { message = "Documento de identidad actualizado exitosamente." });
     }
 
     [HttpPost("change-password")]

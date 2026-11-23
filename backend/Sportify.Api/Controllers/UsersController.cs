@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Rules;
 
 namespace Sportify.Api.Controllers;
 
@@ -17,17 +18,45 @@ public class UsersController : ControllerBase
         _userService = userService;
     }
 
-    /// <summary>Lista todos los usuarios del sistema.</summary>
+    /// <summary>Lista usuarios del sistema con filtros opcionales por modalidad (ESCUELA/CLUB), categoría y edad exacta.</summary>
     [HttpGet]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "ADMIN,Admin,CONTADOR,ENTRENADOR")]
     [ProducesResponseType(typeof(IEnumerable<UserDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        [FromQuery] string? modalidad = null,
+        [FromQuery] string? categoria = null,
+        [FromQuery] int? edad = null)
     {
-        var users = await _userService.GetAllAsync();
+        var users = await _userService.GetAllAsync(modalidad, categoria, edad);
         return Ok(users);
     }
 
-    /// <summary>Lista los próximos cumpleaños de los integrantes activos del club para avisos en calendario y dashboard.</summary>
+    /// <summary>Devuelve el catálogo oficial de modalidades (ESCUELA, CLUB), categorías por edad y documentos permitidos (CC, TI).</summary>
+    [HttpGet("catalogs")]
+    [Authorize]
+    public IActionResult GetCatalogs()
+    {
+        return Ok(new
+        {
+            DocumentTypes = SportifyCategoryRules.AllowedDocumentTypes,
+            Modalities = new[]
+            {
+                new { Id = SportifyCategoryRules.EscuelaSedeId, Nombre = SportifyCategoryRules.ModalidadEscuela, Categorias = SportifyCategoryRules.EscuelaCategories },
+                new { Id = SportifyCategoryRules.ClubSedeId, Nombre = SportifyCategoryRules.ModalidadClub, Categorias = SportifyCategoryRules.ClubCategories }
+            },
+            ClubAgeRules = new[]
+            {
+                new { Categoria = "PRECLUB", RangoEdad = "Menores de 7 años", Edades = new[] { 4, 5, 6 } },
+                new { Categoria = "MENORES", RangoEdad = "7 a 10 años", Edades = new[] { 7, 8, 9, 10 } },
+                new { Categoria = "TRANSICION", RangoEdad = "11 a 13 años", Edades = new[] { 11, 12, 13 } },
+                new { Categoria = "PREJUVENIL", RangoEdad = "14 años", Edades = new[] { 14 } },
+                new { Categoria = "JUVENIL", RangoEdad = "15 a 17 años", Edades = new[] { 15, 16, 17 } },
+                new { Categoria = "MAYORES", RangoEdad = "18 años en adelante (Única / Senior)", Edades = Array.Empty<int>() }
+            }
+        });
+    }
+
+    /// <summary>Lista los próximos cumpleaños de los integrantes activos del club para avisos en calendario y Toast.</summary>
     [HttpGet("birthdays")]
     [Authorize(Roles = "ADMIN,ENTRENADOR,MIEMBRO,CONTADOR")]
     [ProducesResponseType(typeof(IEnumerable<UpcomingBirthdayDto>), StatusCodes.Status200OK)]
@@ -71,7 +100,27 @@ public class UsersController : ControllerBase
         return Ok(user);
     }
 
-    /// <summary>Elimina un usuario del sistema (Hard Delete).</summary>
+    /// <summary>Promueve un deportista de ESCUELA a CLUB (ejecutable por ADMIN y ENTRENADOR).</summary>
+    [HttpPost("{id:int}/promote-to-club")]
+    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> PromoteToClub(int id, [FromBody] PromoteToClubDto? dto = null)
+    {
+        var user = await _userService.PromoteToClubAsync(id, dto?.CategoriaClub);
+        return Ok(user);
+    }
+
+    /// <summary>Cambia la categoría deportiva de un miembro (ejecutable por ADMIN y ENTRENADOR, ej. menor sobresaliente a Transición).</summary>
+    [HttpPatch("{id:int}/category")]
+    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> AssignCategory(int id, [FromBody] AssignCategoryDto dto)
+    {
+        var user = await _userService.AssignCategoryAsync(id, dto);
+        return Ok(user);
+    }
+
+    /// <summary>Elimina un usuario del sistema (Hard Delete exclusivo de ADMIN).</summary>
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

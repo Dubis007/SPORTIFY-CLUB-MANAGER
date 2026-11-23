@@ -24,4 +24,10 @@ public class UsuarioInfoDto
     public string Apellido { get; set; } = string.Empty;
     public string Correo { get; set; } = string.Empty;
     public string Rol { get; set; } = string.Empty;
+    public string TipoDocumento { get; set; } = "CC";
+    public string NumeroDocumento { get; set; } = string.Empty;
+    public bool RequiereActualizarDocumento { get; set; }
+    public string Modalidad { get; set; } = "ESCUELA";
+    public string? Categoria { get; set; }
+    public string PreferenciaTema { get; set; } = "dark";
 }
