@@ -15,62 +15,11 @@ import { VirtualCarnet } from '../../models';
 import { carnetService } from '../../services/api/carnetService';
 import { formatColombiaDateTime } from '../../utils/colombiaTime';
 import sportifyLogo from '../../assets/sportify-logo.svg';
+import CarnetQrCode from './CarnetQrCode';
 
 interface VirtualCarnetCardProps {
   targetUserId?: number;
   allowPhotoUpload?: boolean;
-}
-
-/**
- * Genera una matriz determinista tipo QR en SVG a partir del token UUID del carnet
- * para representación visual inmediata y enlace directo a la ruta pública `/carnet/verify/:qrToken`.
- */
-function QrMatrixSvg({ token }: { token: string }) {
-  const size = 11;
-  const cells: boolean[][] = [];
-  const clean = token || 'SPORTIFY-QR';
-
-  for (let r = 0; r < size; r++) {
-    const row: boolean[] = [];
-    for (let c = 0; c < size; c++) {
-      const isCorner =
-        (r < 3 && c < 3) || (r < 3 && c >= size - 3) || (r >= size - 3 && c < 3);
-      if (isCorner) {
-        row.push(true);
-      } else {
-        const charCode = clean.charCodeAt((r * size + c) % clean.length);
-        row.push((charCode + r * 7 + c * 13) % 2 === 0);
-      }
-    }
-    cells.push(row);
-  }
-
-  return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      width={116}
-      height={116}
-      role="img"
-      aria-label={`Código QR de verificación ${token}`}
-      className="rounded-lg bg-white p-2 shadow-inner"
-    >
-      {cells.map((row, rIdx) =>
-        row.map((filled, cIdx) =>
-          filled ? (
-            <rect
-              key={`${rIdx}-${cIdx}`}
-              x={cIdx}
-              y={rIdx}
-              width={0.9}
-              height={0.9}
-              fill="#0f172a"
-              rx={0.15}
-            />
-          ) : null
-        )
-      )}
-    </svg>
-  );
 }
 
 export default function VirtualCarnetCard({
@@ -244,7 +193,7 @@ export default function VirtualCarnetCard({
 
         {/* Código QR de Verificación Pública */}
         <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5">
-          <QrMatrixSvg token={carnet.qrToken} />
+          <CarnetQrCode qrToken={carnet.qrToken} holderName={carnet.nombreCompleto} />
           <div className="text-center">
             <p className="text-[11px] font-semibold text-slate-200 flex items-center justify-center gap-1">
               <QrCode size={12} className="text-blue-400" /> Verificación Comercial QR

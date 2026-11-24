@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encode } from 'uqr';
 import VirtualCarnetCard from './VirtualCarnetCard';
+import { buildCarnetVerifyUrl, qrModulesToPath } from '../../utils/carnetQr';
 import PublicCarnetVerifyPage from '../../pages/common/PublicCarnetVerifyPage';
 import AlertsPopoverButton from '../alerts/AlertsPopoverButton';
 import { carnetService } from '../../services/api/carnetService';
@@ -59,9 +61,26 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
     expect(await screen.findByText('Mario Patinador')).toBeInTheDocument();
     expect(screen.getByText('ACTIVO')).toBeInTheDocument();
     expect(screen.getByText('TRANSICION')).toBeInTheDocument();
-    expect(
-      screen.getByRole('img', { name: /Código QR de verificación UUID-TOKEN-9999-ABCD/i })
-    ).toBeInTheDocument();
+
+    // QR real con la URL de verificación; el nombre accesible ya no lee el token completo
+    const qr = screen.getByRole('img', { name: 'Código QR para verificar el carnet de Mario Patinador' });
+    expect(qr.getAttribute('aria-label')).not.toContain('UUID-TOKEN-9999-ABCD');
+    const expected = encode(buildCarnetVerifyUrl('UUID-TOKEN-9999-ABCD'), { ecc: 'M', border: 4 });
+    expect(qr.getAttribute('viewBox')).toBe(`0 0 ${expected.size} ${expected.size}`);
+    expect(qr.querySelector('path')?.getAttribute('d')).toBe(qrModulesToPath(expected.data));
+  });
+
+  it('el QR del carnet usa la página pública de verificación y un tamaño que los lectores aceptan', () => {
+    const url = buildCarnetVerifyUrl('a'.repeat(64), 'https://sportify.example');
+    expect(url).toBe(`https://sportify.example/carnet/verify/${'a'.repeat(64)}`);
+
+    const qr = encode(url, { ecc: 'M', border: 4 });
+    // Versión 1 = 21 módulos; cada versión suma 4. Con 4 de margen por lado:
+    expect((qr.size - 8 - 17) % 4).toBe(0);
+    expect(qr.version).toBeGreaterThanOrEqual(1);
+    expect(qr.version).toBeLessThanOrEqual(10);
+    // Patrones de posición en tres esquinas (fila superior del patrón superior izquierdo)
+    expect(qr.data[4].slice(4, 11).every(Boolean)).toBe(true);
   });
 
   it('muestra la página pública de verificación QR sin sesión con estado ACTIVO y elegibilidad comercial', async () => {
