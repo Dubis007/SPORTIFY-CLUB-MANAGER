@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encode } from 'uqr';
@@ -6,6 +6,8 @@ import VirtualCarnetCard from './VirtualCarnetCard';
 import { buildCarnetVerifyUrl, qrModulesToPath } from '../../utils/carnetQr';
 import PublicCarnetVerifyPage from '../../pages/common/PublicCarnetVerifyPage';
 import AlertsPopoverButton from '../alerts/AlertsPopoverButton';
+
+const ALERTS_PANEL_ID = 'inapp-alerts-panel';
 import { carnetService } from '../../services/api/carnetService';
 import { alertsService } from '../../services/api/alertsService';
 
@@ -148,7 +150,18 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
     const badge = await screen.findByTestId('inapp-alerts-badge');
     expect(badge).toHaveTextContent('2');
 
-    fireEvent.click(screen.getByRole('button', { name: /Abrir panel de alertas in-app/i }));
+    // La campana abre un popover nativo: el navegador lo muestra, lo cierra con Esc/clic fuera y expone aria-expanded
+    const bell = screen.getByRole('button', { name: 'Alertas in-app: 2 pendientes' });
+    expect(bell).toHaveAttribute('popovertarget', ALERTS_PANEL_ID);
+    const panel = document.getElementById(ALERTS_PANEL_ID)!;
+    expect(panel.tagName).toBe('DIALOG');
+    expect(panel).toHaveAttribute('popover', 'auto');
+    expect(panel).toHaveAttribute('aria-labelledby', 'inapp-alerts-title');
+    expect(screen.getByRole('button', { name: 'Cerrar panel de alertas', hidden: true })).toHaveAttribute(
+      'popovertargetaction',
+      'hide'
+    );
+
     expect(screen.getByText('Membresía vence en 5 días')).toBeInTheDocument();
     expect(screen.getByText('Documento Provisional Detectado')).toBeInTheDocument();
   });

@@ -254,3 +254,22 @@ html[data-theme="light"] .border-slate-700 {
   border-color: #cbd5e1 !important;
 }
 
+/* Panel de alertas (popover en la capa superior). popovertarget crea el ancla implícita con la campana;
+   donde no hay anclaje CSS no se toca inset ni margin del popover y se fija arriba a la derecha, bajo la
+   barra superior, en lugar de quedar centrado en la pantalla. */
+@supports (position-area: block-end) {
+  .alerts-popover {
+    inset: auto;
+    margin: 0.5rem 0 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .alerts-popover {
+    inset: 4.5rem 1rem auto auto;
+    margin: 0;
+  }
+}
+
