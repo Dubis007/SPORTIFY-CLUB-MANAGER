@@ -19,6 +19,10 @@ import {
   FilterX,
   MapPin,
   Cake,
+  HeartPulse,
+  ArrowUpRight,
+  Tags,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   useUsersViewModel,
@@ -27,11 +31,23 @@ import {
 } from '../../viewmodels/useUsersViewModel';
 import { User, UserRole } from '../../models';
 import { CreateUserDto, UpdateUserDto } from '../../services/users/userService';
+import { useAuth } from '../../context/AuthContext';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
+import MedicalRecordModal from '../../components/medical/MedicalRecordModal';
+
+const ESCUELA_CATEGORIES = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO'];
+const CLUB_CATEGORIES = ['PRECLUB', 'MENORES', 'TRANSICION', 'PREJUVENIL', 'JUVENIL', 'MAYORES'];
+const ALL_CATEGORIES = [...ESCUELA_CATEGORIES, ...CLUB_CATEGORIES];
+const EXACT_AGES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 export default function UsersPage() {
+  const { user: sessionUser } = useAuth();
+  const isAdmin = !sessionUser || sessionUser.rol === UserRole.ADMIN;
+  const isCoach = sessionUser?.rol === UserRole.ENTRENADOR;
+  const canManageCategories = isAdmin || isCoach;
+
   const {
     filteredUsers,
     locations,
@@ -47,11 +63,20 @@ export default function UsersPage() {
     setStatusFilter,
     sedeFilter,
     setSedeFilter,
+    modalidadFilter,
+    setModalidadFilter,
+    categoriaFilter,
+    setCategoriaFilter,
+    edadFilter,
+    setEdadFilter,
     hasActiveFilters,
     clearFilters,
     exportFilteredToExcelCsv,
+    fetchUsers,
     createUser,
     updateUser,
+    promoteUserToClub,
+    assignUserCategory,
     toggleUserStatus,
     resetPassword,
     deleteUser,
@@ -59,14 +84,21 @@ export default function UsersPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [medicalModalUser, setMedicalModalUser] = useState<User | null>(null);
+  const [categoryModalUser, setCategoryModalUser] = useState<User | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('MENORES');
+  const [selectedModalitySedeId, setSelectedModalitySedeId] = useState<string>('2');
 
   const [formData, setFormData] = useState({
     nombre: '',
     apellido: '',
     correo: '',
     contrasena: '',
+    tipoDocumento: 'CC',
+    numeroDocumento: '',
     rolNombre: UserRole.MIEMBRO as UserRole,
-    sedeId: '' as string,
+    sedeId: '1' as string,
+    categoria: 'PRINCIPIANTE' as string,
     fechaNacimiento: '' as string,
   });
 
@@ -78,8 +110,11 @@ export default function UsersPage() {
         apellido: user.apellido,
         correo: user.correo,
         contrasena: '',
+        tipoDocumento: user.tipoDocumento === 'TI' ? 'TI' : 'CC',
+        numeroDocumento: user.numeroDocumento || '',
         rolNombre: user.rol,
-        sedeId: user.sedeId ? String(user.sedeId) : '',
+        sedeId: user.sedeId ? String(user.sedeId) : '1',
+        categoria: user.categoria || (user.sedeId === 2 ? 'MENORES' : 'PRINCIPIANTE'),
         fechaNacimiento: user.fechaNacimiento ? user.fechaNacimiento.slice(0, 10) : '',
       });
     } else {
@@ -89,8 +124,11 @@ export default function UsersPage() {
         apellido: '',
         correo: '',
         contrasena: '',
+        tipoDocumento: 'CC',
+        numeroDocumento: '',
         rolNombre: UserRole.MIEMBRO,
-        sedeId: '',
+        sedeId: '1',
+        categoria: 'PRINCIPIANTE',
         fechaNacimiento: '',
       });
     }
@@ -144,6 +182,42 @@ export default function UsersPage() {
     });
   };
 
+  const handlePromoteToClub = (user: User) => {
+    requestConfirm({
+      title: 'Promover deportista de ESCUELA a CLUB',
+      description: `¿Confirmas la promoción de ${user.nombre} ${user.apellido} a la modalidad competitiva CLUB? Se calculará su categoría oficial por edad.`,
+      confirmLabel: 'Promover a CLUB',
+      variant: 'primary',
+      onConfirm: async () => {
+        const ok = await promoteUserToClub(user.id);
+        if (ok) {
+          toast.success(`${user.nombre} fue promovido a modalidad CLUB.`);
+        }
+      },
+    });
+  };
+
+  const openCategoryModal = (user: User) => {
+    setCategoryModalUser(user);
+    const isClub = user.modalidad === 'CLUB' || user.sedeId === 2;
+    setSelectedModalitySedeId(isClub ? '2' : '1');
+    setSelectedCategory(user.categoria || (isClub ? 'TRANSICION' : 'INTERMEDIO'));
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!categoryModalUser) return;
+    const ok = await assignUserCategory(
+      categoryModalUser.id,
+      selectedCategory,
+      Number(selectedModalitySedeId)
+    );
+    if (ok) {
+      toast.success(`Categoría actualizada a ${selectedCategory}.`);
+      setCategoryModalUser(null);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     let success = false;
@@ -155,8 +229,11 @@ export default function UsersPage() {
         nombre: formData.nombre,
         apellido: formData.apellido,
         correo: formData.correo,
+        tipoDocumento: formData.tipoDocumento,
+        numeroDocumento: formData.numeroDocumento.trim() || undefined,
         rolNombre: formData.rolNombre,
         sedeId: parsedSedeId,
+        categoria: formData.categoria || undefined,
         fechaNacimiento: parsedBirthDate,
       };
       success = await updateUser(editingUser.id, updateDto);
@@ -166,8 +243,11 @@ export default function UsersPage() {
         apellido: formData.apellido,
         correo: formData.correo,
         contrasena: formData.contrasena,
+        tipoDocumento: formData.tipoDocumento,
+        numeroDocumento: formData.numeroDocumento.trim() || undefined,
         rolNombre: formData.rolNombre,
         sedeId: parsedSedeId,
+        categoria: formData.categoria || undefined,
         fechaNacimiento: parsedBirthDate,
       };
       success = await createUser(createDto);
@@ -184,13 +264,13 @@ export default function UsersPage() {
       <div className="border-b border-slate-800 pb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-widest text-blue-400">
-            Padrón Institucional ERP
+            Padrón Institucional ERP · Modalidades ESCUELA y CLUB
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-100 mt-0.5">
             Directorio de Usuarios y Miembros
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Segmentación por rol, distinción entre cuentas y deportistas activos, filtros combinables y exportación para Excel
+            Segmentación por modalidad (ESCUELA / CLUB), categorías por edad, promoción deportiva, ficha médica y documentos CC/TI
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -203,18 +283,20 @@ export default function UsersPage() {
             <FileSpreadsheet size={16} className="text-emerald-400" />
             Exportar Excel (.csv)
           </button>
-          <button
-            type="button"
-            onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm"
-          >
-            <Plus size={16} />
-            Nuevo Usuario
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => handleOpenModal()}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm"
+            >
+              <Plus size={16} />
+              Nuevo Usuario
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Tarjetas de Contadores por Rol y Estado (VID1-RF-013 / VID2-RF-002) */}
+      {/* Tarjetas de Contadores por Rol y Estado */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div
           data-testid="counter-total"
@@ -317,8 +399,8 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {/* Barra de Filtros Combinables */}
-      <div className="bg-slate-900/90 rounded-xl border border-slate-800 p-4">
+      {/* Barra de Filtros Combinables (Rol, Estado, Sede, Modalidad, Categoría y Edad Exacta) */}
+      <div className="bg-slate-900/90 rounded-xl border border-slate-800 p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center">
           <div className="relative lg:col-span-2">
             <Search
@@ -328,7 +410,7 @@ export default function UsersPage() {
             <input
               type="text"
               aria-label="Buscar usuario"
-              placeholder="Buscar por nombre, apellido, correo o sede..."
+              placeholder="Buscar por nombre, documento CC/TI, correo, modalidad o categoría..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -366,7 +448,7 @@ export default function UsersPage() {
               onChange={(e) => setSedeFilter(e.target.value)}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
             >
-              <option value="ALL">Todas las sedes</option>
+              <option value="ALL">Todas las sedes / modalidades</option>
               <option value="UNASSIGNED">Sin sede asignada</option>
               {locations.map((loc) => (
                 <option key={loc.id} value={String(loc.id)}>
@@ -387,7 +469,60 @@ export default function UsersPage() {
             )}
           </div>
         </div>
-        <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+
+        {/* Segunda fila de filtros: Modalidad (ESCUELA/CLUB), Categoría por Edad y Edad Exacta */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/70">
+          <select
+            aria-label="Filtrar por modalidad"
+            value={modalidadFilter}
+            onChange={(e) => setModalidadFilter(e.target.value)}
+            className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="ALL">Todas las modalidades (ESCUELA y CLUB)</option>
+            <option value="ESCUELA">ESCUELA (Formación Base)</option>
+            <option value="CLUB">CLUB (Competitivo por Edad)</option>
+          </select>
+
+          <select
+            aria-label="Filtrar por categoría deportiva"
+            value={categoriaFilter}
+            onChange={(e) => setCategoriaFilter(e.target.value)}
+            className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="ALL">Todas las categorías deportivas</option>
+            <optgroup label="Modalidad ESCUELA">
+              {ESCUELA_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Modalidad CLUB (Por Edad)">
+              <option value="PRECLUB">PRECLUB (&lt; 7 años)</option>
+              <option value="MENORES">MENORES (7 a 10 años)</option>
+              <option value="TRANSICION">TRANSICION (11 a 13 años)</option>
+              <option value="PREJUVENIL">PREJUVENIL (14 años)</option>
+              <option value="JUVENIL">JUVENIL (15 a 17 años)</option>
+              <option value="MAYORES">MAYORES (18+ años)</option>
+            </optgroup>
+          </select>
+
+          <select
+            aria-label="Filtrar por edad exacta"
+            value={edadFilter}
+            onChange={(e) => setEdadFilter(e.target.value)}
+            className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="ALL">Todas las edades</option>
+            {EXACT_AGES.map((age) => (
+              <option key={age} value={String(age)}>
+                {age} años {age >= 7 && age <= 10 ? '(Menores)' : age >= 11 && age <= 13 ? '(Transición)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
           <span>
             Mostrando <strong className="text-slate-200">{filteredUsers.length}</strong> de{' '}
             <strong className="text-slate-200">{counters.totalUsuarios}</strong> registros
@@ -410,15 +545,15 @@ export default function UsersPage() {
         </div>
       )}
 
-      {/* Tabla del Padrón con Skeleton Loading (VID1-RNF-001) */}
+      {/* Tabla del Padrón con Skeleton Loading */}
       <div className="bg-slate-900/90 rounded-xl border border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
-                <th className="p-4 font-semibold">Nombre</th>
+                <th className="p-4 font-semibold">Nombre y Documento</th>
                 <th className="p-4 font-semibold">Correo</th>
-                <th className="p-4 font-semibold">Sede</th>
+                <th className="p-4 font-semibold">Modalidad / Categoría</th>
                 <th className="p-4 font-semibold">Rol</th>
                 <th className="p-4 font-semibold text-center">Estado</th>
                 <th className="p-4 font-semibold text-center">Acciones</th>
@@ -462,7 +597,7 @@ export default function UsersPage() {
                     </p>
                     <p className="text-xs text-slate-500 mt-1">
                       {hasActiveFilters
-                        ? 'Prueba ajustando o restableciendo los criterios de búsqueda, rol, estado o sede.'
+                        ? 'Prueba ajustando o restableciendo los criterios de búsqueda, modalidad, categoría o edad.'
                         : 'Utiliza el botón "Nuevo Usuario" para dar de alta integrantes en el club.'}
                     </p>
                   </td>
@@ -473,6 +608,7 @@ export default function UsersPage() {
                     user.sedeNombre ||
                     (user.sedeId ? locationsMap.get(user.sedeId) : null) ||
                     'Sin sede';
+                  const isClub = user.modalidad === 'CLUB' || user.sedeId === 2;
 
                   return (
                     <tr
@@ -482,6 +618,21 @@ export default function UsersPage() {
                       <td className="p-4">
                         <div className="font-semibold text-slate-100">
                           {user.nombre} {user.apellido}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-400">
+                          {user.numeroDocumento && (
+                            <span className="font-mono">
+                              {user.tipoDocumento || 'CC'}: {user.numeroDocumento}
+                            </span>
+                          )}
+                          {user.requiereActualizarDocumento && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                              <AlertTriangle size={10} /> Doc. Provisional
+                            </span>
+                          )}
+                          {user.edad !== null && user.edad !== undefined && (
+                            <span className="text-blue-300 font-semibold">· {user.edad} años</span>
+                          )}
                         </div>
                         {user.fechaNacimiento && (
                           <div className="text-[11px] text-amber-300/90 flex items-center gap-1 mt-0.5">
@@ -494,11 +645,26 @@ export default function UsersPage() {
                         )}
                       </td>
                       <td className="p-4 text-slate-300">{user.correo}</td>
-                      <td className="p-4 text-xs text-slate-400">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin size={12} className="text-slate-500" />
-                          {sedeName}
-                        </span>
+                      <td className="p-4 text-xs text-slate-300">
+                        <div className="flex items-center gap-1.5">
+                          <MapPin size={12} className="text-blue-400" />
+                          <span className="font-semibold">{sedeName}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              isClub
+                                ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                                : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                            }`}
+                          >
+                            {isClub ? 'CLUB' : 'ESCUELA'}
+                          </span>
+                        </div>
+                        {user.categoria && (
+                          <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700 text-[10px] font-bold">
+                            <Tags size={10} className="text-emerald-400" />
+                            {user.categoria}
+                          </div>
+                        )}
                       </td>
                       <td className="p-4">
                         <span
@@ -529,8 +695,48 @@ export default function UsersPage() {
                         </span>
                       </td>
                       <td className="p-4 text-center">
-                        <div className="flex justify-center gap-1.5">
-                          {user.solicitaCambioClave && (
+                        <div className="flex justify-center flex-wrap gap-1">
+                          {/* Ficha Médica y Acudientes (ADMIN edita, ENTRENADOR consulta) */}
+                          {canManageCategories && user.rol === UserRole.MIEMBRO && (
+                            <button
+                              type="button"
+                              onClick={() => setMedicalModalUser(user)}
+                              className="p-2 text-rose-300 hover:bg-rose-500/15 rounded-lg transition-colors"
+                              title={
+                                isCoach
+                                  ? 'Consultar ficha médica y acudientes (solo lectura)'
+                                  : 'Ver / Editar ficha médica y acudientes'
+                              }
+                            >
+                              <HeartPulse size={16} />
+                            </button>
+                          )}
+
+                          {/* Promover de ESCUELA a CLUB (ADMIN y ENTRENADOR) */}
+                          {canManageCategories && user.rol === UserRole.MIEMBRO && !isClub && (
+                            <button
+                              type="button"
+                              onClick={() => handlePromoteToClub(user)}
+                              className="p-2 text-emerald-300 hover:bg-emerald-500/15 rounded-lg transition-colors"
+                              title="Promover de ESCUELA a CLUB"
+                            >
+                              <ArrowUpRight size={16} />
+                            </button>
+                          )}
+
+                          {/* Reasignar categoría manualmente (ADMIN y ENTRENADOR) */}
+                          {canManageCategories && user.rol === UserRole.MIEMBRO && (
+                            <button
+                              type="button"
+                              onClick={() => openCategoryModal(user)}
+                              className="p-2 text-indigo-300 hover:bg-indigo-500/15 rounded-lg transition-colors"
+                              title="Reasignar categoría deportiva"
+                            >
+                              <Tags size={16} />
+                            </button>
+                          )}
+
+                          {isAdmin && user.solicitaCambioClave && (
                             <button
                               type="button"
                               onClick={() => handleResetPassword(user)}
@@ -540,34 +746,38 @@ export default function UsersPage() {
                               <Key size={16} />
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenModal(user)}
-                            className="p-2 text-blue-400 hover:bg-blue-500/15 rounded-lg transition-colors"
-                            title="Editar usuario"
-                          >
-                            <Edit size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleStatusToggle(user.id, user.activo)}
-                            className={`p-2 rounded-lg transition-colors ${
-                              user.activo
-                                ? 'text-rose-400 hover:bg-rose-500/15'
-                                : 'text-emerald-400 hover:bg-emerald-500/15'
-                            }`}
-                            title={user.activo ? 'Desactivar usuario' : 'Activar usuario'}
-                          >
-                            {user.activo ? <UserX size={16} /> : <UserCheck size={16} />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteUser(user)}
-                            className="p-2 text-rose-400 hover:bg-rose-500/20 rounded-lg transition-colors"
-                            title="Eliminar usuario permanentemente"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenModal(user)}
+                                className="p-2 text-blue-400 hover:bg-blue-500/15 rounded-lg transition-colors"
+                                title="Editar usuario"
+                              >
+                                <Edit size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleStatusToggle(user.id, user.activo)}
+                                className={`p-2 rounded-lg transition-colors ${
+                                  user.activo
+                                    ? 'text-rose-400 hover:bg-rose-500/15'
+                                    : 'text-emerald-400 hover:bg-emerald-500/15'
+                                }`}
+                                title={user.activo ? 'Desactivar usuario' : 'Activar usuario'}
+                              >
+                                {user.activo ? <UserX size={16} /> : <UserCheck size={16} />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteUser(user)}
+                                className="p-2 text-rose-400 hover:bg-rose-500/20 rounded-lg transition-colors"
+                                title="Eliminar usuario permanentemente"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -579,10 +789,85 @@ export default function UsersPage() {
         </div>
       </div>
 
+      {/* Modal Reasignar Categoría Manualmente (ADMIN y ENTRENADOR) */}
+      {categoryModalUser && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h2 className="text-base font-bold text-slate-100">
+                Reasignar Categoría · {categoryModalUser.nombre} {categoryModalUser.apellido}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCategoryModalUser(null)}
+                className="text-slate-400 hover:text-slate-200"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-xs text-slate-400">
+              Permite asignar o promover manualmente la categoría del deportista (por ejemplo, un menor sobresaliente que entrena con Transición).
+            </p>
+            <form onSubmit={handleSaveCategory} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Modalidad Destino
+                </label>
+                <select
+                  value={selectedModalitySedeId}
+                  onChange={(e) => {
+                    const nextMod = e.target.value;
+                    setSelectedModalitySedeId(nextMod);
+                    setSelectedCategory(nextMod === '2' ? 'TRANSICION' : 'INTERMEDIO');
+                  }}
+                  className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100"
+                >
+                  <option value="1">ESCUELA (Id=1)</option>
+                  <option value="2">CLUB (Id=2)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Categoría Deportiva
+                </label>
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100"
+                >
+                  {(selectedModalitySedeId === '2' ? CLUB_CATEGORIES : ESCUELA_CATEGORIES).map(
+                    (cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalUser(null)}
+                  className="px-4 py-2 text-xs font-semibold bg-slate-800 text-slate-300 rounded-xl"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-xl"
+                >
+                  Guardar Categoría
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal Crear / Editar Usuario */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-bold text-slate-100 mb-4">
               {editingUser ? 'Editar Usuario' : 'Nuevo Usuario'}
             </h2>
@@ -609,6 +894,34 @@ export default function UsersPage() {
                     required
                     value={formData.apellido}
                     onChange={(e) => setFormData({ ...formData, apellido: e.target.value })}
+                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Tipo Documento (CC / TI)
+                  </label>
+                  <select
+                    value={formData.tipoDocumento}
+                    onChange={(e) => setFormData({ ...formData, tipoDocumento: e.target.value })}
+                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
+                  >
+                    <option value="CC">CC — Cédula de Ciudadanía</option>
+                    <option value="TI">TI — Tarjeta de Identidad</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Número de Documento
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. 1020304050"
+                    value={formData.numeroDocumento}
+                    onChange={(e) => setFormData({ ...formData, numeroDocumento: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
                   />
                 </div>
@@ -663,34 +976,66 @@ export default function UsersPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Sede
+                    Modalidad / Sede
                   </label>
                   <select
                     value={formData.sedeId}
-                    onChange={(e) => setFormData({ ...formData, sedeId: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sedeId: e.target.value,
+                        categoria: e.target.value === '2' ? 'MENORES' : 'PRINCIPIANTE',
+                      })
+                    }
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
                   >
                     <option value="">Sin sede</option>
-                    {locations.map((loc) => (
-                      <option key={loc.id} value={String(loc.id)}>
-                        {loc.nombre}
-                      </option>
-                    ))}
+                    {locations.length > 0 ? (
+                      locations.map((loc) => (
+                        <option key={loc.id} value={String(loc.id)}>
+                          {loc.nombre}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="1">ESCUELA (Id=1)</option>
+                        <option value="2">CLUB (Id=2)</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Fecha de Nacimiento (opcional · aviso en calendario)
-                </label>
-                <input
-                  type="date"
-                  aria-label="Fecha de nacimiento"
-                  value={formData.fechaNacimiento}
-                  onChange={(e) => setFormData({ ...formData, fechaNacimiento: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Categoría Deportiva
+                  </label>
+                  <select
+                    value={formData.categoria}
+                    onChange={(e) => setFormData({ ...formData, categoria: e.target.value })}
+                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
+                  >
+                    {ALL_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Fecha de Nacimiento
+                  </label>
+                  <input
+                    type="date"
+                    aria-label="Fecha de nacimiento"
+                    value={formData.fechaNacimiento}
+                    onChange={(e) => setFormData({ ...formData, fechaNacimiento: e.target.value })}
+                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-3">
@@ -712,6 +1057,15 @@ export default function UsersPage() {
           </div>
         </div>
       )}
+
+      <MedicalRecordModal
+        open={!!medicalModalUser}
+        targetUser={medicalModalUser}
+        readOnly={isCoach}
+        isOwnRecord={false}
+        onClose={() => setMedicalModalUser(null)}
+        onSaved={fetchUsers}
+      />
 
       <ConfirmDialogModal {...confirmDialogProps} />
     </div>
