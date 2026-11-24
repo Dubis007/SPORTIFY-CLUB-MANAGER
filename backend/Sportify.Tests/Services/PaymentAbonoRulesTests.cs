@@ -22,6 +22,7 @@ public class PaymentAbonoRulesTests
         _service = new PaymentService(_repositoryMock.Object, new Mock<IFileStorageService>().Object);
         _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<Pago>())).ReturnsAsync((Pago p) => p);
         _repositoryMock.Setup(r => r.GetLiquidacionesByUserAsync(UsuarioId)).ReturnsAsync(new List<LiquidacionMensual>());
+        _repositoryMock.Setup(r => r.UserExistsAsync(UsuarioId)).ReturnsAsync(true);
     }
 
     private static Membresia BuildMembership(EstadoMembresia estado, DateTime fechaFin) => new()

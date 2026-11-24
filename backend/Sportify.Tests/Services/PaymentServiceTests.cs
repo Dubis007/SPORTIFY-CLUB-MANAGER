@@ -24,6 +24,12 @@ public class PaymentServiceTests
     public async Task CreateAsync_CreaPagoPendiente_YLlamaAlRepositorio()
     {
         var dto = new CreatePaymentDto { MembresiaId = 5, MontoCOP = 80_000m };
+        _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(5)).ReturnsAsync(new Membresia
+        {
+            Id = 5,
+            UsuarioId = 7,
+            PlanMembresia = new PlanMembresia { Id = 1, Nombre = "Plan Basico", PrecioCOP = 80_000m, DuracionDias = 30 }
+        });
         _repositoryMock
             .Setup(r => r.CreateAsync(It.IsAny<Pago>()))
             .ReturnsAsync((Pago p) => p);
@@ -263,6 +269,7 @@ public class PaymentServiceTests
     [Fact]
     public async Task ManualRegisterAsync_PagoCompetencia_NoAdjuntaEntidadCompetenciaYDevuelveNombre()
     {
+        _repositoryMock.Setup(r => r.UserExistsAsync(5)).ReturnsAsync(true);
         _repositoryMock.Setup(r => r.GetCompetenciaByIdAsync(1)).ReturnsAsync(new Competencia
         {
             Id = 1,
@@ -290,5 +297,22 @@ public class PaymentServiceTests
         Assert.Equal(1, result.CompetenciaId);
         Assert.Equal("Torneo Relámpago", result.CompetenciaNombre);
         Assert.Equal("APROBADO", result.Estado);
+    }
+
+    [Fact]
+    public async Task CreateYManual_ReferenciasInexistentes_Responden404SinCrearElPago()
+    {
+        // Caso de la prueba: membresía 999999 (deportista y contador) y usuario 999999 respondían 500
+        _repositoryMock.Setup(r => r.UserExistsAsync(4)).ReturnsAsync(true);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.CreateAsync(usuarioId: 4,
+            new CreatePaymentDto { MembresiaId = 999_999, TipoPago = TipoPago.MENSUALIDAD_TOTAL, MontoCOP = 120_000m }));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.ManualRegisterAsync(aprobadorId: 2,
+            new ManualPaymentDto { UsuarioId = 4, MembresiaId = 999_999, TipoPago = TipoPago.MENSUALIDAD_TOTAL, MontoCOP = 120_000m }));
+        var ex = await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.ManualRegisterAsync(aprobadorId: 2,
+            new ManualPaymentDto { UsuarioId = 999_999, TipoPago = TipoPago.OTRO, DescripcionConcepto = "Uniforme", MontoCOP = 35_000m }));
+
+        Assert.Contains("999999", ex.Message);
+        _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
     }
 }

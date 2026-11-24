@@ -117,6 +117,11 @@ public class PaymentRepository : IPaymentRepository
             .ToListAsync();
     }
 
+    public async Task<bool> UserExistsAsync(int usuarioId)
+    {
+        return await _context.Usuarios.AnyAsync(u => u.Id == usuarioId);
+    }
+
     public async Task<Usuario?> GetUserWithFinancialHistoryAsync(int usuarioId)
     {
         return await _context.Usuarios

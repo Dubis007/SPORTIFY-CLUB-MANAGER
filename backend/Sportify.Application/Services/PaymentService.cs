@@ -113,9 +113,9 @@ public class PaymentService : IPaymentService
         if (!membresiaId.HasValue)
             return (null, null, cleanConcepto);
 
-        var membresia = await _paymentRepository.GetMembresiaByIdAsync(membresiaId.Value);
-        if (membresia is null)
-            return (null, null, cleanConcepto);
+        // Antes se seguía con la membresía en null y el INSERT fallaba por la clave foránea: 500
+        var membresia = await _paymentRepository.GetMembresiaByIdAsync(membresiaId.Value)
+            ?? throw new KeyNotFoundException($"La membresía con Id={membresiaId.Value} no existe.");
 
         if (membresia.UsuarioId != 0 && usuarioId != 0 && membresia.UsuarioId != usuarioId)
         {
@@ -252,8 +252,17 @@ public class PaymentService : IPaymentService
         return true;
     }
 
+    /// <summary>En los pagos manuales el titular lo elige el contador: un id inexistente terminaba en un 500.</summary>
+    private async Task EnsureTitularExistsAsync(int usuarioId)
+    {
+        if (usuarioId <= 0 || !await _paymentRepository.UserExistsAsync(usuarioId))
+            throw new KeyNotFoundException($"El usuario con Id={usuarioId} no existe.");
+    }
+
     public async Task<PaymentDto> ManualRegisterAsync(int aprobadorId, ManualPaymentDto dto)
     {
+        await EnsureTitularExistsAsync(dto.UsuarioId);
+
         var (membresia, competencia, cleanConcepto) = await ValidatePaymentRulesAsync(
             dto.UsuarioId,
             dto.TipoPago,
@@ -295,6 +304,7 @@ public class PaymentService : IPaymentService
             throw new ArgumentException("Se requiere un archivo PDF/Imagen válido.", nameof(dto.Archivo));
 
         FileUploadValidator.EnsureValid(dto.Archivo);
+        await EnsureTitularExistsAsync(dto.UsuarioId);
 
         var (_, competencia, cleanConcepto) = await ValidatePaymentRulesAsync(
             dto.UsuarioId,

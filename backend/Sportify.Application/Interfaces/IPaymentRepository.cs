@@ -17,6 +17,7 @@ public interface IPaymentRepository
     /// <summary>Pagos no eliminados de una membresía, en cualquier estado (para el saldo de los abonos).</summary>
     Task<List<Pago>> GetPaymentsByMembershipAsync(int membresiaId);
     Task<List<LiquidacionMensual>> GetLiquidacionesByUserAsync(int usuarioId);
+    Task<bool> UserExistsAsync(int usuarioId);
     Task<Usuario?> GetUserWithFinancialHistoryAsync(int usuarioId);
     Task<List<Usuario>> GetAllMembersWithFinancialHistoryAsync();
     Task UpdateUserAsync(Usuario usuario);
