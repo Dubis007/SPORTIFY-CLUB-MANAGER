@@ -20,6 +20,9 @@ import {
   MapPin,
   User as UserIcon,
   X,
+  Download,
+  Search,
+  Tags,
 } from 'lucide-react';
 import { useTrainingsViewModel } from '../../viewmodels/useTrainingsViewModel';
 import { trainingSchema } from '../../validations/schemas';
@@ -28,8 +31,10 @@ import {
   TrainingOption,
   AttendanceMember,
   AttendanceStatus,
+  MemberMonthlyAttendanceSummary,
   UserRole,
 } from '../../models';
+import { getColombiaDateParts } from '../../utils/colombiaTime';
 import { trainingService } from '../../services/trainings/trainingService';
 import { useAuth } from '../../context/AuthContext';
 import ConfirmDialogModal, {
@@ -143,6 +148,59 @@ export default function TrainingsPage() {
   const [openNotes, setOpenNotes] = useState<Record<number, boolean>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
 
+  // Filtros multi-categoría y edad para planilla de asistencia y descarga PDF
+  const [selectedSheetCategories, setSelectedSheetCategories] = useState<string[]>([]);
+  const [selectedSheetAge, setSelectedSheetAge] = useState<string>('');
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  // Buscador mensual de asistencias por deportista (ej. "camilo" en noviembre)
+  const currentColDate = useMemo(() => getColombiaDateParts(), []);
+  const [searchMonthYear, setSearchMonthYear] = useState<number>(currentColDate.year);
+  const [searchMonthNum, setSearchMonthNum] = useState<number>(currentColDate.month);
+  const [searchAthleteQuery, setSearchAthleteQuery] = useState<string>('');
+  const [searchCategoryFilter, setSearchCategoryFilter] = useState<string>('ALL');
+  const [monthlySummaries, setMonthlySummaries] = useState<MemberMonthlyAttendanceSummary[]>([]);
+  const [searchingMonthly, setSearchingMonthly] = useState(false);
+  const [hasSearchedMonthly, setHasSearchedMonthly] = useState(false);
+
+  const ALL_SPORT_CATEGORIES = useMemo(
+    () =>
+      formOptions.categorias && formOptions.categorias.length > 0
+        ? formOptions.categorias
+        : [
+            'PRINCIPIANTE',
+            'INTERMEDIO',
+            'AVANZADO',
+            'PRECLUB',
+            'MENORES',
+            'TRANSICION',
+            'PREJUVENIL',
+            'JUVENIL',
+            'MAYORES',
+          ],
+    [formOptions.categorias]
+  );
+
+  const handleMonthlySearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (typeof trainingService.searchMonthlyAttendanceSummary !== 'function') return;
+    setSearchingMonthly(true);
+    setHasSearchedMonthly(true);
+    try {
+      const results = await trainingService.searchMonthlyAttendanceSummary({
+        year: searchMonthYear,
+        month: searchMonthNum,
+        search: searchAthleteQuery.trim() || undefined,
+        categoria: searchCategoryFilter !== 'ALL' ? searchCategoryFilter : undefined,
+      });
+      setMonthlySummaries(results ?? []);
+    } catch {
+      toast.error('No fue posible consultar el resumen mensual de asistencias.');
+    } finally {
+      setSearchingMonthly(false);
+    }
+  };
+
   const {
     register,
     handleSubmit,
@@ -199,6 +257,8 @@ export default function TrainingsPage() {
 
   const openAttendance = async (training: Training) => {
     setSelectedTraining(training);
+    setSelectedSheetCategories([]);
+    setSelectedSheetAge('');
     setShowAttendance(true);
     setAttendanceLoading(true);
     try {
@@ -223,6 +283,62 @@ export default function TrainingsPage() {
     }
   };
 
+  const applyAttendanceSheetFilter = async (
+    nextCategories: string[],
+    nextAgeStr: string
+  ) => {
+    if (!selectedTraining) return;
+    setSelectedSheetCategories(nextCategories);
+    setSelectedSheetAge(nextAgeStr);
+    setAttendanceLoading(true);
+    try {
+      const catsParam = nextCategories.length > 0 ? nextCategories.join(',') : undefined;
+      const ageParam = nextAgeStr ? Number(nextAgeStr) : undefined;
+      const list =
+        catsParam || ageParam
+          ? await trainingService.getAttendance(selectedTraining.id, {
+              categorias: catsParam,
+              edad: ageParam,
+            })
+          : await trainingService.getAttendance(selectedTraining.id);
+      const normalized = list.map((m) => ({
+        ...m,
+        estado: m.estado ?? (m.asistio ? 'PRESENTE' : null),
+      }));
+      setAttendanceList(normalized);
+    } catch {
+      toast.error('No fue posible filtrar la planilla de asistencia.');
+    } finally {
+      setAttendanceLoading(false);
+    }
+  };
+
+  const toggleSheetCategory = (cat: string) => {
+    const next = selectedSheetCategories.includes(cat)
+      ? selectedSheetCategories.filter((c) => c !== cat)
+      : [...selectedSheetCategories, cat];
+    void applyAttendanceSheetFilter(next, selectedSheetAge);
+  };
+
+  const handleDownloadAttendancePdf = async () => {
+    if (!selectedTraining || typeof trainingService.downloadAttendancePdf !== 'function') return;
+    setDownloadingPdf(true);
+    try {
+      const catsParam =
+        selectedSheetCategories.length > 0 ? selectedSheetCategories.join(',') : undefined;
+      const ageParam = selectedSheetAge ? Number(selectedSheetAge) : undefined;
+      await trainingService.downloadAttendancePdf(selectedTraining.id, {
+        categorias: catsParam,
+        edad: ageParam,
+      });
+      toast.success('Planilla PDF de asistencia descargada.');
+    } catch {
+      toast.error('No fue posible descargar la planilla en PDF.');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   // Permite abrir directamente el llamado a lista si llega ?attendance=<id> desde el panel del entrenador
   useEffect(() => {
     if (loading || trainings.length === 0 || showAttendance) return;
@@ -241,6 +357,7 @@ export default function TrainingsPage() {
     reset({
       titulo: training.titulo,
       descripcion: training.descripcion || '',
+      categoria: training.categoria || '',
       sedeId: String(training.sedeId),
       entrenadorId: String(training.entrenadorId),
       fechaHora: training.fechaHora.substring(0, 16),
@@ -270,6 +387,7 @@ export default function TrainingsPage() {
     reset({
       titulo: '',
       descripcion: '',
+      categoria: '',
       sedeId: onlyOption(formOptions.sedes),
       entrenadorId: isAdmin ? onlyOption(formOptions.entrenadores) : String(user?.id ?? ''),
       fechaHora: localNow,
@@ -456,6 +574,130 @@ export default function TrainingsPage() {
         </div>
       )}
 
+      {/* Buscador Mensual de Asistencias por Deportista y Categoría (GET /api/trainings/attendance-summary) */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              <Search size={16} className="text-emerald-400" /> Buscador de Asistencias por Deportista y Mes
+            </h2>
+            <p className="text-xs text-slate-400">
+              Consulta cuántas asistencias efectivas (Presente + Tarde) lleva un deportista en un mes (ej. buscar &ldquo;Camilo&rdquo; en Noviembre).
+            </p>
+          </div>
+        </div>
+        <form onSubmit={handleMonthlySearch} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+          <div className="lg:col-span-2">
+            <label htmlFor="monthly-search-query" className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+              Deportista o Documento
+            </label>
+            <input
+              id="monthly-search-query"
+              type="text"
+              placeholder="Ej. Camilo, Mario, 1020..."
+              value={searchAthleteQuery}
+              onChange={(e) => setSearchAthleteQuery(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label htmlFor="monthly-search-month" className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+              Mes / Año (UTC-5)
+            </label>
+            <div className="flex gap-1.5">
+              <select
+                id="monthly-search-month"
+                aria-label="Mes de consulta de asistencias"
+                value={searchMonthNum}
+                onChange={(e) => setSearchMonthNum(Number(e.target.value))}
+                className="flex-1 px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100"
+              >
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                  <option key={m} value={m}>
+                    Mes {m}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                aria-label="Año de consulta de asistencias"
+                min={2024}
+                max={2030}
+                value={searchMonthYear}
+                onChange={(e) => setSearchMonthYear(Number(e.target.value))}
+                className="w-20 px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="monthly-search-category" className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+              Categoría
+            </label>
+            <select
+              id="monthly-search-category"
+              value={searchCategoryFilter}
+              onChange={(e) => setSearchCategoryFilter(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100"
+            >
+              <option value="ALL">Todas las categorías</option>
+              {ALL_SPORT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            disabled={searchingMonthly}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition-colors"
+          >
+            {searchingMonthly ? 'Consultando...' : 'Buscar por Mes'}
+          </button>
+        </form>
+
+        {hasSearchedMonthly && (
+          <div className="pt-2 border-t border-slate-800 space-y-2">
+            {monthlySummaries.length === 0 ? (
+              <p className="text-xs text-slate-400 py-2">
+                No se encontraron asistencias registradas para los filtros seleccionados.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1">
+                {monthlySummaries.map((item) => (
+                  <div
+                    key={item.usuarioId}
+                    className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-100">{item.nombreCompleto}</p>
+                      <p className="text-slate-400 text-[11px]">
+                        {item.modalidad} {item.categoria ? `· ${item.categoria}` : ''}{' '}
+                        {item.edad ? `(${item.edad} años)` : ''}
+                      </p>
+                      <p className="text-[11px] text-slate-300 mt-1">
+                        Presente: <strong className="text-emerald-300">{item.totalPresente}</strong> · Tarde:{' '}
+                        <strong className="text-amber-300">{item.totalTarde}</strong> · Ausente:{' '}
+                        <strong className="text-rose-300">{item.totalAusente}</strong> · Excusa:{' '}
+                        <strong className="text-sky-300">{item.totalExcusa}</strong>
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="inline-block px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
+                        {item.totalAsistenciasEfectivas} efectivas
+                      </span>
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        {item.totalAsistenciasEfectivas >= 16 ? 'Tarifa 100% (>=16)' : 'Tarifa 50% (<=15)'}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {loading ? (
         <div
           aria-busy="true"
@@ -527,6 +769,11 @@ export default function TrainingsPage() {
                             <UserIcon size={13} className="shrink-0" aria-hidden="true" />
                             {t.entrenadorNombre || 'Entrenador por asignar'}
                           </div>
+                          {t.categoria && (
+                            <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700 text-[10px] font-bold">
+                              <Tags size={10} /> {t.categoria}
+                            </div>
+                          )}
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-300">
                           <div className="flex items-center gap-1.5">
@@ -778,21 +1025,40 @@ export default function TrainingsPage() {
                   <FieldError id="training-fin-error" message={errors.fechaFin?.message} />
                 </div>
               </div>
-              <div>
-                <label htmlFor="training-cupo" className={FIELD_LABEL_CLASS}>
-                  Cupo máximo
-                  <RequiredMark />
-                </label>
-                <input
-                  id="training-cupo"
-                  type="number"
-                  min={1}
-                  required
-                  className={fieldControlClass(!!errors.capacidadMaxima, 'w-36')}
-                  {...fieldA11y('capacidadMaxima', 'training-cupo-error')}
-                  {...register('capacidadMaxima', { valueAsNumber: true })}
-                />
-                <FieldError id="training-cupo-error" message={errors.capacidadMaxima?.message} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="training-cupo" className={FIELD_LABEL_CLASS}>
+                    Cupo máximo
+                    <RequiredMark />
+                  </label>
+                  <input
+                    id="training-cupo"
+                    type="number"
+                    min={1}
+                    required
+                    className={fieldControlClass(!!errors.capacidadMaxima)}
+                    {...fieldA11y('capacidadMaxima', 'training-cupo-error')}
+                    {...register('capacidadMaxima', { valueAsNumber: true })}
+                  />
+                  <FieldError id="training-cupo-error" message={errors.capacidadMaxima?.message} />
+                </div>
+                <div>
+                  <label htmlFor="training-categoria" className={FIELD_LABEL_CLASS}>
+                    Categoría deportiva (opcional)
+                  </label>
+                  <select
+                    id="training-categoria"
+                    className={fieldControlClass(false)}
+                    {...register('categoria')}
+                  >
+                    <option value="">General (Todas las categorías)</option>
+                    {ALL_SPORT_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div>
                 <label htmlFor="training-notas" className={FIELD_LABEL_CLASS}>
@@ -839,17 +1105,82 @@ export default function TrainingsPage() {
                   Control de Asistencia · {selectedTraining.titulo}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Marca el estado de cada deportista. Los cambios se guardan al instante.
+                  Marca el estado de cada deportista. Filtra por una o varias categorías y descarga la planilla oficial en PDF.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAttendance(false)}
-                className="text-slate-400 hover:text-slate-200 p-1 rounded-lg"
-                aria-label="Cerrar control de asistencia"
-              >
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadAttendancePdf}
+                  disabled={downloadingPdf}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600/30 transition-colors"
+                >
+                  <Download size={14} />
+                  {downloadingPdf ? 'Generando PDF...' : 'Descargar Planilla PDF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAttendance(false)}
+                  className="text-slate-400 hover:text-slate-200 p-1 rounded-lg"
+                  aria-label="Cerrar control de asistencia"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Filtro multi-categoría (ej. MENORES, TRANSICION, MAYORES) y edad para la planilla */}
+            <div className="py-2.5 border-b border-slate-800 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Filtrar planilla por categorías (puedes elegir una o varias):
+                </span>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Filtrar planilla por edad exacta"
+                    value={selectedSheetAge}
+                    onChange={(e) =>
+                      void applyAttendanceSheetFilter(selectedSheetCategories, e.target.value)
+                    }
+                    className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200"
+                  >
+                    <option value="">Todas las edades</option>
+                    {[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((age) => (
+                      <option key={age} value={String(age)}>
+                        {age} años
+                      </option>
+                    ))}
+                  </select>
+                  {(selectedSheetCategories.length > 0 || selectedSheetAge) && (
+                    <button
+                      type="button"
+                      onClick={() => void applyAttendanceSheetFilter([], '')}
+                      className="text-xs text-blue-400 hover:text-blue-300 font-semibold"
+                    >
+                      Ver planilla completa
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {ALL_SPORT_CATEGORIES.map((cat) => {
+                  const active = selectedSheetCategories.includes(cat);
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => toggleSheetCategory(cat)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                        active
+                          ? 'bg-blue-600 text-white border-blue-500'
+                          : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {selectedTraining.estado === 'CERRADO' && (

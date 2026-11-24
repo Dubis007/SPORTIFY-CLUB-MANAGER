@@ -2,7 +2,7 @@
 import { trainingService } from '../services/trainings/trainingService';
 import { Training, TrainingFormOptions } from '../models';
 
-const EMPTY_FORM_OPTIONS: TrainingFormOptions = { sedes: [], entrenadores: [] };
+const EMPTY_FORM_OPTIONS: TrainingFormOptions = { sedes: [], entrenadores: [], categorias: [] };
 
 export const useTrainingsViewModel = () => {
   const [trainings, setTrainings] = useState<Training[]>([]);
@@ -35,6 +35,7 @@ export const useTrainingsViewModel = () => {
       setFormOptions({
         sedes: options?.sedes ?? [],
         entrenadores: options?.entrenadores ?? [],
+        categorias: options?.categorias ?? [],
       });
       setFormOptionsLoaded(true);
     } catch (err: unknown) {

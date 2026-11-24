@@ -130,7 +130,7 @@ export const useCalendarViewModel = (initialDate?: Date) => {
       id: `training-${t.id}`,
       numericId: t.id,
       type: 'ENTRENAMIENTO',
-      title: t.titulo,
+      title: t.categoria ? `${t.titulo} (${t.categoria})` : t.titulo,
       description: t.descripcion,
       startDate: t.fechaHora,
       endDate: t.fechaFin || t.fechaHora,

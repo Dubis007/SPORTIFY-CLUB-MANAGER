@@ -38,12 +38,17 @@ export const competitionSchema = z.object({
   fechaInicio: z.string().refine(isValidDate, 'Fecha inválida'),
   fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
   ubicacion: safeString(3, 'El lugar es obligatorio'),
+  costoInscripcionCOP: z.coerce
+    .number({ error: 'Ingresa un valor válido para la inscripción' })
+    .min(1000, 'El costo mínimo de inscripción es $1.000 COP')
+    .default(50000),
   descripcion: optionalSafeString(),
 });
 
 export const trainingSchema = z.object({
   titulo: safeString(3, 'El título es obligatorio'),
   descripcion: optionalSafeString(),
+  categoria: optionalSafeString(),
   // Los selectores entregan el identificador como texto; vacío significa que no se eligió nada
   sedeId: z.coerce
     .number({ error: 'Selecciona una sede' })
