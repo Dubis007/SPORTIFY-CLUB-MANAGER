@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   DollarSign,
@@ -12,15 +12,20 @@ import {
   Eye,
   FileText,
   Search,
+  Calculator,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   useAdminPaymentsViewModel,
   PaymentStatusFilter,
 } from '../../viewmodels/useAdminPaymentsViewModel';
-import { Payment } from '../../models';
+import { Competition, Payment, TipoPago } from '../../models';
+import { competitionService } from '../../services/competitions/competitionService';
 import Pagination from '../../components/Pagination';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
+import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
+import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
 
 export default function AdminPaymentsPage() {
   const {
@@ -49,16 +54,29 @@ export default function AdminPaymentsPage() {
     downloadReport,
   } = useAdminPaymentsViewModel();
 
-  const [activeTab, setActiveTab] = useState<'pagos' | 'manual'>('pagos');
+  const [activeTab, setActiveTab] = useState<'pagos' | 'manual' | 'liquidacion' | 'mora'>('pagos');
   const [rejectingPayment, setRejectingPayment] = useState<Payment | null>(null);
   const [comentario, setComentario] = useState('');
   const { openDocument, viewerProps } = useDocumentViewer();
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
 
   const [manualPayment, setManualPayment] = useState({
     usuarioId: '',
     membresiaId: '',
+    tipoPago: 'MENSUALIDAD_TOTAL' as TipoPago,
+    competenciaId: '',
+    descripcionConcepto: '',
     montoCOP: '',
   });
+
+  useEffect(() => {
+    if (typeof competitionService.getAll === 'function') {
+      competitionService
+        .getAll()
+        .then((list) => setCompetitions(list ?? []))
+        .catch(() => {});
+    }
+  }, []);
 
   const handleApprove = async (id: number) => {
     const success = await approvePayment(id);
@@ -84,18 +102,43 @@ export default function AdminPaymentsPage() {
 
   const handleManualPaymentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (manualPayment.tipoPago === 'COMPETENCIA' && !manualPayment.competenciaId) {
+      toast.error('Debes seleccionar la competencia asociada al pago.');
+      return;
+    }
+    if (manualPayment.tipoPago === 'OTRO' && !manualPayment.descripcionConcepto.trim()) {
+      toast.error('La descripción del concepto es obligatoria cuando el tipo de pago es OTRO.');
+      return;
+    }
+
     const payload = {
       usuarioId: parseInt(manualPayment.usuarioId, 10),
       membresiaId: manualPayment.membresiaId
         ? parseInt(manualPayment.membresiaId, 10)
         : undefined,
+      tipoPago: manualPayment.tipoPago,
+      competenciaId:
+        manualPayment.tipoPago === 'COMPETENCIA' && manualPayment.competenciaId
+          ? parseInt(manualPayment.competenciaId, 10)
+          : undefined,
+      descripcionConcepto:
+        manualPayment.tipoPago === 'OTRO'
+          ? manualPayment.descripcionConcepto.trim()
+          : undefined,
       montoCOP: parseFloat(manualPayment.montoCOP),
     };
 
     const success = await registerManualPayment(payload);
     if (success) {
       toast.success('Pago registrado y aprobado exitosamente.');
-      setManualPayment({ usuarioId: '', membresiaId: '', montoCOP: '' });
+      setManualPayment({
+        usuarioId: '',
+        membresiaId: '',
+        tipoPago: 'MENSUALIDAD_TOTAL',
+        competenciaId: '',
+        descripcionConcepto: '',
+        montoCOP: '',
+      });
       setActiveTab('pagos');
     }
   };
@@ -190,7 +233,7 @@ export default function AdminPaymentsPage() {
             Auditoría de comprobantes, aprobación de membresías y exportación de reportes
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('pagos')}
@@ -212,6 +255,28 @@ export default function AdminPaymentsPage() {
             }`}
           >
             <PlusCircle size={14} /> Registrar Ingreso Manual
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('liquidacion')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              activeTab === 'liquidacion'
+                ? 'bg-blue-600 text-white'
+                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+            }`}
+          >
+            <Calculator size={14} /> Liquidación por Asistencias
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('mora')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              activeTab === 'mora'
+                ? 'bg-blue-600 text-white'
+                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+            }`}
+          >
+            <ShieldAlert size={14} /> Cartera en Mora
           </button>
           <button
             type="button"
@@ -310,7 +375,21 @@ export default function AdminPaymentsPage() {
                     filteredPayments.map((payment) => (
                       <tr key={payment.id} className="hover:bg-slate-800/40">
                         <td className="p-4 font-mono text-xs text-slate-400">#{payment.id}</td>
-                        <td className="p-4 font-medium text-slate-100">{payment.nombreUsuario}</td>
+                        <td className="p-4 font-medium text-slate-100">
+                          <div>{payment.nombreUsuario}</div>
+                          {payment.tipoPago && (
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              <span className="font-semibold text-blue-300">
+                                {payment.tipoPago}
+                              </span>
+                              {payment.competenciaNombre
+                                ? ` · ${payment.competenciaNombre}`
+                                : payment.descripcionConcepto
+                                  ? ` · ${payment.descripcionConcepto}`
+                                  : ''}
+                            </div>
+                          )}
+                        </td>
                         <td className="p-4 font-bold text-slate-100">
                           {formatCurrency(payment.montoCOP)}
                         </td>
@@ -415,6 +494,27 @@ export default function AdminPaymentsPage() {
               </select>
             </div>
             <div>
+              <label htmlFor="manual-payment-type" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                Tipo de Pago
+              </label>
+              <select
+                id="manual-payment-type"
+                className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                value={manualPayment.tipoPago}
+                onChange={(e) =>
+                  setManualPayment({
+                    ...manualPayment,
+                    tipoPago: e.target.value as TipoPago,
+                  })
+                }
+              >
+                <option value="MENSUALIDAD_TOTAL">MENSUALIDAD TOTAL (Liquidación / Plan)</option>
+                <option value="ABONO_PARCIAL">ABONO PARCIAL (Sin recargos)</option>
+                <option value="COMPETENCIA">COMPETENCIA (Inscripción a Torneo)</option>
+                <option value="OTRO">OTRO (Concepto Adicional)</option>
+              </select>
+            </div>
+            <div>
               <label htmlFor="manual-payment-membership" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
                 Membresía a Pagar (Opcional)
               </label>
@@ -437,6 +537,55 @@ export default function AdminPaymentsPage() {
                   ))}
               </select>
             </div>
+            {manualPayment.tipoPago === 'COMPETENCIA' && (
+              <div>
+                <label htmlFor="manual-payment-competition" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                  Competencia Asociada (Obligatoria *)
+                </label>
+                <select
+                  id="manual-payment-competition"
+                  required
+                  className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                  value={manualPayment.competenciaId}
+                  onChange={(e) => {
+                    const compId = e.target.value;
+                    const found = competitions.find((c) => String(c.id) === compId);
+                    setManualPayment({
+                      ...manualPayment,
+                      competenciaId: compId,
+                      montoCOP: found?.costoInscripcionCOP
+                        ? String(found.costoInscripcionCOP)
+                        : manualPayment.montoCOP,
+                    });
+                  }}
+                >
+                  <option value="">Seleccione la competencia...</option>
+                  {competitions.map((comp) => (
+                    <option key={comp.id} value={comp.id}>
+                      {comp.nombre} — ${(comp.costoInscripcionCOP ?? 50000).toLocaleString('es-CO')} COP
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {manualPayment.tipoPago === 'OTRO' && (
+              <div>
+                <label htmlFor="manual-payment-concept" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                  Descripción del Concepto (Obligatoria *)
+                </label>
+                <input
+                  id="manual-payment-concept"
+                  type="text"
+                  required
+                  placeholder="Ej. Uniforme oficial de competencia, patines..."
+                  value={manualPayment.descripcionConcepto}
+                  onChange={(e) =>
+                    setManualPayment({ ...manualPayment, descripcionConcepto: e.target.value })
+                  }
+                  className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                />
+              </div>
+            )}
             <div>
               <label htmlFor="manual-payment-amount" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
                 Monto (COP)
@@ -463,6 +612,10 @@ export default function AdminPaymentsPage() {
           </form>
         </div>
       )}
+
+      {activeTab === 'liquidacion' && <AttendanceBillingPanel />}
+
+      {activeTab === 'mora' && <OverduePortfolioPanel />}
 
       {rejectingPayment && (
         <div

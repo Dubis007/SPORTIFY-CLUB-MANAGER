@@ -79,7 +79,14 @@ export const useAccountantViewModel = () => {
     }
   };
 
-  const registerManualPayment = async (data: { usuarioId: number; membresiaId?: number; montoCOP: number }) => {
+  const registerManualPayment = async (data: {
+    usuarioId: number;
+    membresiaId?: number;
+    competenciaId?: number;
+    tipoPago?: string;
+    descripcionConcepto?: string;
+    montoCOP: number;
+  }) => {
     try {
       await paymentService.registerManual(data);
       if (page === 1) fetchPayments();

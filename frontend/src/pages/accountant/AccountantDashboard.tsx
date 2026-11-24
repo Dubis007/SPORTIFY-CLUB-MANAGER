@@ -17,9 +17,12 @@ import {
   BarChart3,
   FileText,
   Eye,
+  Calculator,
+  ShieldAlert,
 } from 'lucide-react';
 import { useAccountantViewModel } from '../../viewmodels/useAccountantViewModel';
-import { Payment } from '../../models';
+import { Competition, Payment, TipoPago } from '../../models';
+import { competitionService } from '../../services/competitions/competitionService';
 import {
   microserviceClient,
   type AnalyticalAggregateResponse,
@@ -28,10 +31,16 @@ import MembershipsPage from '../admin/MembershipsPage';
 import Pagination from '../../components/Pagination';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
+import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
+import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
+import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 
 const manualPaymentSchema = z.object({
   usuarioId: z.string().min(1, 'Debes seleccionar un miembro'),
   membresiaId: z.string().optional(),
+  tipoPago: z.string().default('MENSUALIDAD_TOTAL'),
+  competenciaId: z.string().optional(),
+  descripcionConcepto: z.string().optional(),
   montoCOP: z.coerce
     .number({ error: 'Ingresa un monto numérico válido' })
     .min(1000, 'El monto mínimo permitido es $1.000 COP'),
@@ -90,13 +99,32 @@ export default function AccountantDashboard() {
     handleSubmit,
     watch,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<ManualPaymentFormValues, unknown, ManualPaymentFormInputs>({
     resolver: zodResolver(manualPaymentSchema),
-    defaultValues: { usuarioId: '', membresiaId: '', montoCOP: 120000 },
+    defaultValues: {
+      usuarioId: '',
+      membresiaId: '',
+      tipoPago: 'MENSUALIDAD_TOTAL',
+      competenciaId: '',
+      descripcionConcepto: '',
+      montoCOP: 120000,
+    },
   });
 
   const watchedUserId = watch('usuarioId');
+  const watchedTipoPago = watch('tipoPago');
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+
+  useEffect(() => {
+    if (typeof competitionService.getAll === 'function') {
+      competitionService
+        .getAll()
+        .then((list) => setCompetitions(list ?? []))
+        .catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     microserviceClient
@@ -156,16 +184,38 @@ export default function AccountantDashboard() {
   };
 
   const onManualPaymentSubmit = async (data: ManualPaymentFormInputs) => {
+    if (data.tipoPago === 'COMPETENCIA' && !data.competenciaId) {
+      toast.error('Selecciona la competencia asociada al pago.');
+      return;
+    }
+    if (data.tipoPago === 'OTRO' && !data.descripcionConcepto?.trim()) {
+      toast.error('Ingresa la descripción del concepto para el pago.');
+      return;
+    }
     const payload = {
       usuarioId: parseInt(data.usuarioId, 10),
       membresiaId: data.membresiaId ? parseInt(data.membresiaId, 10) : undefined,
+      tipoPago: data.tipoPago as TipoPago,
+      competenciaId:
+        data.tipoPago === 'COMPETENCIA' && data.competenciaId
+          ? parseInt(data.competenciaId, 10)
+          : undefined,
+      descripcionConcepto:
+        data.tipoPago === 'OTRO' ? data.descripcionConcepto?.trim() : undefined,
       montoCOP: data.montoCOP,
     };
 
     const success = await registerManualPayment(payload);
     if (success) {
       toast.success('Pago manual registrado y aprobado exitosamente.');
-      reset({ usuarioId: '', membresiaId: '', montoCOP: 120000 });
+      reset({
+        usuarioId: '',
+        membresiaId: '',
+        tipoPago: 'MENSUALIDAD_TOTAL',
+        competenciaId: '',
+        descripcionConcepto: '',
+        montoCOP: 120000,
+      });
       setTab('pagos');
     }
   };
@@ -266,6 +316,28 @@ export default function AccountantDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('liquidacion')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'liquidacion'
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+            }`}
+          >
+            <Calculator size={14} /> Liquidación por Asistencias
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('mora')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'mora'
+                ? 'bg-amber-600 text-white'
+                : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+            }`}
+          >
+            <ShieldAlert size={14} /> Cartera en Mora
+          </button>
           <button
             onClick={downloadReport}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm"
@@ -491,6 +563,21 @@ export default function AccountantDashboard() {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                Tipo de Pago
+              </label>
+              <select
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                {...register('tipoPago')}
+              >
+                <option value="MENSUALIDAD_TOTAL">MENSUALIDAD TOTAL (Liquidación / Plan)</option>
+                <option value="ABONO_PARCIAL">ABONO PARCIAL (Sin recargos)</option>
+                <option value="COMPETENCIA">COMPETENCIA (Inscripción a Torneo)</option>
+                <option value="OTRO">OTRO (Concepto Adicional)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                 Membresía a Renovar / Activar (Opcional)
               </label>
               <select
@@ -508,6 +595,46 @@ export default function AccountantDashboard() {
                   ))}
               </select>
             </div>
+
+            {watchedTipoPago === 'COMPETENCIA' && (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Competencia Asociada (Obligatoria *)
+                </label>
+                <select
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                  {...register('competenciaId', {
+                    onChange: (e) => {
+                      const found = competitions.find((c) => String(c.id) === e.target.value);
+                      if (found?.costoInscripcionCOP) {
+                        setValue('montoCOP', found.costoInscripcionCOP);
+                      }
+                    },
+                  })}
+                >
+                  <option value="">Seleccione la competencia...</option>
+                  {competitions.map((comp) => (
+                    <option key={comp.id} value={comp.id}>
+                      {comp.nombre} — ${(comp.costoInscripcionCOP ?? 50000).toLocaleString('es-CO')} COP
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {watchedTipoPago === 'OTRO' && (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Descripción del Concepto (Obligatoria *)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. Uniforme oficial, inscripción evento..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                  {...register('descripcionConcepto')}
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
@@ -544,6 +671,12 @@ export default function AccountantDashboard() {
           <MembershipsPage />
         </div>
       )}
+
+      {/* VISTA LIQUIDACIÓN MENSUAL POR ASISTENCIAS */}
+      {activeTab === 'liquidacion' && <AttendanceBillingPanel />}
+
+      {/* VISTA CARTERA EN MORA ACUMULABLE */}
+      {activeTab === 'mora' && <OverduePortfolioPanel />}
 
       {/* VISTA 4: ANALÍTICA FINANCIERA MS2 (:5102) */}
       {activeTab === 'analitica' && (
@@ -666,6 +799,9 @@ export default function AccountantDashboard() {
                 Actualizar Credenciales
               </button>
             </form>
+          </div>
+          <div className="md:col-span-2">
+            <VirtualCarnetCard allowPhotoUpload={true} />
           </div>
         </div>
       )}

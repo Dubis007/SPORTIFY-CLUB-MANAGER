@@ -93,6 +93,9 @@ export const useAdminPaymentsViewModel = () => {
   const registerManualPayment = async (data: {
     usuarioId: number;
     membresiaId?: number;
+    competenciaId?: number;
+    tipoPago?: string;
+    descripcionConcepto?: string;
     montoCOP: number;
   }): Promise<boolean> => {
     try {

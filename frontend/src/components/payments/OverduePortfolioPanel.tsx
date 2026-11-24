@@ -1,0 +1,201 @@
+import { useCallback, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import {
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
+  RefreshCw,
+  AlertTriangle,
+  DollarSign,
+} from 'lucide-react';
+import { OverduePortfolioItem } from '../../models';
+import { paymentService } from '../../services/api/paymentService';
+
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    minimumFractionDigits: 0,
+  }).format(amount);
+
+export default function OverduePortfolioPanel() {
+  const [items, setItems] = useState<OverduePortfolioItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  const fetchPortfolio = useCallback(async () => {
+    if (typeof paymentService.getOverduePortfolio !== 'function') return;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await paymentService.getOverduePortfolio();
+      setItems(data ?? []);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ||
+          'No fue posible consultar la cartera en mora acumulable.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPortfolio();
+  }, [fetchPortfolio]);
+
+  const handleToggleAuthorization = async (item: OverduePortfolioItem) => {
+    if (typeof paymentService.authorizeOverdueTraining !== 'function') return;
+    const nextAuth = !item.autorizadoEntrenarEnMora;
+    setTogglingId(item.usuarioId);
+    try {
+      const updated = await paymentService.authorizeOverdueTraining(
+        item.usuarioId,
+        nextAuth
+      );
+      setItems((prev) =>
+        prev.map((row) => (row.usuarioId === item.usuarioId ? updated : row))
+      );
+      toast.success(
+        nextAuth
+          ? `${item.nombreCompleto} quedó autorizado para seguir entrenando en mora (Carnet QR ACTIVO).`
+          : `Se revocó la autorización de entrenamiento en mora para ${item.nombreCompleto}.`
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          'No fue posible actualizar la autorización de entrenamiento en mora.'
+      );
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const totalDeudaCOP = items.reduce((acc, cur) => acc + (cur.deudaAcumuladaCOP || 0), 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <ShieldAlert size={18} className="text-amber-400" /> Cartera en Mora Acumulable (Sin Intereses ni Recargos)
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Ventana de pago oportuno: días 1 al 15 del mes (UTC-5). A partir del día 16 se acumula el saldo pendiente sin recargos. Puedes autorizar que el deportista siga entrenando y mantenga activo su Carnet QR.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+            <span className="text-slate-400">Deuda Acumulada Total: </span>
+            <strong className="text-amber-300 font-bold">{formatCurrency(totalDeudaCOP)}</strong>
+          </div>
+          <button
+            type="button"
+            onClick={fetchPortfolio}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin text-blue-400' : ''} />
+            Actualizar
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl text-xs flex items-center gap-2">
+          <AlertTriangle size={16} /> {error}
+        </div>
+      )}
+
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                <th className="p-4 font-semibold">Deportista</th>
+                <th className="p-4 font-semibold text-center">Meses en Mora</th>
+                <th className="p-4 font-semibold">Total Liquidado</th>
+                <th className="p-4 font-semibold">Abonos Aprobados</th>
+                <th className="p-4 font-semibold">Deuda Acumulada</th>
+                <th className="p-4 font-semibold text-center">Permiso Entrenar / QR</th>
+                <th className="p-4 font-semibold text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/80 text-xs">
+              {loading && items.length === 0 ? (
+                [1, 2].map((r) => (
+                  <tr key={r} className="animate-pulse">
+                    <td colSpan={7} className="p-4">
+                      <div className="h-8 bg-slate-800 rounded-lg" />
+                    </td>
+                  </tr>
+                ))
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-10 text-center text-slate-400">
+                    <DollarSign size={24} className="mx-auto text-emerald-400 mb-2" />
+                    Excelente: No hay deportistas con cartera en mora ni saldos vencidos pendientes.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item) => (
+                  <tr key={item.usuarioId} className="hover:bg-slate-800/40 transition-colors">
+                    <td className="p-4">
+                      <div className="font-bold text-slate-100 text-sm">{item.nombreCompleto}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {item.tipoDocumento} {item.numeroDocumento} · {item.modalidad}{' '}
+                        {item.categoria ? `(${item.categoria})` : ''}
+                      </div>
+                    </td>
+                    <td className="p-4 text-center">
+                      <span className="px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold">
+                        {item.mesesEnMora} {item.mesesEnMora === 1 ? 'mes' : 'meses'}
+                      </span>
+                    </td>
+                    <td className="p-4 text-slate-300 font-medium">
+                      {formatCurrency(item.totalLiquidadoSinRecargosCOP)}
+                    </td>
+                    <td className="p-4 text-emerald-300 font-medium">
+                      {formatCurrency(item.totalAbonadoAprobadoCOP)}
+                    </td>
+                    <td className="p-4 font-bold text-amber-300 text-sm">
+                      {formatCurrency(item.deudaAcumuladaCOP)}
+                    </td>
+                    <td className="p-4 text-center">
+                      {item.autorizadoEntrenarEnMora ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
+                          <CheckCircle2 size={12} /> Autorizado (QR Activo)
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold">
+                          <XCircle size={12} /> No autorizado
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-4 text-right">
+                      <button
+                        type="button"
+                        disabled={togglingId === item.usuarioId}
+                        onClick={() => handleToggleAuthorization(item)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                          item.autorizadoEntrenarEnMora
+                            ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25'
+                            : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                        }`}
+                      >
+                        {item.autorizadoEntrenarEnMora
+                          ? 'Revocar permiso'
+                          : 'Autorizar entrenar en mora'}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

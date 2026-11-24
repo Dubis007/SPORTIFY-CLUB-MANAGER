@@ -51,5 +51,10 @@ export const membershipService = {
   updateMembershipStatus: async (id: number, estado: string): Promise<MembershipDto> => {
     const response = await apiClient.patch<MembershipDto>(`/api/memberships/${id}/status`, { estado });
     return response.data;
-  }
+  },
+
+  /** Eliminación física definitiva de una membresía (Exclusivo ADMIN, traza en AuditLog). */
+  deleteMembershipHard: async (id: number): Promise<void> => {
+    await apiClient.delete(`/api/memberships/${id}`);
+  },
 };

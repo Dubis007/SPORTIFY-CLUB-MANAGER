@@ -1,7 +1,18 @@
 import { apiClient } from './apiClient';
-import { Payment, PagedResult, PaymentSummary } from '../../models';
+import {
+  Payment,
+  PagedResult,
+  PaymentSummary,
+  OverduePortfolioItem,
+  TipoPago,
+} from '../../models';
 import { validateUploadFile } from '../../utils/fileValidation';
-import { buildReceiptFileName, ReceiptMimeType, resolveReceiptMimeType } from '../../utils/receiptFile';
+import {
+  buildReceiptFileName,
+  ReceiptMimeType,
+  resolveReceiptMimeType,
+} from '../../utils/receiptFile';
+import { getColombiaTodayIsoDate } from '../../utils/colombiaTime';
 
 /** Comprobante descargado con sesión y listo para mostrarse o guardarse. */
 export interface ReceiptFile {
@@ -35,9 +46,23 @@ export interface PaymentOptionsDto {
   memberships: PaymentMembershipOption[];
 }
 
+export interface CreatePaymentPayload {
+  membresiaId?: number;
+  competenciaId?: number;
+  tipoPago?: TipoPago | string;
+  descripcionConcepto?: string;
+  montoCOP: number;
+}
+
+export interface ManualPaymentPayload extends CreatePaymentPayload {
+  usuarioId: number;
+}
+
 export const paymentService = {
   getAll: async (page: number, pageSize: number): Promise<PagedResult<Payment>> => {
-    const response = await apiClient.get<PagedResult<Payment>>('/api/payments', { params: { page, pageSize } });
+    const response = await apiClient.get<PagedResult<Payment>>('/api/payments', {
+      params: { page, pageSize },
+    });
     return response.data;
   },
 
@@ -54,17 +79,36 @@ export const paymentService = {
     };
   },
 
+  getOverduePortfolio: async (usuarioId?: number): Promise<OverduePortfolioItem[]> => {
+    const response = await apiClient.get<OverduePortfolioItem[]>(
+      '/api/payments/overdue-portfolio',
+      usuarioId ? { params: { usuarioId } } : undefined
+    );
+    return response.data;
+  },
+
+  authorizeOverdueTraining: async (
+    usuarioId: number,
+    autorizadoEntrenarEnMora: boolean
+  ): Promise<OverduePortfolioItem> => {
+    const response = await apiClient.patch<OverduePortfolioItem>(
+      `/api/payments/overdue-portfolio/${usuarioId}/authorize-training`,
+      { autorizadoEntrenarEnMora }
+    );
+    return response.data;
+  },
+
   approve: async (id: number): Promise<Payment> => {
     const response = await apiClient.patch<Payment>(`/api/payments/${id}/approve`);
     return response.data;
   },
 
-  registerManual: async (data: { usuarioId: number; membresiaId?: number; montoCOP: number }): Promise<Payment> => {
+  registerManual: async (data: ManualPaymentPayload): Promise<Payment> => {
     const response = await apiClient.post<Payment>('/api/payments/manual', data);
     return response.data;
   },
 
-  create: async (data: { membresiaId?: number; montoCOP: number }): Promise<Payment> => {
+  create: async (data: CreatePaymentPayload): Promise<Payment> => {
     const response = await apiClient.post<Payment>('/api/payments', data);
     return response.data;
   },
@@ -93,7 +137,7 @@ export const paymentService = {
    */
   getReceiptFile: async (pagoId: number): Promise<ReceiptFile> => {
     const response = await apiClient.get<Blob>(`/api/receipts/${pagoId}/preview`, {
-      responseType: 'blob'
+      responseType: 'blob',
     });
     const mimeType = resolveReceiptMimeType(
       String(response.headers?.['content-type'] ?? response.data?.type ?? '')
@@ -120,7 +164,7 @@ export const paymentService = {
 
   getPaymentVoucherBlobUrl: async (pagoId: number): Promise<string> => {
     const response = await apiClient.get(`/api/reports/payments/${pagoId}/voucher-pdf`, {
-      responseType: 'blob'
+      responseType: 'blob',
     });
     return window.URL.createObjectURL(
       new Blob([response.data], { type: 'application/pdf' })
@@ -129,15 +173,15 @@ export const paymentService = {
 
   downloadPaymentsReport: async (): Promise<void> => {
     const response = await apiClient.get('/api/reports/payments/pdf', {
-      responseType: 'blob'
+      responseType: 'blob',
     });
     const url = window.URL.createObjectURL(new Blob([response.data]));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Reporte_Pagos_${new Date().toISOString().split('T')[0]}.pdf`);
+    link.setAttribute('download', `Reporte_Pagos_${getColombiaTodayIsoDate()}.pdf`);
     document.body.appendChild(link);
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
-  }
+  },
 };

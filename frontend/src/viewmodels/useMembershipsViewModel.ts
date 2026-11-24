@@ -51,6 +51,17 @@ export const useMembershipsViewModel = () => {
     }
   };
 
+  const deleteMembershipHard = async (id: number) => {
+    try {
+      await membershipService.deleteMembershipHard(id);
+      setMemberships(prev => prev.filter(m => m.id !== id));
+      return true;
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'No fue posible eliminar físicamente la membresía');
+      return false;
+    }
+  };
+
   useEffect(() => {
     fetchMemberships();
     fetchPlans();
@@ -63,6 +74,7 @@ export const useMembershipsViewModel = () => {
     error,
     fetchMemberships,
     createMembership,
-    updateStatus
+    updateStatus,
+    deleteMembershipHard,
   };
 };

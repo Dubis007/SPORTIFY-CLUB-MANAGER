@@ -7,23 +7,40 @@ import {
   X,
   Clock,
   AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import { useMembershipsViewModel } from '../../viewmodels/useMembershipsViewModel';
 import { useUsersViewModel } from '../../viewmodels/useUsersViewModel';
-import { CreateMembershipDto } from '../../services/api/membershipService';
+import { CreateMembershipDto, MembershipDto } from '../../services/api/membershipService';
 import { UserRole } from '../../models';
+import { useAuth } from '../../context/AuthContext';
+import { getColombiaTodayIsoDate } from '../../utils/colombiaTime';
+import ConfirmDialogModal, {
+  useConfirmDialog,
+} from '../../components/common/ConfirmDialogModal';
 
 export default function MembershipsPage() {
-  const { memberships, plans, loading, error, createMembership, updateStatus } =
-    useMembershipsViewModel();
+  const { user: sessionUser } = useAuth();
+  const isAdmin = !sessionUser || sessionUser.rol === UserRole.ADMIN;
+
+  const {
+    memberships,
+    plans,
+    loading,
+    error,
+    createMembership,
+    updateStatus,
+    deleteMembershipHard,
+  } = useMembershipsViewModel();
   const { users } = useUsersViewModel();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
   const [formData, setFormData] = useState({
     usuarioId: 0,
     planMembresiaId: 0,
-    fechaInicio: new Date().toISOString().split('T')[0],
+    fechaInicio: getColombiaTodayIsoDate(),
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -56,6 +73,21 @@ export default function MembershipsPage() {
   const handleStatusChange = async (id: number, status: string) => {
     await updateStatus(id, status);
     toast.success(`Estado actualizado a ${status}.`);
+  };
+
+  const handleHardDelete = (membership: MembershipDto) => {
+    requestConfirm({
+      title: 'Eliminar membresía físicamente (Solo ADMIN)',
+      description: `Se eliminará de forma física y definitiva la membresía #${membership.id} de ${membership.usuarioNombre} (${membership.planNombre}) sin dejar rastro en las tablas operativas. La acción quedará registrada en el Log Global de Auditoría.`,
+      confirmLabel: 'Eliminar definitivamente',
+      variant: 'danger',
+      onConfirm: async () => {
+        const ok = await deleteMembershipHard(membership.id);
+        if (ok) {
+          toast.success('Membresía eliminada físicamente de la base de datos.');
+        }
+      },
+    });
   };
 
   const getStatusBadge = (estado: string) => {
@@ -203,16 +235,29 @@ export default function MembershipsPage() {
                       </td>
                       <td className="px-5 py-4 text-center">{getStatusBadge(membership.estado)}</td>
                       <td className="px-5 py-4 text-right">
-                        <select
-                          aria-label={`Estado membresía de ${membership.usuarioNombre}`}
-                          className="text-xs bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-blue-500"
-                          value={membership.estado}
-                          onChange={(e) => handleStatusChange(membership.id, e.target.value)}
-                        >
-                          <option value="ACTIVA">Activa</option>
-                          <option value="SUSPENDIDA">Suspendida</option>
-                          <option value="VENCIDA">Vencida</option>
-                        </select>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <select
+                            aria-label={`Estado membresía de ${membership.usuarioNombre}`}
+                            className="text-xs bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-blue-500"
+                            value={membership.estado}
+                            onChange={(e) => handleStatusChange(membership.id, e.target.value)}
+                          >
+                            <option value="ACTIVA">Activa</option>
+                            <option value="SUSPENDIDA">Suspendida</option>
+                            <option value="VENCIDA">Vencida</option>
+                          </select>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleHardDelete(membership)}
+                              title="Eliminar membresía físicamente (Exclusivo ADMIN)"
+                              aria-label={`Eliminar físicamente membresía de ${membership.usuarioNombre}`}
+                              className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -315,6 +360,8 @@ export default function MembershipsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialogModal {...confirmDialogProps} />
     </div>
   );
 }

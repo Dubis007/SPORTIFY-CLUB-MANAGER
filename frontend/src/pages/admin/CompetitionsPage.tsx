@@ -20,7 +20,8 @@ import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
 
-type CompetitionFormInputs = z.infer<typeof competitionSchema>;
+type CompetitionFormValues = z.input<typeof competitionSchema>;
+type CompetitionFormInputs = z.output<typeof competitionSchema>;
 
 export default function CompetitionsPage() {
   const {
@@ -39,7 +40,7 @@ export default function CompetitionsPage() {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<CompetitionFormInputs>({
+  } = useForm<CompetitionFormValues, unknown, CompetitionFormInputs>({
     resolver: zodResolver(competitionSchema),
   });
 
@@ -50,6 +51,7 @@ export default function CompetitionsPage() {
       fechaInicio: comp.fechaInicio.substring(0, 16),
       fechaFin: comp.fechaFin.substring(0, 16),
       ubicacion: comp.ubicacion,
+      costoInscripcionCOP: comp.costoInscripcionCOP ?? 50000,
       descripcion: comp.descripcion || '',
     });
     setShowModal(true);
@@ -57,7 +59,14 @@ export default function CompetitionsPage() {
 
   const handleAddNew = () => {
     setEditingComp(null);
-    reset({ nombre: '', fechaInicio: '', fechaFin: '', ubicacion: '', descripcion: '' });
+    reset({
+      nombre: '',
+      fechaInicio: '',
+      fechaFin: '',
+      ubicacion: '',
+      costoInscripcionCOP: 50000,
+      descripcion: '',
+    });
     setShowModal(true);
   };
 
@@ -212,6 +221,9 @@ export default function CompetitionsPage() {
                             <MapPin size={13} className="text-rose-400 shrink-0" />
                             {comp.ubicacion}
                           </span>
+                          <div className="text-[11px] font-semibold text-emerald-400 mt-1">
+                            Inscripción: ${(comp.costoInscripcionCOP ?? 50000).toLocaleString('es-CO')} COP
+                          </div>
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap">
                           <span
@@ -319,21 +331,41 @@ export default function CompetitionsPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
-                  Lugar / Escenario
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ej. Patinódromo Municipal Norte"
-                  className={`w-full bg-slate-950 border ${
-                    errors.ubicacion ? 'border-rose-500' : 'border-slate-800'
-                  } rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500`}
-                  {...register('ubicacion')}
-                />
-                {errors.ubicacion && (
-                  <p className="text-rose-400 text-xs mt-1">{errors.ubicacion.message}</p>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                    Lugar / Escenario
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Patinódromo Municipal Norte"
+                    className={`w-full bg-slate-950 border ${
+                      errors.ubicacion ? 'border-rose-500' : 'border-slate-800'
+                    } rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500`}
+                    {...register('ubicacion')}
+                  />
+                  {errors.ubicacion && (
+                    <p className="text-rose-400 text-xs mt-1">{errors.ubicacion.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                    Costo Inscripción (COP)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    step={1000}
+                    placeholder="50000"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                    {...register('costoInscripcionCOP')}
+                  />
+                  {errors.costoInscripcionCOP && (
+                    <p className="text-rose-400 text-xs mt-1">
+                      {errors.costoInscripcionCOP.message as string}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div>
