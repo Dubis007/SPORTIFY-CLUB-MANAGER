@@ -839,3 +839,43 @@ Fuera del repositorio, en `PROYECTO\Evidencias_Prueba_Navegador_2026-11-12\`: ca
   - **Frontend (React 19 / Vitest 5)**: `tsc --noEmit` 0 errores · `vitest run` **88/88** (19 archivos) · `eslint` 0 errores y 109 advertencias por `any` · `vite build` correcto (JS de 1.141,78 kB) · cobertura correcta · `npm audit` 0.
   - **Microservicios (Node / TypeScript)**: `tsc --noEmit` 0 errores · `npm run test` **11/11** · `npm audit` 0.
 - **Prueba en navegador**: H.3, sin fallos.
+
+---
+
+## I. Cierre sincronizado Backend + Frontend y verificación Full Stack (2026-11-23)
+
+### I.1 Tabla sincronizada de los 20 commits de evolución + ajuste de integración Full Stack
+
+| # | Módulo / Alcance | Commit Backend | Commit Frontend |
+| :-: | :--- | :--- | :--- |
+| 1 | Zona horaria Colombia UTC-5, tema claro/oscuro y login glassmorphism | `9b50006b` `feat(tiempo)` | `1fc066f8` `feat(frontend-tiempo)` |
+| 2 | Log global de acciones y lecturas sensibles exclusivo `ADMIN` | `78601f09` `feat(auditoria)` | `7ea7f0f7` `feat(frontend-auditoria)` |
+| 3 | Modalidades `ESCUELA`/`CLUB`, categorías por edad, promoción y `CC`/`TI` | `b7fbf80e` `feat(modalidades)` | `4634e669` `feat(frontend-modalidades)` |
+| 4 | Ficha médica y 1–2 acudientes cifrados con visibilidad por rol | `8d132dcd` `feat(ficha-medica)` | `9c8f5aaf` `feat(frontend-ficha-medica)` |
+| 5 | Asistencias por rol/categoría, búsqueda mensual y planilla PDF | `6618f8d5` `feat(asistencias)` | `03a27372` `feat(frontend-asistencias)` |
+| 6 | Auditoría mensual de asistencias y liquidación `CASO_ESPECIAL` | `6e61e55c` `feat(liquidacion)` | `50e830c5` `feat(frontend-liquidacion)` |
+| 7 | Tipos de pago, abonos, competencias, mora acumulable y borrado físico `ADMIN` | `537eb69a` `feat(pagos)` | `c4bf46f7` `feat(frontend-pagos)` |
+| 8 | Evaluaciones post-competencia con regla excluyente 1 de 2 y 10 presets | `0c602e2a` `feat(evaluaciones)` | `59834e75` `feat(frontend-evaluaciones)` |
+| 9 | Carnet virtual para 4 roles, subida segura de foto y verificación QR pública | `483d036e` `feat(carnet)` | `ce5d21ee` `feat(frontend-carnet)` |
+| 10 | Panel unificado in-app de alertas (vencimientos, mora y cumpleaños) | `3f3f366f` `feat(alertas)` | `63617ba0` `feat(frontend-alertas)` |
+| **Fix Full Stack** | Integración real EF Core + CORP foto QR + RBAC competencias para `CONTADOR` | `1e9116e0` `fix(fullstack)` | — |
+
+### I.2 Correcciones de integración Full Stack detectadas en E2E (`1e9116e0`)
+
+1. **Pago tipo `COMPETENCIA` (`POST /api/payments/manual`, `manual-with-receipt`, `POST /api/payments`):** `PaymentRepository.GetCompetenciaByIdAsync` usaba `.AsNoTracking()` y `PaymentService` asignaba la navegación `Competencia = competencia` al crear `Pago`, provocando `500 Internal Server Error` (`Duplicate entry '1' for key 'PRIMARY'`) en MariaDB al intentar reinsertar `Competencias`. Se corrigió en `PaymentService.cs` (enviando solo la FK `CompetenciaId` y resolviendo `CompetenciaNombre` para el DTO) y en `PaymentRepository.cs` (retirando `.AsNoTracking()` en `GetCompetenciaByIdAsync`), más prueba unitaria en `PaymentServiceTests.cs`.
+2. **Renderizado de fotografía del carnet virtual en origen cruzado (`:5173` -> `:5000`):** La política global `Cross-Origin-Resource-Policy: same-origin` de `Program.cs` bloqueaba `<img src="http://localhost:5000/api/carnet/verify/{qrToken}/photo">` con `net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin`. Se habilitó `Cross-Origin-Resource-Policy: cross-origin` exclusivamente en `GET /api/carnet/verify/*/photo` (`Program.cs` y `VirtualCarnetController.cs`), preservando `same-origin` para comprobantes, reportes y el resto de la API, más prueba en `VirtualCarnetServiceTests.cs`.
+3. **Lectura de competencias para `CONTADOR` (`GET /api/competitions`):** `CompetitionsController.GetAll` devolvía `403 Forbidden` al rol `CONTADOR` en `AccountantDashboard` y `CalendarPage`. Se añadió `CONTADOR` a `[Authorize(Roles = "ADMIN,CONTADOR,ENTRENADOR,MIEMBRO")]` (manteniendo creación/edición/eliminación en `ADMIN,ENTRENADOR`), con prueba en `CompetitionServiceTests.cs`.
+
+### I.3 Verificación cruzada y prueba en navegador E2E (2026-11-23)
+
+Se levantó el ecosistema completo en local (`.NET 10 API :5000` + `Microservicio 1 :5101` + `Microservicio 2 :5102` + `Frontend Vite :5173`) contra una base temporal aislada `sportify_e2e` en XAMPP MariaDB (eliminada tras la corrida; `sportify_db` no se modificó), con las llaves locales de `Development`.
+
+- **Prueba automatizada E2E en Chromium (Playwright):** **22/22 pasos en verde** validando los 10 flujos (Glassmorphism/UTC-5/Tema persistente, `AuditLogs` + `SENSITIVE_READ` + `HARD_DELETE` + guarda de rutas, catálogo `ESCUELA`/`CLUB` + promoción a `TRANSICION` + filtros + documento `CC`/`TI` en perfil, Ficha Médica con 2 acudientes cifrados AES-256-GCM y solo lectura para `ENTRENADOR`, sesión filtrada por categoría/edad + PDF `%PDF-` + búsqueda mensual, liquidación `CASO_ESPECIAL`, `ABONO_PARCIAL` + `COMPETENCIA` + mora + borrado físico `ADMIN` + `403` `CONTADOR`, evaluación excluyente 1 de 2 XOR, carnet 4 roles + foto `PUT` + verificación QR pública sin sesión con `naturalWidth: 640`, alertas in-app `/api/alerts` y pestañas de `AdminPaymentsPage`). Diagnóstico de red final: `pageErrors: []`, `failedRequests: []`, `server5xx: []` y cero `4xx` no esperadas.
+
+### I.4 Estado operativo vigente
+
+- **Rama**: `Requerimientos_en_Automatico` (commits locales listos para `git push`; no se ejecutó `git push`).
+- **Balance de pruebas automatizadas (351 en verde)**:
+  - **Backend (.NET 10 / xUnit)**: `dotnet build` **0 errores, 0 advertencias** · `dotnet test` **241/241** (`Sportify.Tests`) · NuGet sin paquetes vulnerables.
+  - **Frontend (React 19 / Vitest 5)**: `tsc --noEmit` 0 errores · `vitest run` **99/99** (26 archivos) · `eslint` 0 errores y 127 advertencias · `vite build` correcto (`dist/assets/index-B8sX4dD3.js`, 1.253,14 kB | gzip 347,17 kB) · `npm audit --omit=dev` 0 vulnerabilidades.
+  - **Microservicios (Node / TypeScript)**: `tsc --noEmit` 0 errores · `npm run test` **11/11** (2 suites) · `npm audit --omit=dev` 0 vulnerabilidades.
