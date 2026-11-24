@@ -174,18 +174,20 @@ public class UserService : IUserService
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
 
-        usuario.SedeId = SportifyCategoryRules.ClubSedeId;
+        // Se asigna la sede CLUB que ya existe. Antes se colgaba un new Sede { Id = 2 }: EF la tomaba como
+        // modificada y el UPDATE dejaba vacías la dirección y la ciudad de la sede CLUB en cada promoción.
+        var sedeClub = await _userRepository.GetSedeByIdAsync(SportifyCategoryRules.ClubSedeId)
+            ?? throw new InvalidOperationException(
+                $"No existe la sede CLUB (Id={SportifyCategoryRules.ClubSedeId}) para promover al deportista.");
+
+        usuario.SedeId = sedeClub.Id;
+        usuario.Sede = sedeClub;
         usuario.Categoria = SportifyCategoryRules.ValidateAndResolveCategory(
             SportifyCategoryRules.ModalidadClub,
             categoriaClub,
             usuario.FechaNacimiento);
         usuario.CategoriaAsignadaManualmente = !string.IsNullOrWhiteSpace(categoriaClub);
         usuario.ActualizadoEn = ColombiaClock.Now;
-
-        if (usuario.Sede != null)
-        {
-            usuario.Sede = new Sede { Id = SportifyCategoryRules.ClubSedeId, Nombre = SportifyCategoryRules.ModalidadClub };
-        }
 
         await _userRepository.UpdateAsync(usuario);
         return MapToDto(usuario);

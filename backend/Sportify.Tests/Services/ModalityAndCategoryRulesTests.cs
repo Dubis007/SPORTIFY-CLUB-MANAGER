@@ -66,8 +66,10 @@ public class ModalityAndCategoryRulesTests
             FechaNacimiento = refToday.AddYears(-12) // 12 años -> TRANSICION en CLUB
         };
 
+        var sedeClub = new Sede { Id = 2, Nombre = "CLUB", Direccion = "Sede Competitiva Club", Ciudad = "Bogota" };
         var repoMock = new Mock<IUserRepository>();
         repoMock.Setup(r => r.GetByIdAsync(10)).ReturnsAsync(member);
+        repoMock.Setup(r => r.GetSedeByIdAsync(2)).ReturnsAsync(sedeClub);
 
         var service = new UserService(repoMock.Object);
         var promoted = await service.PromoteToClubAsync(10);
@@ -76,6 +78,42 @@ public class ModalityAndCategoryRulesTests
         Assert.Equal("CLUB", promoted.Modalidad);
         Assert.Equal("TRANSICION", promoted.Categoria);
         repoMock.Verify(r => r.UpdateAsync(member), Times.Once);
+    }
+
+    [Fact]
+    public async Task PromoteToClubAsync_AsignaLaSedeClubExistenteSinCrearOtraInstancia()
+    {
+        var sedeClub = new Sede { Id = 2, Nombre = "CLUB", Direccion = "Sede Competitiva Club", Ciudad = "Bogota" };
+        var member = new Usuario
+        {
+            Id = 12,
+            Nombre = "Lina",
+            Apellido = "Escuela",
+            SedeId = SportifyCategoryRules.EscuelaSedeId,
+            Sede = new Sede { Id = 1, Nombre = "ESCUELA" }
+        };
+
+        var repoMock = new Mock<IUserRepository>();
+        repoMock.Setup(r => r.GetByIdAsync(12)).ReturnsAsync(member);
+        repoMock.Setup(r => r.GetSedeByIdAsync(2)).ReturnsAsync(sedeClub);
+
+        await new UserService(repoMock.Object).PromoteToClubAsync(12);
+
+        // La misma instancia que entregó el repositorio, con su dirección y ciudad intactas
+        Assert.Same(sedeClub, member.Sede);
+        Assert.Equal("Sede Competitiva Club", member.Sede!.Direccion);
+        Assert.Equal("Bogota", member.Sede.Ciudad);
+    }
+
+    [Fact]
+    public async Task PromoteToClubAsync_SinSedeClubRegistrada_RechazaSinGuardar()
+    {
+        var member = new Usuario { Id = 13, Nombre = "Ana", SedeId = 1 };
+        var repoMock = new Mock<IUserRepository>();
+        repoMock.Setup(r => r.GetByIdAsync(13)).ReturnsAsync(member);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new UserService(repoMock.Object).PromoteToClubAsync(13));
+        repoMock.Verify(r => r.UpdateAsync(It.IsAny<Usuario>()), Times.Never);
     }
 
     [Fact]

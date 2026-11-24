@@ -59,6 +59,11 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.CarnetQrToken == cleanToken);
     }
 
+    public async Task<Sede?> GetSedeByIdAsync(int sedeId)
+    {
+        return await _context.Sedes.FirstOrDefaultAsync(s => s.Id == sedeId);
+    }
+
     public async Task<Usuario> CreateAsync(Usuario usuario, string rolNombre = "MIEMBRO")
     {
         var role = await _context.Roles.FirstOrDefaultAsync(r => r.Nombre == rolNombre);
