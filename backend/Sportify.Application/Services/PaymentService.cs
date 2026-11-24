@@ -1,5 +1,6 @@
 using Sportify.Application.DTOs.Common;
 using Sportify.Application.DTOs.Payments;
+using Sportify.Application.Exceptions;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
@@ -118,7 +119,7 @@ public class PaymentService : IPaymentService
 
         if (membresia.UsuarioId != 0 && usuarioId != 0 && membresia.UsuarioId != usuarioId)
         {
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenAccessException(
                 "No se permite registrar o asociar pagos sobre una membresía perteneciente a otro usuario.");
         }
 

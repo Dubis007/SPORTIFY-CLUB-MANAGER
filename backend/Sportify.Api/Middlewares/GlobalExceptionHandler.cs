@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Application.Exceptions;
 
 namespace Sportify.Api.Middlewares;
 
@@ -16,6 +17,10 @@ public class GlobalExceptionHandler : IExceptionHandler
     {
         var (statusCode, title, detail) = exception switch
         {
+            ForbiddenAccessException ex => (
+                StatusCodes.Status403Forbidden,
+                "Acceso denegado",
+                ex.Message),
             UnauthorizedAccessException ex => (
                 StatusCodes.Status401Unauthorized,
                 "Acceso no autorizado",

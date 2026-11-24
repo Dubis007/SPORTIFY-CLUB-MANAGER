@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Sportify.Application.Exceptions;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
@@ -32,7 +33,7 @@ public class ReceiptService : IReceiptService
 
         if (restrictToUserId.HasValue && pago.UsuarioId != restrictToUserId.Value)
         {
-            throw new UnauthorizedAccessException("No tiene autorización para adjuntar comprobantes a pagos de otros usuarios.");
+            throw new ForbiddenAccessException("No tiene autorización para adjuntar comprobantes a pagos de otros usuarios.");
         }
 
         var fileName = await _fileStorageService.SaveFileAsync(archivo, "receipts");

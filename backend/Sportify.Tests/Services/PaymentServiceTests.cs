@@ -1,5 +1,6 @@
 using Moq;
 using Sportify.Application.DTOs.Payments;
+using Sportify.Application.Exceptions;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
@@ -95,7 +96,7 @@ public class PaymentServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_MembresiaDeOtroUsuario_LanzaUnauthorizedAccessException()
+    public async Task CreateAsync_MembresiaDeOtroUsuario_LanzaForbiddenAccessException()
     {
         var membresiaAjena = new Membresia
         {
@@ -107,10 +108,31 @@ public class PaymentServiceTests
 
         var dto = new CreatePaymentDto { MembresiaId = 5, MontoCOP = 120_000m };
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+        // 403 y no 401: con 401 el frontend da la sesión por vencida y saca al usuario
+        await Assert.ThrowsAsync<ForbiddenAccessException>(
             () => _service.CreateAsync(usuarioId: 7, dto));
 
         _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GlobalExceptionHandler_ForbiddenAccess_Responde403ConElMotivo()
+    {
+        var handler = new Sportify.Api.Middlewares.GlobalExceptionHandler(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Sportify.Api.Middlewares.GlobalExceptionHandler>.Instance);
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        var handled = await handler.TryHandleAsync(
+            context,
+            new ForbiddenAccessException("No se permite registrar pagos sobre una membresía de otro usuario."),
+            CancellationToken.None);
+
+        Assert.True(handled);
+        Assert.Equal(403, context.Response.StatusCode);
+        context.Response.Body.Position = 0;
+        var body = await new StreamReader(context.Response.Body).ReadToEndAsync();
+        Assert.Contains("membresía de otro usuario", body);
     }
 
     [Fact]
