@@ -14,6 +14,7 @@ public class UserServiceTests
         var birthDate = new DateTime(2004, 11, 10, 0, 0, 0, DateTimeKind.Utc);
         var mockRepo = new Mock<IUserRepository>();
         mockRepo.Setup(r => r.GetByEmailAsync("nuevo@sportify.com")).ReturnsAsync((Usuario?)null);
+        mockRepo.Setup(r => r.GetSedeByIdAsync(1)).ReturnsAsync(new Sede { Id = 1, Nombre = "Sede Norte" });
         mockRepo.Setup(r => r.CreateAsync(It.IsAny<Usuario>(), "ENTRENADOR"))
             .ReturnsAsync((Usuario u, string _) =>
             {
