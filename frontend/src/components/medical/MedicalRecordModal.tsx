@@ -65,8 +65,15 @@ export default function MedicalRecordModal({
     acudientes: [emptyGuardian(1)],
   });
 
+  // Se depende de valores primitivos y no del objeto: MemberDashboard crea un targetUser nuevo en cada render y,
+  // con el objeto como dependencia, la ficha se recargaba y se perdía lo escrito cada vez que el padre se pintaba.
+  const targetId = targetUser?.id;
+  const targetApellido = targetUser?.apellido;
+  const targetTipoDocumento = targetUser?.tipoDocumento;
+  const targetNumeroDocumento = targetUser?.numeroDocumento;
+
   useEffect(() => {
-    if (!open || !targetUser) return;
+    if (!open || targetId === undefined) return;
     let active = true;
     setLoading(true);
     setError(null);
@@ -75,15 +82,15 @@ export default function MedicalRecordModal({
       try {
         const record = isOwnRecord
           ? await medicalRecordService.getMyRecord()
-          : await medicalRecordService.getByUserId(targetUser.id);
+          : await medicalRecordService.getByUserId(targetId);
         if (!active) return;
 
         if (record) {
           setHasExistingRecord(true);
           setForm({
-            apellidos: record.apellidos || targetUser.apellido || '',
+            apellidos: record.apellidos || targetApellido || '',
             tipoDocumento: record.tipoDocumento === 'TI' ? 'TI' : 'CC',
-            identificacion: record.identificacion || targetUser.numeroDocumento || '',
+            identificacion: record.identificacion || targetNumeroDocumento || '',
             tipoSangre: record.tipoSangre || 'O+',
             eps: record.eps || '',
             polizaSeguro: record.polizaSeguro || '',
@@ -95,11 +102,11 @@ export default function MedicalRecordModal({
         } else {
           setHasExistingRecord(false);
           setForm({
-            apellidos: targetUser.apellido || '',
-            tipoDocumento: targetUser.tipoDocumento === 'TI' ? 'TI' : 'CC',
+            apellidos: targetApellido || '',
+            tipoDocumento: targetTipoDocumento === 'TI' ? 'TI' : 'CC',
             identificacion:
-              targetUser.numeroDocumento && !targetUser.numeroDocumento.startsWith('PROV-')
-                ? targetUser.numeroDocumento
+              targetNumeroDocumento && !targetNumeroDocumento.startsWith('PROV-')
+                ? targetNumeroDocumento
                 : '',
             tipoSangre: 'O+',
             eps: '',
@@ -122,7 +129,7 @@ export default function MedicalRecordModal({
     return () => {
       active = false;
     };
-  }, [open, targetUser, isOwnRecord]);
+  }, [open, targetId, targetApellido, targetTipoDocumento, targetNumeroDocumento, isOwnRecord]);
 
   if (!open || !targetUser) return null;
 

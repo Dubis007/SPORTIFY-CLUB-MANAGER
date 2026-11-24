@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MedicalRecordModal from './MedicalRecordModal';
 import { medicalRecordService } from '../../services/api/medicalRecordService';
@@ -96,5 +96,21 @@ describe('MedicalRecordModal — Ficha Médica y Acudientes (Permisos por Rol)',
         })
       );
     });
+  });
+
+  it('no recarga la ficha ni borra lo escrito cuando el padre vuelve a pintar con otro objeto targetUser', async () => {
+    const props = { open: true, readOnly: false, isOwnRecord: true, onClose: vi.fn() };
+    const { rerender } = render(
+      <MedicalRecordModal {...props} targetUser={{ id: 4, nombre: 'Mario', apellido: 'Gómez' }} />
+    );
+
+    fireEvent.change(await screen.findByDisplayValue('Sanitas EPS'), { target: { value: 'Compensar' } });
+
+    // MemberDashboard arma un objeto nuevo en cada render, con los mismos datos
+    rerender(<MedicalRecordModal {...props} targetUser={{ id: 4, nombre: 'Mario', apellido: 'Gómez' }} />);
+    await act(async () => {});
+
+    expect(screen.getByDisplayValue('Compensar')).toBeInTheDocument();
+    expect(medicalRecordService.getMyRecord).toHaveBeenCalledTimes(1);
   });
 });
