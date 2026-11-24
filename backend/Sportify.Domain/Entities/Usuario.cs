@@ -14,7 +14,7 @@ public class Usuario
     public bool RequiereActualizarDocumento { get; set; } = false;
     public string? Categoria { get; set; } // ESCUELA: PRINCIPIANTE, INTERMEDIO, AVANZADO | CLUB: PRECLUB, MENORES, TRANSICION, PREJUVENIL, JUVENIL, MAYORES
     public bool CategoriaAsignadaManualmente { get; set; } = false;
-    public string PreferenciaTema { get; set; } = "dark"; // light | dark
+    public string PreferenciaTema { get; set; } = "system"; // light | dark | system (sigue al dispositivo)
     public bool AutorizadoEntrenarEnMora { get; set; } = false;
     public string? FotoCarnetRuta { get; set; }
     public string? CarnetQrToken { get; set; }

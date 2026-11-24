@@ -3,7 +3,16 @@
 @tailwind utilities;
 
 @layer base {
+  /* Barras, controles nativos y lienzo siguen al dispositivo salvo que el usuario fije un tema: la meta
+     color-scheme lleva su preferencia ("light dark", "light" o "dark") y aquí se pasa a la propiedad. La meta sola
+     no basta, porque una declaración de color-scheme en el CSS le gana. */
   :root {
+    color-scheme: light dark;
+  }
+  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
   }
 
@@ -210,15 +219,12 @@ html:not([data-theme="light"]) .erp-main-canvas .text-purple-600 {
   background-color: rgb(29 78 216) !important;
 }
 
-/* Soporte para Preferencia de Tema Claro (data-theme="light") sincronizada con backend.
+/* Tema claro (data-theme="light"): el elegido en la cuenta o el del dispositivo con "según el sistema".
    Las pantallas están escritas con la paleta oscura de Tailwind: fondos slate-950/900/800, textos slate-100 a 500 y
    acentos en tonos 200-400. En claro se reasignan esas clases para que todo texto conserve el contraste AA
    (WCAG 1.4.3, 4.5:1). Tailwind genera una clase distinta por opacidad (/40, /90...) y por estado (:hover), por eso
-   se listan una a una; lightThemeCoverage.test.ts falla si se usa una clase oscura que aquí no tenga equivalente. */
-html[data-theme="light"] {
-  color-scheme: light;
-}
-
+   se listan una a una; lightThemeCoverage.test.ts falla si se usa una clase oscura que aquí no tenga equivalente.
+   color-scheme no se fija aquí: lo da la meta (ver @layer base), que no depende de que corra JavaScript. */
 html[data-theme="light"] body {
   background-color: #f8fafc !important;
   color: #0f172a !important;
@@ -399,7 +405,8 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
    donde no hay anclaje CSS no se toca inset ni margin del popover y se fija arriba a la derecha, bajo la
    barra superior, en lugar de quedar centrado en la pantalla. */
 @supports (position-area: block-end) {
-  .alerts-popover {
+  .alerts-popover,
+  .theme-popover {
     inset: auto;
     margin: 0.5rem 0 0;
     position-area: block-end span-inline-start;
@@ -408,7 +415,8 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 }
 
 @supports not (position-area: block-end) {
-  .alerts-popover {
+  .alerts-popover,
+  .theme-popover {
     inset: 4.5rem 1rem auto auto;
     margin: 0;
   }

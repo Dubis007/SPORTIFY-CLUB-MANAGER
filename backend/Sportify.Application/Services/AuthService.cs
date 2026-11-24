@@ -104,7 +104,7 @@ public class AuthService : IAuthService
                 RequiereActualizarDocumento = usuario.RequiereActualizarDocumento || esProv,
                 Modalidad = modalidad,
                 Categoria = usuario.Categoria,
-                PreferenciaTema = string.IsNullOrWhiteSpace(usuario.PreferenciaTema) ? "dark" : usuario.PreferenciaTema
+                PreferenciaTema = Sportify.Domain.Rules.SportifyCategoryRules.StoredThemePreferenceOrSystem(usuario.PreferenciaTema)
             }
         };
     }

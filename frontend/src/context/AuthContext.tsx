@@ -1,9 +1,27 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  ReactNode,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ThemePreference, User } from '../models';
+import { ColorScheme, ThemePreference, User } from '../models';
 import { setUnauthorizedHandler } from '../services/api/apiClient';
 import { profileService } from '../services/profile/profileService';
+import {
+  applyColorScheme,
+  getSystemColorScheme,
+  normalizeThemePreference,
+  readStoredThemePreference,
+  resolveColorScheme,
+  storeThemePreference,
+  subscribeToSystemColorScheme,
+  THEME_STORAGE_KEY,
+} from '../utils/colorScheme';
 import {
   clearStoredCsrfToken,
   getStoredCsrfToken,
@@ -16,43 +34,20 @@ interface AuthContextType {
   token: string | null;
   csrfToken: string | null;
   isAuthenticated: boolean;
-  theme: ThemePreference;
+  /** Tema elegido: claro, oscuro o según el sistema. */
+  themePreference: ThemePreference;
+  /** Tema con el que se ve la pantalla ahora. */
+  resolvedTheme: ColorScheme;
+  /** Tema del dispositivo, para mostrar "Según el sistema (ahora oscuro)". */
+  systemTheme: ColorScheme;
   login: (token: string, user: User, csrfToken?: string) => void;
   logout: () => void;
-  toggleTheme: () => Promise<void>;
+  /** Aplica el tema en este dispositivo y lo guarda en la cuenta. */
+  setThemePreference: (preference: ThemePreference) => Promise<void>;
   updateSessionUser: (partial: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const THEME_STORAGE_KEY = 'sportify_theme';
-
-// index.html aplica este mismo valor con un script en línea antes del primer pintado; aquí se mantienen
-// sincronizados data-theme, color-scheme y la meta color-scheme (barras, controles nativos y lienzo).
-const applyDocumentTheme = (theme: ThemePreference) => {
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.style.colorScheme = theme;
-    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
-  }
-};
-
-// localStorage puede fallar (datos del sitio bloqueados): el tema se aplica igual aunque no se guarde
-const readStoredTheme = (): string | null => {
-  try {
-    return localStorage.getItem(THEME_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-};
-
-const storeTheme = (theme: ThemePreference) => {
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {
-    // Sin almacenamiento la preferencia dura lo que dure la pestaña
-  }
-};
 
 // Se lee al crear el estado (no en un useEffect) para que ProtectedRoute vea la sesión
 // desde el primer render y no mande a /login al recargar una página protegida.
@@ -60,19 +55,15 @@ const readStoredSession = (): {
   token: string | null;
   user: User | null;
   csrfToken: string | null;
-  theme: ThemePreference;
 } => {
   const storedToken = localStorage.getItem('token');
   const storedUser = localStorage.getItem('user');
   const storedCsrf = getStoredCsrfToken();
-  const storedTheme = readStoredTheme();
 
   if (storedToken && storedUser && isJwtTokenValid(storedToken)) {
     try {
       const parsedUser: User = JSON.parse(storedUser);
-      const userTheme: ThemePreference =
-        parsedUser.preferenciaTema === 'light' || storedTheme === 'light' ? 'light' : 'dark';
-      return { token: storedToken, user: parsedUser, csrfToken: storedCsrf, theme: userTheme };
+      return { token: storedToken, user: parsedUser, csrfToken: storedCsrf };
     } catch (e) {
       console.error('Failed to parse user from localStorage', e);
       localStorage.removeItem('token');
@@ -80,45 +71,50 @@ const readStoredSession = (): {
       clearStoredCsrfToken();
     }
   }
-  return {
-    token: null,
-    user: null,
-    csrfToken: null,
-    theme: storedTheme === 'light' ? 'light' : 'dark',
-  };
+  return { token: null, user: null, csrfToken: null };
 };
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => readStoredSession().user);
   const [token, setToken] = useState<string | null>(() => readStoredSession().token);
   const [csrfToken, setCsrfToken] = useState<string | null>(() => readStoredSession().csrfToken);
-  const [theme, setTheme] = useState<ThemePreference>(() => readStoredSession().theme);
+  // El mismo valor que el script en línea de index.html aplicó antes del primer pintado
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(readStoredThemePreference);
+  const [systemTheme, setSystemTheme] = useState<ColorScheme>(getSystemColorScheme);
+  const resolvedTheme = resolveColorScheme(themePreference, systemTheme);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    applyDocumentTheme(theme);
-  }, [theme]);
+  // Antes de pintar, para que no se vea un instante el tema anterior
+  useLayoutEffect(() => {
+    applyColorScheme(themePreference, resolvedTheme);
+  }, [themePreference, resolvedTheme]);
 
-  // El cambio de tema hecho en otra pestaña llega por el evento storage: esta pestaña lo sigue
+  // El dispositivo puede pasar de claro a oscuro en cualquier momento (muchos lo hacen según la hora). Se escucha
+  // también con un tema fijo: así "Según el sistema (ahora …)" dice lo que el dispositivo usa de verdad.
+  useEffect(() => subscribeToSystemColorScheme(setSystemTheme), []);
+
+  // El cambio hecho en otra pestaña llega por el evento storage. Quitar el valor es volver a "según el sistema".
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== THEME_STORAGE_KEY) return;
-      if (e.newValue === 'light' || e.newValue === 'dark') setTheme(e.newValue);
+      setThemePreferenceState(normalizeThemePreference(e.newValue));
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  const applyThemePreference = (preference: ThemePreference) => {
+    setThemePreferenceState(preference);
+    storeThemePreference(preference);
+  };
+
   const login = (newToken: string, newUser: User, newCsrfToken?: string) => {
-    const resolvedTheme: ThemePreference =
-      newUser.preferenciaTema === 'light' ? 'light' : 'dark';
     setToken(newToken);
     setUser(newUser);
-    setTheme(resolvedTheme);
     localStorage.setItem('token', newToken);
     localStorage.setItem('user', JSON.stringify(newUser));
-    storeTheme(resolvedTheme);
-    applyDocumentTheme(resolvedTheme);
+    // El tema de la cuenta: las cuentas nuevas traen "system" y las existentes conservan "light" o "dark"
+    applyThemePreference(normalizeThemePreference(newUser.preferenciaTema));
     if (newCsrfToken) {
       setCsrfToken(newCsrfToken);
       setStoredCsrfToken(newCsrfToken);
@@ -130,30 +126,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (!prev) return prev;
       const updated = { ...prev, ...partial };
       localStorage.setItem('user', JSON.stringify(updated));
-      if (partial.preferenciaTema === 'light' || partial.preferenciaTema === 'dark') {
-        setTheme(partial.preferenciaTema);
-        storeTheme(partial.preferenciaTema);
-        applyDocumentTheme(partial.preferenciaTema);
-      }
       return updated;
     });
+    if (partial.preferenciaTema !== undefined) {
+      const preference = normalizeThemePreference(partial.preferenciaTema);
+      setThemePreferenceState(preference);
+      storeThemePreference(preference);
+    }
   }, []);
 
-  const toggleTheme = useCallback(async () => {
-    const nextTheme: ThemePreference = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    storeTheme(nextTheme);
-    applyDocumentTheme(nextTheme);
-    updateSessionUser({ preferenciaTema: nextTheme });
+  const setThemePreference = useCallback(
+    async (preference: ThemePreference) => {
+      updateSessionUser({ preferenciaTema: preference });
 
-    if (token && isJwtTokenValid(token)) {
-      try {
-        await profileService.updateThemePreference(nextTheme);
-      } catch {
-        // Si falla la red se conserva la preferencia aplicada localmente
+      if (token && isJwtTokenValid(token)) {
+        try {
+          await profileService.updateThemePreference(preference);
+        } catch {
+          // Si falla la red se conserva la preferencia aplicada en este dispositivo
+        }
       }
-    }
-  }, [theme, token, updateSessionUser]);
+    },
+    [token, updateSessionUser]
+  );
 
   const logout = useCallback(() => {
     setToken(null);
@@ -181,10 +176,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         token,
         csrfToken,
         isAuthenticated: !!token && isJwtTokenValid(token),
-        theme,
+        themePreference,
+        resolvedTheme,
+        systemTheme,
         login,
         logout,
-        toggleTheme,
+        setThemePreference,
         updateSessionUser,
       }}
     >

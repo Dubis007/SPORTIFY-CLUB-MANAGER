@@ -45,13 +45,19 @@ public class ProfileController : ControllerBase
         return Ok(new { message = "Fecha de nacimiento actualizada." });
     }
 
+    /// <summary>Tema de la cuenta: "light", "dark" o "system" (seguir el claro u oscuro del dispositivo).</summary>
     [HttpPatch("preferences")]
     public async Task<IActionResult> UpdatePreferences([FromBody] UpdateThemePreferenceRequest req)
     {
         var userId = GetUserId();
         var updated = await _memberProfileService.UpdateThemePreferenceAsync(userId, req.PreferenciaTema);
         if (!updated) return NotFound();
-        return Ok(new { message = "Preferencia de tema actualizada.", preferenciaTema = req.PreferenciaTema.ToLowerInvariant() });
+        // Se responde el valor guardado: antes se devolvía el texto recibido, con espacios y todo
+        return Ok(new
+        {
+            message = "Preferencia de tema actualizada.",
+            preferenciaTema = Sportify.Domain.Rules.SportifyCategoryRules.NormalizeThemePreference(req.PreferenciaTema)
+        });
     }
 
     [HttpPatch("document")]

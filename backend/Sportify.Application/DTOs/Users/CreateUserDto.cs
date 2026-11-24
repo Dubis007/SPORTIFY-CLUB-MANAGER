@@ -37,7 +37,8 @@ public class CreateUserDto
     /// <summary>Categoría deportiva dentro de ESCUELA o CLUB.</summary>
     public string? Categoria { get; set; }
 
-    public string PreferenciaTema { get; set; } = "dark";
+    // Una cuenta nueva sigue el claro u oscuro de su dispositivo hasta que elija uno
+    public string PreferenciaTema { get; set; } = "system"; // light | dark | system
 
     public DateTime? FechaNacimiento { get; set; }
 }

@@ -4,16 +4,23 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/sportify-logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
-    <!-- Tema guardado aplicado antes del primer pintado: sin esto, quien eligió el tema claro veía la app
-         oscura un instante en cada recarga. Solo hace esto; el resto del manejo del tema está en AuthContext. -->
+    <meta name="color-scheme" content="light dark" />
+    <!-- Tema aplicado antes del primer pintado: sin esto se veía un instante el tema equivocado en cada recarga.
+         Sin valor guardado se sigue al dispositivo. La meta lleva la preferencia (index.css la pasa a color-scheme)
+         y data-theme el tema resuelto. Solo hace esto; el resto del manejo del tema está en utils/colorScheme.ts. -->
     <script>
-      try {
-        if (localStorage.getItem('sportify_theme') === 'light') {
-          document.documentElement.setAttribute('data-theme', 'light');
-          document.querySelector('meta[name="color-scheme"]').content = 'light';
-        }
-      } catch (e) {}
+      (function () {
+        var tema = null;
+        try {
+          tema = localStorage.getItem('sportify_theme');
+        } catch (e) {}
+        if (tema !== 'light' && tema !== 'dark') tema = null;
+        if (tema) document.querySelector('meta[name="color-scheme"]').content = tema;
+        document.documentElement.setAttribute(
+          'data-theme',
+          tema || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        );
+      })();
     </script>
     <title>SPORTIFY CLUB MANAGER</title>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">

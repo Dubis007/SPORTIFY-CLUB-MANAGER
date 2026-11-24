@@ -19,7 +19,7 @@ public class UserDto
     public string? Categoria { get; set; }
     public bool CategoriaAsignadaManualmente { get; set; }
     public int? Edad { get; set; }
-    public string PreferenciaTema { get; set; } = "dark";
+    public string PreferenciaTema { get; set; } = "system"; // light | dark | system
     public bool AutorizadoEntrenarEnMora { get; set; }
     public bool TieneFotoCarnet { get; set; }
     public DateTime? FechaNacimiento { get; set; }

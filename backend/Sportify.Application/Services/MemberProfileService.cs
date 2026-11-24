@@ -37,7 +37,7 @@ public class MemberProfileService : IMemberProfileService
                 ? Sportify.Domain.Rules.SportifyCategoryRules.ResolveClubCategoryByBirthDate(user.FechaNacimiento)
                 : "PRINCIPIANTE"),
             Edad = Sportify.Domain.Rules.SportifyCategoryRules.CalculateAge(user.FechaNacimiento),
-            PreferenciaTema = string.IsNullOrWhiteSpace(user.PreferenciaTema) ? "dark" : user.PreferenciaTema,
+            PreferenciaTema = Sportify.Domain.Rules.SportifyCategoryRules.StoredThemePreferenceOrSystem(user.PreferenciaTema),
             Activo = user.Activo,
             FechaNacimiento = user.FechaNacimiento
         };

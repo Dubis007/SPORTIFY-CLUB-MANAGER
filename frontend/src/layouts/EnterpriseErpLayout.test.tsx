@@ -26,6 +26,10 @@ vi.mock('../context/AuthContext', () => ({
     isAuthenticated: !!mockCurrentUser,
     login: vi.fn(),
     logout: mockLogout,
+    themePreference: 'system',
+    resolvedTheme: 'dark',
+    systemTheme: 'dark',
+    setThemePreference: vi.fn(),
   }),
 }));
 
@@ -94,6 +98,9 @@ describe('EnterpriseErpLayout — Interfaces Independientes Centradas por Rol', 
     expect(logo.getAttribute('src') ?? '').toMatch(/^data:image\/svg\+xml|sportify-logo/);
     expect(logo).toHaveAttribute('width', '20');
     expect(logo).toHaveAttribute('height', '20');
+
+    // El tema se elige en un panel de la barra superior con claro, oscuro y según el sistema
+    expect(screen.getByRole('button', { name: 'Tema de la pantalla: según el sistema (ahora oscuro)' })).toBeInTheDocument();
   });
 
   it('oculta telemetría técnica y expone solo herramientas contables con pestañas activas para CONTADOR', () => {

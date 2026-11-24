@@ -239,7 +239,8 @@ using (var scope = app.Services.CreateScope())
             EnsureColumn(schemaConn, "Usuarios", "RequiereActualizarDocumento", "TINYINT(1) NOT NULL DEFAULT 1");
             EnsureColumn(schemaConn, "Usuarios", "Categoria", "VARCHAR(50) NULL");
             EnsureColumn(schemaConn, "Usuarios", "CategoriaAsignadaManualmente", "TINYINT(1) NOT NULL DEFAULT 0");
-            EnsureColumn(schemaConn, "Usuarios", "PreferenciaTema", "VARCHAR(20) NOT NULL DEFAULT 'dark'");
+            // Solo crea la columna donde falta: las cuentas existentes conservan el "light" o "dark" que ya tenían
+            EnsureColumn(schemaConn, "Usuarios", "PreferenciaTema", "VARCHAR(20) NOT NULL DEFAULT 'system'");
             EnsureColumn(schemaConn, "Usuarios", "AutorizadoEntrenarEnMora", "TINYINT(1) NOT NULL DEFAULT 0");
             EnsureColumn(schemaConn, "Usuarios", "FotoCarnetRuta", "VARCHAR(500) NULL");
             EnsureColumn(schemaConn, "Usuarios", "CarnetQrToken", "VARCHAR(100) NULL");

@@ -4,7 +4,10 @@ export * from './enums';
 
 export type DocumentType = 'CC' | 'TI';
 export type ModalityType = 'ESCUELA' | 'CLUB';
-export type ThemePreference = 'light' | 'dark';
+/** Tema elegido: claro u oscuro fijos, o "system" para seguir el claro u oscuro del dispositivo. */
+export type ThemePreference = 'light' | 'dark' | 'system';
+/** Tema con el que se pinta la pantalla en este momento. */
+export type ColorScheme = 'light' | 'dark';
 export type EscuelaCategory = 'PRINCIPIANTE' | 'INTERMEDIO' | 'AVANZADO';
 export type ClubCategory =
   | 'PRECLUB'

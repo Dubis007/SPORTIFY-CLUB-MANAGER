@@ -414,7 +414,7 @@ public class UserService : IUserService
             Categoria = categoria,
             CategoriaAsignadaManualmente = u.CategoriaAsignadaManualmente,
             Edad = edad,
-            PreferenciaTema = string.IsNullOrWhiteSpace(u.PreferenciaTema) ? "dark" : u.PreferenciaTema,
+            PreferenciaTema = SportifyCategoryRules.StoredThemePreferenceOrSystem(u.PreferenciaTema),
             AutorizadoEntrenarEnMora = u.AutorizadoEntrenarEnMora,
             TieneFotoCarnet = !string.IsNullOrWhiteSpace(u.FotoCarnetRuta),
             FechaNacimiento = u.FechaNacimiento,

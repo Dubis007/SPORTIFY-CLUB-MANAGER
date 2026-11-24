@@ -17,6 +17,7 @@ export const profileService = {
     return response.data;
   },
 
+  // "system" sigue el claro u oscuro del dispositivo
   updateThemePreference: async (preferenciaTema: ThemePreference) => {
     const response = await apiClient.patch('/api/profile/preferences', { preferenciaTema });
     return response.data;

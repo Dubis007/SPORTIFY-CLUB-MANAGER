@@ -15,7 +15,7 @@ public class MemberProfileDto
     public string Modalidad { get; set; } = "ESCUELA";
     public string? Categoria { get; set; }
     public int? Edad { get; set; }
-    public string PreferenciaTema { get; set; } = "dark";
+    public string PreferenciaTema { get; set; } = "system"; // light | dark | system
     public bool Activo { get; set; }
     public DateTime? FechaNacimiento { get; set; }
 }

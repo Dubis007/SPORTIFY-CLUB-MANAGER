@@ -198,15 +198,34 @@ public static class SportifyCategoryRules
             : "PRINCIPIANTE";
     }
 
+    /// <summary>Tema que sigue el claro u oscuro del dispositivo. Es el de las cuentas nuevas.</summary>
+    public const string ThemeSystem = "system";
+
+    /// <summary>
+    /// Tema elegido por el usuario: "light" o "dark" lo fijan, y "system" sigue al dispositivo. Sin valor se toma
+    /// "system", así que una cuenta nueva ve la aplicación como tenga configurado su teléfono o computador.
+    /// </summary>
     public static string NormalizeThemePreference(string? theme)
     {
         if (string.IsNullOrWhiteSpace(theme))
-            return "dark";
+            return ThemeSystem;
 
         var normalized = theme.Trim().ToLowerInvariant();
-        if (normalized is not ("light" or "dark"))
-            throw new ArgumentException("La preferencia de tema solo admite 'light' o 'dark'.");
+        if (normalized is not ("light" or "dark" or ThemeSystem))
+            throw new ArgumentException("La preferencia de tema solo admite 'light', 'dark' o 'system'.");
 
         return normalized;
     }
+
+    /// <summary>
+    /// Tema guardado tal como se le envía al cliente. Un valor vacío o desconocido se toma como "system" en lugar de
+    /// fallar al iniciar sesión. Las cuentas que ya tenían "light" o "dark" los conservan.
+    /// </summary>
+    public static string StoredThemePreferenceOrSystem(string? stored) =>
+        stored?.Trim().ToLowerInvariant() switch
+        {
+            "light" => "light",
+            "dark" => "dark",
+            _ => ThemeSystem
+        };
 }
