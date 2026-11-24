@@ -10,6 +10,8 @@ import {
   Tags,
   DollarSign,
   CalendarDays,
+  ShieldCheck,
+  QrCode,
 } from 'lucide-react';
 import EnterpriseErpLayout, { type ErpNavItem } from '../EnterpriseErpLayout';
 
@@ -24,6 +26,12 @@ const ADMIN_NAV_ITEMS: ErpNavItem[] = [
     label: 'Pagos Financieros',
     to: '/admin/payments',
     icon: DollarSign,
+    section: 'INTELIGENCIA Y CONTROL',
+  },
+  {
+    label: 'Bitácora de Auditoría',
+    to: '/admin/audit-logs',
+    icon: ShieldCheck,
     section: 'INTELIGENCIA Y CONTROL',
   },
   {
@@ -79,6 +87,12 @@ const ADMIN_NAV_ITEMS: ErpNavItem[] = [
     to: '/admin/evaluations',
     icon: Star,
     section: 'OPERACIÓN DEPORTIVA',
+  },
+  {
+    label: 'Mi Carnet Virtual',
+    to: '/admin/carnet',
+    icon: QrCode,
+    section: 'ADMINISTRACIÓN DE CLUB',
   },
 ];
 

@@ -10,6 +10,8 @@ import {
   Menu,
   X,
   CheckCircle2,
+  Sun,
+  Moon,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +21,7 @@ import {
   type MicroserviceHealthStatus,
   type SessionAuditResponse,
 } from '../services/api/microserviceClient';
+import AlertsPopoverButton from '../components/alerts/AlertsPopoverButton';
 // Se importa como recurso del código: si el archivo falta, la compilación falla en lugar de mostrar un logo roto
 import sportifyLogo from '../assets/sportify-logo.svg';
 
@@ -43,7 +46,7 @@ export default function EnterpriseErpLayout({
   roleAccentLabel,
   navItems,
 }: EnterpriseErpLayoutProps) {
-  const { user, token, logout } = useAuth();
+  const { user, token, logout, theme, toggleTheme } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -332,8 +335,26 @@ export default function EnterpriseErpLayout({
               </div>
             )}
 
-            {/* Identidad del Usuario Activo + Cerrar Sesión */}
-            <div className="flex items-center gap-2.5 pl-2">
+            {/* Conmutador de Tema (Claro / Oscuro) + Panel de Alertas In-App + Identidad del Usuario */}
+            <div className="flex items-center gap-2 pl-2">
+              {typeof toggleTheme === 'function' && (
+                <button
+                  type="button"
+                  onClick={() => void toggleTheme()}
+                  aria-label="Cambiar preferencia de tema"
+                  title={theme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
+                  className="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition-colors"
+                >
+                  {theme === 'light' ? (
+                    <Moon size={15} aria-hidden="true" />
+                  ) : (
+                    <Sun size={15} aria-hidden="true" className="text-amber-300" />
+                  )}
+                </button>
+              )}
+
+              <AlertsPopoverButton />
+
               <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200">
                 <UserIcon size={15} aria-hidden="true" />
               </div>

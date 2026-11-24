@@ -5,6 +5,8 @@ import {
   Star,
   User,
   CalendarDays,
+  Users,
+  QrCode,
 } from 'lucide-react';
 import EnterpriseErpLayout, { type ErpNavItem } from '../EnterpriseErpLayout';
 
@@ -13,6 +15,12 @@ const COACH_NAV_ITEMS: ErpNavItem[] = [
     label: 'Panel Principal',
     to: '/coach/dashboard',
     icon: LayoutDashboard,
+    section: 'DIRECCIÓN TÉCNICA',
+  },
+  {
+    label: 'Deportistas y Categorías',
+    to: '/coach/athletes',
+    icon: Users,
     section: 'DIRECCIÓN TÉCNICA',
   },
   {
@@ -43,6 +51,12 @@ const COACH_NAV_ITEMS: ErpNavItem[] = [
     label: 'Mi Perfil Técnico',
     to: '/coach/profile',
     icon: User,
+    section: 'CUENTA',
+  },
+  {
+    label: 'Mi Carnet Virtual',
+    to: '/coach/carnet',
+    icon: QrCode,
     section: 'CUENTA',
   },
 ];

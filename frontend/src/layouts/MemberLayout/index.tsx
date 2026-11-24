@@ -3,6 +3,7 @@ import {
   Activity,
   User,
   CalendarDays,
+  QrCode,
 } from 'lucide-react';
 import EnterpriseErpLayout, { type ErpNavItem } from '../EnterpriseErpLayout';
 
@@ -24,6 +25,12 @@ const MEMBER_NAV_ITEMS: ErpNavItem[] = [
     to: '/member/calendar',
     icon: CalendarDays,
     section: 'PORTAL DEL ATLETA',
+  },
+  {
+    label: 'Mi Carnet Virtual',
+    to: '/member/carnet',
+    icon: QrCode,
+    section: 'CUENTA',
   },
   {
     label: 'Mi Perfil Personal',

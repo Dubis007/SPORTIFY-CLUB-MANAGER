@@ -15,7 +15,10 @@ import MembershipsPage from '../pages/admin/MembershipsPage';
 import LocationsPage from '../pages/admin/LocationsPage';
 import PlansPage from '../pages/admin/PlansPage';
 import AdminPaymentsPage from '../pages/admin/AdminPaymentsPage';
+import AuditLogsPage from '../pages/admin/AuditLogsPage';
 import CalendarPage from '../pages/common/CalendarPage';
+import VirtualCarnetPage from '../pages/common/VirtualCarnetPage';
+import PublicCarnetVerifyPage from '../pages/common/PublicCarnetVerifyPage';
 
 import AccountantDashboard from '../pages/accountant/AccountantDashboard';
 import AccountantLayout from '../layouts/AccountantLayout';
@@ -41,6 +44,8 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      {/* Verificación pública sin sesión al escanear el código QR del carnet */}
+      <Route path="/carnet/verify/:qrToken" element={<PublicCarnetVerifyPage />} />
       <Route path="/" element={<Navigate to={getHomeRedirect()} replace />} />
 
       <Route element={<ProtectedRoute />}>
@@ -58,6 +63,8 @@ export default function AppRoutes() {
             <Route path="/admin/locations" element={<LocationsPage />} />
             <Route path="/admin/plans" element={<PlansPage />} />
             <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+            <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+            <Route path="/admin/carnet" element={<VirtualCarnetPage />} />
           </Route>
         </Route>
 
@@ -72,11 +79,13 @@ export default function AppRoutes() {
         <Route element={<RoleRoute roles={[UserRole.ENTRENADOR]} />}>
           <Route element={<CoachLayout />}>
             <Route path="/coach/dashboard" element={<CoachDashboard />} />
+            <Route path="/coach/athletes" element={<UsersPage />} />
             <Route path="/coach/calendar" element={<CalendarPage />} />
             <Route path="/coach/trainings" element={<TrainingsPage />} />
             <Route path="/coach/registrations" element={<RegistrationsPage />} />
             <Route path="/coach/evaluations" element={<EvaluationsPage />} />
             <Route path="/coach/profile" element={<CoachProfile />} />
+            <Route path="/coach/carnet" element={<VirtualCarnetPage />} />
           </Route>
         </Route>
 
@@ -85,6 +94,7 @@ export default function AppRoutes() {
           <Route element={<MemberLayout />}>
             <Route path="/member/dashboard" element={<MemberDashboard />} />
             <Route path="/member/calendar" element={<CalendarPage />} />
+            <Route path="/member/carnet" element={<VirtualCarnetPage />} />
           </Route>
         </Route>
       </Route>
