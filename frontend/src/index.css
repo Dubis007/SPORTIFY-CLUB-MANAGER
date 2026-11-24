@@ -30,6 +30,13 @@
     outline-offset: 2px !important;
   }
 
+  /* Tablas con desplazamiento (TableRegion): el recuadro recibe el foco con Tab para desplazarlo con las flechas.
+     El anillo va por dentro porque el contenedor de cada tabla recorta lo que sobresale (overflow-hidden). */
+  .table-region:focus-visible {
+    outline: 2px solid rgb(96 165 250);
+    outline-offset: -2px;
+  }
+
   /* Contraste adecuado en placeholders para cumplir ratio mínimo WCAG AA (>= 4.5:1) */
   input::placeholder,
   textarea::placeholder {
@@ -380,7 +387,8 @@ html[data-theme="light"] a:focus-visible,
 html[data-theme="light"] input:focus-visible,
 html[data-theme="light"] select:focus-visible,
 html[data-theme="light"] textarea:focus-visible,
-html[data-theme="light"] label:has(:focus-visible) {
+html[data-theme="light"] label:has(:focus-visible),
+html[data-theme="light"] .table-region:focus-visible {
   outline-color: #1d4ed8 !important;
 }
 

@@ -66,6 +66,8 @@ describe('OverduePortfolioPanel — Cartera en Mora Acumulable y Autorización d
     render(<OverduePortfolioPanel />);
 
     expect(await screen.findByText('Mario Deudor')).toBeInTheDocument();
+    // Con el teclado se llega a la tabla con Tab y se desplaza con las flechas
+    expect(screen.getByRole('region', { name: 'Cartera en mora por deportista' })).toHaveAttribute('tabindex', '0');
     // La mora se cuenta en cuotas del plan, no en meses calendario
     expect(screen.getByRole('columnheader', { name: 'Cuotas Vencidas' })).toBeInTheDocument();
     expect(screen.getByText('2 cuotas')).toBeInTheDocument();

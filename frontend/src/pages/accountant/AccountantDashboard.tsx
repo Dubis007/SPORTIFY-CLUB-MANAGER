@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -51,6 +52,7 @@ type ManualPaymentFormValues = z.input<typeof manualPaymentSchema>;
 type ManualPaymentFormInputs = z.output<typeof manualPaymentSchema>;
 
 export default function AccountantDashboard() {
+  const captionId = useId();
   const {
     payments,
     summary,
@@ -429,9 +431,9 @@ export default function AccountantDashboard() {
 
           {/* Tabla de Pagos */}
           <div className="bg-slate-900/90 rounded-xl overflow-hidden border border-slate-800">
-            <div className="overflow-x-auto">
+            <TableRegion captionId={captionId}>
               <table className="w-full text-left border-collapse">
-                <caption className="sr-only">Pagos para auditoría contable</caption>
+                <caption id={captionId} className="sr-only">Pagos para auditoría contable</caption>
                 <thead>
                   <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                     <th scope="col" className="p-4 font-semibold">ID Pago</th>
@@ -519,7 +521,7 @@ export default function AccountantDashboard() {
                   )}
                 </tbody>
               </table>
-            </div>
+            </TableRegion>
             <Pagination
               page={page}
               pageSize={pageSize}

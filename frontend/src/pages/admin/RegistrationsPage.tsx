@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
   ClipboardCheck,
@@ -15,6 +16,7 @@ import ConfirmDialogModal, {
 } from '../../components/common/ConfirmDialogModal';
 
 export default function RegistrationsPage() {
+  const captionId = useId();
   const {
     registrations,
     options,
@@ -136,8 +138,9 @@ export default function RegistrationsPage() {
         </div>
       ) : (
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
+          <TableRegion captionId={captionId}>
             <table className="min-w-full text-left border-collapse">
+              <caption id={captionId} className="sr-only">Inscripciones y convocatorias a competencias</caption>
               <thead>
                 <tr className="bg-slate-950/70 border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   <th className="px-5 py-3.5">Deportista</th>
@@ -206,7 +209,7 @@ export default function RegistrationsPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableRegion>
         </div>
       )}
 

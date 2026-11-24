@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import {
   ShieldCheck,
   RefreshCw,
@@ -14,6 +16,7 @@ import Pagination from '../../components/Pagination';
 import { formatColombiaDateTime } from '../../utils/colombiaTime';
 
 export default function AuditLogsPage() {
+  const captionId = useId();
   const {
     logs,
     loading,
@@ -190,9 +193,9 @@ export default function AuditLogsPage() {
 
       {/* Tabla de Eventos Auditados */}
       <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden">
-        <div className="overflow-x-auto">
+        <TableRegion captionId={captionId}>
           <table className="w-full text-left border-collapse">
-            <caption className="sr-only">Bitácora de auditoría</caption>
+            <caption id={captionId} className="sr-only">Bitácora de auditoría</caption>
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                 <th scope="col" className="p-4 font-semibold">Fecha/Hora (UTC-5)</th>
@@ -273,7 +276,7 @@ export default function AuditLogsPage() {
               )}
             </tbody>
           </table>
-        </div>
+        </TableRegion>
         <Pagination
           page={page}
           pageSize={pageSize}

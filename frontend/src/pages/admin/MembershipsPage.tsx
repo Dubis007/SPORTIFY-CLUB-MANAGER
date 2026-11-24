@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
   Plus,
@@ -20,6 +21,7 @@ import ConfirmDialogModal, {
 } from '../../components/common/ConfirmDialogModal';
 
 export default function MembershipsPage() {
+  const captionId = useId();
   const { user: sessionUser } = useAuth();
   const isAdmin = !sessionUser || sessionUser.rol === UserRole.ADMIN;
 
@@ -190,9 +192,9 @@ export default function MembershipsPage() {
         </div>
       ) : (
         <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden">
-          <div className="overflow-x-auto">
+          <TableRegion captionId={captionId}>
             <table className="w-full text-left border-collapse">
-              <caption className="sr-only">Membresías de los deportistas</caption>
+              <caption id={captionId} className="sr-only">Membresías de los deportistas</caption>
               <thead>
                 <tr className="bg-slate-950/70 border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   <th scope="col" className="px-5 py-3.5">Deportista</th>
@@ -265,7 +267,7 @@ export default function MembershipsPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableRegion>
         </div>
       )}
 

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,6 +25,7 @@ type CompetitionFormValues = z.input<typeof competitionSchema>;
 type CompetitionFormInputs = z.output<typeof competitionSchema>;
 
 export default function CompetitionsPage() {
+  const captionId = useId();
   const {
     competitions,
     loading,
@@ -166,9 +168,9 @@ export default function CompetitionsPage() {
         </div>
       ) : (
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
+          <TableRegion captionId={captionId}>
             <table className="min-w-full text-left border-collapse">
-              <caption className="sr-only">Competencias y torneos</caption>
+              <caption id={captionId} className="sr-only">Competencias y torneos</caption>
               <thead>
                 <tr className="bg-slate-950/70 border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   <th scope="col" className="px-5 py-3.5">Competencia</th>
@@ -258,7 +260,7 @@ export default function CompetitionsPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableRegion>
         </div>
       )}
 

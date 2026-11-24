@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import TableRegion from '../common/TableRegion';
 import toast from 'react-hot-toast';
 import {
   ShieldAlert,
@@ -19,6 +20,7 @@ const formatCurrency = (amount: number) =>
   }).format(amount);
 
 export default function OverduePortfolioPanel() {
+  const captionId = useId();
   const [items, setItems] = useState<OverduePortfolioItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,9 +111,9 @@ export default function OverduePortfolioPanel() {
       )}
 
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
+        <TableRegion captionId={captionId}>
           <table className="w-full text-left border-collapse">
-            <caption className="sr-only">Cartera en mora por deportista</caption>
+            <caption id={captionId} className="sr-only">Cartera en mora por deportista</caption>
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                 <th scope="col" className="p-4 font-semibold">Deportista</th>
@@ -200,7 +202,7 @@ export default function OverduePortfolioPanel() {
               )}
             </tbody>
           </table>
-        </div>
+        </TableRegion>
       </div>
     </div>
   );

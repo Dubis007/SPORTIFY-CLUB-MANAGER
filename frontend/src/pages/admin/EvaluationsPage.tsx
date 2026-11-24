@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
   Star,
@@ -19,6 +20,7 @@ import ConfirmDialogModal, {
 } from '../../components/common/ConfirmDialogModal';
 
 export default function EvaluationsPage() {
+  const captionId = useId();
   const {
     evaluations,
     options,
@@ -192,9 +194,9 @@ export default function EvaluationsPage() {
         </div>
       ) : (
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
+          <TableRegion captionId={captionId}>
             <table className="min-w-full text-left border-collapse">
-              <caption className="sr-only">Observaciones y puntajes post-competencia</caption>
+              <caption id={captionId} className="sr-only">Observaciones y puntajes post-competencia</caption>
               <thead>
                 <tr className="bg-slate-950/70 border-b border-slate-800 text-xs text-slate-400 uppercase tracking-wider">
                   <th scope="col" className="px-5 py-3.5 font-semibold">Deportista</th>
@@ -285,7 +287,7 @@ export default function EvaluationsPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableRegion>
           <Pagination
             page={page}
             pageSize={pageSize}

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
   DollarSign,
@@ -28,6 +29,7 @@ import AttendanceBillingPanel from '../../components/payments/AttendanceBillingP
 import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
 
 export default function AdminPaymentsPage() {
+  const captionId = useId();
   const {
     payments,
     filteredPayments,
@@ -352,9 +354,9 @@ export default function AdminPaymentsPage() {
           </div>
 
           <div className="bg-slate-900/90 rounded-xl overflow-hidden border border-slate-800">
-            <div className="overflow-x-auto">
+            <TableRegion captionId={captionId}>
               <table className="w-full text-left border-collapse">
-                <caption className="sr-only">Pagos registrados</caption>
+                <caption id={captionId} className="sr-only">Pagos registrados</caption>
                 <thead>
                   <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                     <th scope="col" className="p-4 font-semibold">ID</th>
@@ -453,7 +455,7 @@ export default function AdminPaymentsPage() {
                   )}
                 </tbody>
               </table>
-            </div>
+            </TableRegion>
             <Pagination
               page={page}
               pageSize={pageSize}

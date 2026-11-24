@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -119,6 +120,7 @@ const ATTENDANCE_OPTIONS: Array<{
 ];
 
 export default function TrainingsPage() {
+  const captionId = useId();
   const { user } = useAuth();
   const {
     trainings,
@@ -713,9 +715,9 @@ export default function TrainingsPage() {
         </div>
       ) : (
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
+          <TableRegion captionId={captionId}>
             <table className="min-w-full divide-y divide-slate-800">
-              <caption className="sr-only">Sesiones de entrenamiento</caption>
+              <caption id={captionId} className="sr-only">Sesiones de entrenamiento</caption>
               <thead className="bg-slate-950/60">
                 <tr>
                   <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">
@@ -848,7 +850,7 @@ export default function TrainingsPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableRegion>
         </div>
       )}
 

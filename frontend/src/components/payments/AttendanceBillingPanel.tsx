@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import TableRegion from '../common/TableRegion';
 import toast from 'react-hot-toast';
 import {
   Calculator,
@@ -34,6 +35,7 @@ const formatCurrency = (amount: number) =>
   }).format(amount);
 
 export default function AttendanceBillingPanel() {
+  const captionId = useId();
   const settleDialogRef = useRef<HTMLDialogElement>(null);
   const currentCol = useMemo(() => getColombiaDateParts(), []);
   const [year, setYear] = useState<number>(currentCol.year);
@@ -254,9 +256,9 @@ export default function AttendanceBillingPanel() {
       )}
 
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
+        <TableRegion captionId={captionId}>
           <table className="w-full text-left border-collapse">
-            <caption className="sr-only">Liquidación mensual de asistencias por deportista</caption>
+            <caption id={captionId} className="sr-only">Liquidación mensual de asistencias por deportista</caption>
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                 <th scope="col" className="p-4 font-semibold">Deportista</th>
@@ -371,7 +373,7 @@ export default function AttendanceBillingPanel() {
               )}
             </tbody>
           </table>
-        </div>
+        </TableRegion>
       </div>
 
       {/* Modal de Liquidación y Caso Especial con Observación Obligatoria */}

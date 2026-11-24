@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
   Plus,
@@ -45,6 +46,7 @@ const ALL_CATEGORIES = [...ESCUELA_CATEGORIES, ...CLUB_CATEGORIES];
 const EXACT_AGES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 export default function UsersPage() {
+  const captionId = useId();
   const { user: sessionUser } = useAuth();
   const isAdmin = !sessionUser || sessionUser.rol === UserRole.ADMIN;
   const isCoach = sessionUser?.rol === UserRole.ENTRENADOR;
@@ -566,9 +568,9 @@ export default function UsersPage() {
 
       {/* Tabla del Padrón con Skeleton Loading */}
       <div className="bg-slate-900/90 rounded-xl border border-slate-800 overflow-hidden">
-        <div className="overflow-x-auto">
+        <TableRegion captionId={captionId}>
           <table className="w-full text-left border-collapse">
-            <caption className="sr-only">Usuarios del club</caption>
+            <caption id={captionId} className="sr-only">Usuarios del club</caption>
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                 <th scope="col" className="p-4 font-semibold">Nombre y Documento</th>
@@ -813,7 +815,7 @@ export default function UsersPage() {
               )}
             </tbody>
           </table>
-        </div>
+        </TableRegion>
       </div>
 
       {/* Reasignar Categoría Manualmente (ADMIN y ENTRENADOR) */}
