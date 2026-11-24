@@ -209,7 +209,7 @@ export default function UsersPage() {
       onConfirm: async () => {
         const ok = await promoteUserToClub(user.id);
         if (ok) {
-          toast.success(`${user.nombre} fue promovido a modalidad CLUB.`);
+          toast.success(`${user.nombre} ${user.apellido} pasó a la modalidad CLUB.`);
         }
       },
     });

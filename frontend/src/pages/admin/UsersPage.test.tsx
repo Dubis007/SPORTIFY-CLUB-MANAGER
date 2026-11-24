@@ -27,6 +27,7 @@ vi.mock('../../services/users/userService', () => ({
     resetPassword: vi.fn(),
     deleteUser: vi.fn(),
     assignCategory: vi.fn(),
+    promoteToClub: vi.fn(),
   },
 }));
 
@@ -171,6 +172,31 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
     await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
     expect(userService.assignCategory).toHaveBeenCalledWith(4, 'TRANSICION', 2);
     expect(toast.success).toHaveBeenCalledWith('Categoría actualizada a TRANSICION.');
+  });
+
+  it('anuncia la promoción a CLUB con un texto que vale para cualquier deportista', async () => {
+    const valentina: User = {
+      id: 6,
+      nombre: 'Valentina',
+      apellido: 'Ruiz',
+      correo: 'valentina@sportify.com',
+      activo: true,
+      roles: ['MIEMBRO'],
+      rol: UserRole.MIEMBRO,
+      sedeId: 1,
+      sedeNombre: 'Sede Norte',
+      creadoEn: '2026-09-07T10:00:00Z',
+    };
+    vi.mocked(userService.getAllUsers).mockResolvedValue([...sampleUsers, valentina]);
+    vi.mocked(userService.promoteToClub).mockResolvedValue({ ...valentina, sedeId: 2, modalidad: 'CLUB', categoria: 'PREJUVENIL' });
+    render(<UsersPage />);
+    await screen.findByText('Valentina Ruiz');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Promover a Valentina Ruiz de ESCUELA a CLUB' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Promover a CLUB' }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Valentina Ruiz pasó a la modalidad CLUB.'));
+    expect(userService.promoteToClub).toHaveBeenCalledWith(6, undefined);
   });
 
   it('permite combinar filtros de rol, estado, sede y búsqueda textual', async () => {
