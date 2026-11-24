@@ -321,7 +321,7 @@ export default function AccountantDashboard() {
             onClick={() => setTab('liquidacion')}
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
               activeTab === 'liquidacion'
-                ? 'bg-emerald-600 text-white'
+                ? 'bg-emerald-700 text-white'
                 : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
             }`}
           >
@@ -332,7 +332,7 @@ export default function AccountantDashboard() {
             onClick={() => setTab('mora')}
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
               activeTab === 'mora'
-                ? 'bg-amber-600 text-white'
+                ? 'bg-amber-700 text-white'
                 : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
             }`}
           >

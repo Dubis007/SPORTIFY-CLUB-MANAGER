@@ -182,7 +182,7 @@ export default function OverduePortfolioPanel() {
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                           item.autorizadoEntrenarEnMora
                             ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25'
-                            : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                            : 'bg-emerald-700 hover:bg-emerald-800 text-white'
                         }`}
                       >
                         {item.autorizadoEntrenarEnMora

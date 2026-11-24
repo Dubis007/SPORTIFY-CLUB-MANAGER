@@ -414,7 +414,7 @@ export default function EvaluationsPage() {
                     htmlFor="observation-mode-custom"
                     className={`cursor-pointer px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-400 ${
                       observationMode === 'PROPIA'
-                        ? 'bg-emerald-600 text-white border-emerald-500'
+                        ? 'bg-emerald-700 text-white border-emerald-600'
                         : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
                     }`}
                   >
