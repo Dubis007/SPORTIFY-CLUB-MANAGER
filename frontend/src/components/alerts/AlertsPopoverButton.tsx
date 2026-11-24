@@ -16,6 +16,27 @@ import { formatColombiaDateTime } from '../../utils/colombiaTime';
 const ALERTS_PANEL_ID = 'inapp-alerts-panel';
 const ALERTS_TITLE_ID = 'inapp-alerts-title';
 
+// Los avisos inmediatos (cumpleaños de hoy, documento provisional) salen una vez por sesión del navegador: lo ya
+// mostrado se guarda en sessionStorage para que recargar o abrir otra pestaña de la misma sesión no lo repita
+const SHOWN_TOASTS_KEY = 'sportify_avisos_mostrados';
+
+const readShownToasts = (): Set<string> => {
+  try {
+    const stored: unknown = JSON.parse(sessionStorage.getItem(SHOWN_TOASTS_KEY) ?? '[]');
+    return new Set(Array.isArray(stored) ? stored.filter((key): key is string => typeof key === 'string') : []);
+  } catch {
+    return new Set();
+  }
+};
+
+const rememberShownToasts = (keys: Set<string>) => {
+  try {
+    sessionStorage.setItem(SHOWN_TOASTS_KEY, JSON.stringify([...keys]));
+  } catch {
+    // Sin almacenamiento de sesión el aviso puede volver a salir en la próxima carga completa
+  }
+};
+
 /**
  * Campana con el panel de alertas como popover nativo (Modern Web Guidance: dialog regla 2 y
  * viewport-aware-dropdowns). El navegador lo pone en la capa superior, lo cierra con Esc o al hacer clic
@@ -24,7 +45,6 @@ const ALERTS_TITLE_ID = 'inapp-alerts-title';
  */
 export default function AlertsPopoverButton() {
   const [panel, setPanel] = useState<AlertsPanelResponse | null>(null);
-  const toastedKeysRef = useRef<Set<string>>(new Set());
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -38,16 +58,18 @@ export default function AlertsPopoverButton() {
         setPanel(data);
 
         // Disparar toasts inmediatos una sola vez por sesión (Cumpleaños de hoy / Documento provisional)
+        const shown = readShownToasts();
         for (const item of data.toastsInmediatos ?? []) {
           const key = `${item.tipo}-${item.usuarioId ?? 0}-${item.titulo}`;
-          if (!toastedKeysRef.current.has(key)) {
-            toastedKeysRef.current.add(key);
+          if (!shown.has(key)) {
+            shown.add(key);
             toast(item.mensaje, {
               id: key,
               icon: item.severidad === 'CELEBRATION' ? '🎂' : '⚠️',
             });
           }
         }
+        rememberShownToasts(shown);
       })
       .catch(() => {
         // Silencioso si el endpoint no está mockeado en tests unitarios de layout
