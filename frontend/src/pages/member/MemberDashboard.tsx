@@ -19,13 +19,19 @@ import {
   Ban,
   MailCheck,
   Eye,
+  HeartPulse,
+  QrCode,
+  FileCheck,
 } from 'lucide-react';
 import { useMemberViewModel } from '../../viewmodels/useMemberViewModel';
 import { escapeSafeText } from '../../utils/xssSanitizer';
 import { MAX_UPLOAD_FILE_SIZE_MB, validateUploadFile } from '../../utils/fileValidation';
+import { profileService } from '../../services/profile/profileService';
 import ConfirmDialogModal, { useConfirmDialog } from '../../components/common/ConfirmDialogModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
+import MedicalRecordModal from '../../components/medical/MedicalRecordModal';
+import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 
 export default function MemberDashboard() {
   const {
@@ -41,10 +47,15 @@ export default function MemberDashboard() {
     getReceiptPreview,
     respondToInvitation,
     cancelMembership,
+    refresh,
   } = useMemberViewModel();
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
   const { openDocument, viewerProps } = useDocumentViewer();
+  const [showMedicalModal, setShowMedicalModal] = useState(false);
+  const [docType, setDocType] = useState<'CC' | 'TI'>('CC');
+  const [docNumber, setDocNumber] = useState('');
+  const [savingDoc, setSavingDoc] = useState(false);
 
   const handleViewReceipt = async (pagoId: number) => {
     const file = await getReceiptPreview(pagoId);
@@ -517,103 +528,195 @@ export default function MemberDashboard() {
         </div>
       )}
 
-      {/* SECCIÓN 3: PERFIL */}
+      {/* SECCIÓN 3: PERFIL, FICHA MÉDICA Y CARNET VIRTUAL */}
       {activeTab === 'perfil' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
-            <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
-              <User size={18} className="text-blue-400" /> Ficha del Atleta
-            </h3>
-            <div className="space-y-4 text-sm">
-              <div>
-                <p className="text-xs text-slate-400 font-semibold uppercase">Nombre Completo</p>
-                <p className="text-slate-100 font-medium mt-0.5">
-                  {profile?.nombre} {profile?.apellido}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-400 font-semibold uppercase">Correo Electrónico</p>
-                <p className="text-slate-100 font-medium mt-0.5">{profile?.correo}</p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-400 font-semibold uppercase">Estado en el Club</p>
-                <span className="inline-block mt-1 px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
-                  {profile?.activo ? 'MIEMBRO ACTIVO' : 'INACTIVO'}
-                </span>
-              </div>
-              <div className="pt-2 border-t border-slate-800">
-                <label
-                  htmlFor="member-birthdate"
-                  className="text-xs text-slate-400 font-semibold uppercase flex items-center gap-1.5"
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-bold text-base text-slate-100 flex items-center gap-2">
+                  <User size={18} className="text-blue-400" /> Ficha del Atleta
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowMedicalModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition-colors"
                 >
-                  <Cake size={14} className="text-amber-400" /> Fecha de Cumpleaños
-                </label>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <input
-                    id="member-birthdate"
-                    type="date"
-                    defaultValue={profile?.fechaNacimiento ? profile.fechaNacimiento.slice(0, 10) : ''}
-                    onChange={async (e) => {
-                      const val = e.target.value || null;
-                      const ok = await updateBirthDate(val);
-                      if (ok) toast.success('Fecha de cumpleaños actualizada en el calendario.');
+                  <HeartPulse size={14} /> Ficha Médica y Acudientes
+                </button>
+              </div>
+              <div className="space-y-4 text-sm">
+                <div>
+                  <p className="text-xs text-slate-400 font-semibold uppercase">Nombre Completo</p>
+                  <p className="text-slate-100 font-medium mt-0.5">
+                    {profile?.nombre} {profile?.apellido}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-400 font-semibold uppercase">Correo Electrónico</p>
+                  <p className="text-slate-100 font-medium mt-0.5">{profile?.correo}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div>
+                    <p className="text-xs text-slate-400 font-semibold uppercase">Estado en el Club</p>
+                    <span className="inline-block mt-1 px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
+                      {profile?.activo ? 'MIEMBRO ACTIVO' : 'INACTIVO'}
+                    </span>
+                  </div>
+                  {profile?.modalidad && (
+                    <div>
+                      <p className="text-xs text-slate-400 font-semibold uppercase">Modalidad / Categoría</p>
+                      <span className="inline-block mt-1 px-2.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 text-xs font-bold">
+                        {profile.modalidad} {profile.categoria ? `· ${profile.categoria}` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Actualización de Documento CC / TI */}
+                <div className="pt-3 border-t border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400 font-semibold uppercase flex items-center gap-1.5">
+                      <FileCheck size={14} className="text-blue-400" /> Documento Oficial (CC / TI)
+                    </span>
+                    {profile?.requiereActualizarDocumento && (
+                      <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                        Provisional: Actualización Requerida
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-300">
+                    Actual: <strong>{profile?.tipoDocumento || 'CC'}</strong>{' '}
+                    <span className="font-mono">{profile?.numeroDocumento || 'Sin registrar'}</span>
+                  </p>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!docNumber.trim()) return;
+                      setSavingDoc(true);
+                      try {
+                        await profileService.updateDocument(docType, docNumber.trim());
+                        toast.success('Documento de identidad actualizado exitosamente.');
+                        setDocNumber('');
+                        await refresh();
+                      } catch (err: any) {
+                        toast.error(
+                          err?.response?.data?.message || 'No se pudo actualizar el documento.'
+                        );
+                      } finally {
+                        setSavingDoc(false);
+                      }
                     }}
-                    className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-blue-500"
-                  />
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <select
+                      aria-label="Tipo de documento"
+                      value={docType}
+                      onChange={(e) => setDocType(e.target.value as 'CC' | 'TI')}
+                      className="px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100"
+                    >
+                      <option value="CC">CC</option>
+                      <option value="TI">TI</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Nuevo número CC o TI..."
+                      value={docNumber}
+                      onChange={(e) => setDocNumber(e.target.value)}
+                      className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingDoc}
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold"
+                    >
+                      {savingDoc ? 'Guardando...' : 'Guardar CC/TI'}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800">
+                  <label
+                    htmlFor="member-birthdate"
+                    className="text-xs text-slate-400 font-semibold uppercase flex items-center gap-1.5"
+                  >
+                    <Cake size={14} className="text-amber-400" /> Fecha de Cumpleaños
+                  </label>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <input
+                      id="member-birthdate"
+                      type="date"
+                      defaultValue={profile?.fechaNacimiento ? profile.fechaNacimiento.slice(0, 10) : ''}
+                      onChange={async (e) => {
+                        const val = e.target.value || null;
+                        const ok = await updateBirthDate(val);
+                        if (ok) toast.success('Fecha de cumpleaños actualizada en el calendario.');
+                      }}
+                      className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-blue-500"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
+
+            <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
+              <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
+                <Lock size={18} className="text-blue-400" /> Seguridad de la Cuenta
+              </h3>
+              {pwdSuccess && (
+                <div className="mb-4 p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs font-semibold">
+                  {pwdSuccess}
+                </div>
+              )}
+              <form onSubmit={handleChangePassword} className="space-y-4">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
+                  <input
+                    type="password"
+                    required
+                    value={pwdData.currentPassword}
+                    onChange={(e) => setPwdData({ ...pwdData, currentPassword: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
+                  <input
+                    type="password"
+                    required
+                    value={pwdData.newPassword}
+                    onChange={(e) => setPwdData({ ...pwdData, newPassword: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">
+                    Confirmar Nueva Contraseña
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={pwdData.confirmPassword}
+                    onChange={(e) => setPwdData({ ...pwdData, confirmPassword: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-semibold text-xs w-full transition-colors"
+                >
+                  Actualizar Contraseña
+                </button>
+              </form>
+            </div>
           </div>
 
-          <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
-            <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
-              <Lock size={18} className="text-blue-400" /> Seguridad de la Cuenta
+          {/* Carnet Virtual con QR del Deportista */}
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              <QrCode size={17} className="text-blue-400" /> Mi Carnet Virtual y Código QR Comercial
             </h3>
-            {pwdSuccess && (
-              <div className="mb-4 p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs font-semibold">
-                {pwdSuccess}
-              </div>
-            )}
-            <form onSubmit={handleChangePassword} className="space-y-4">
-              <div>
-                <label className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
-                <input
-                  type="password"
-                  required
-                  value={pwdData.currentPassword}
-                  onChange={(e) => setPwdData({ ...pwdData, currentPassword: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
-                <input
-                  type="password"
-                  required
-                  value={pwdData.newPassword}
-                  onChange={(e) => setPwdData({ ...pwdData, newPassword: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-300 mb-1">
-                  Confirmar Nueva Contraseña
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={pwdData.confirmPassword}
-                  onChange={(e) => setPwdData({ ...pwdData, confirmPassword: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-semibold text-xs w-full transition-colors"
-              >
-                Actualizar Contraseña
-              </button>
-            </form>
+            <VirtualCarnetCard allowPhotoUpload={true} />
           </div>
         </div>
       )}
@@ -701,6 +804,25 @@ export default function MemberDashboard() {
           </div>
         </div>
       )}
+
+      <MedicalRecordModal
+        open={showMedicalModal}
+        targetUser={
+          profile
+            ? {
+                id: profile.id,
+                nombre: profile.nombre,
+                apellido: profile.apellido,
+                tipoDocumento: profile.tipoDocumento,
+                numeroDocumento: profile.numeroDocumento,
+              }
+            : null
+        }
+        readOnly={false}
+        isOwnRecord={true}
+        onClose={() => setShowMedicalModal(false)}
+        onSaved={refresh}
+      />
 
       <ConfirmDialogModal {...confirmDialogProps} />
       <DocumentViewerModal {...viewerProps} />

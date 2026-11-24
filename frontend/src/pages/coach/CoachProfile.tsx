@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { User, Lock, AlertTriangle, Cake, Save } from 'lucide-react';
+import { User, Lock, AlertTriangle, Cake, Save, QrCode } from 'lucide-react';
 import { useProfileViewModel } from '../../viewmodels/useProfileViewModel';
+import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 
 export default function CoachProfile() {
   const { profile, loading, error, changePassword, updateBirthDate } = useProfileViewModel();
@@ -187,6 +188,13 @@ export default function CoachProfile() {
             </button>
           </form>
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+          <QrCode size={17} className="text-blue-400" /> Mi Carnet Virtual de Entrenador y Código QR
+        </h3>
+        <VirtualCarnetCard allowPhotoUpload={true} />
       </div>
     </div>
   );
