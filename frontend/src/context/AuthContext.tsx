@@ -25,10 +25,32 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const THEME_STORAGE_KEY = 'sportify_theme';
+
+// index.html aplica este mismo valor con un script en línea antes del primer pintado; aquí se mantienen
+// sincronizados data-theme, color-scheme y la meta color-scheme (barras, controles nativos y lienzo).
 const applyDocumentTheme = (theme: ThemePreference) => {
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.style.colorScheme = theme;
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
+  }
+};
+
+// localStorage puede fallar (datos del sitio bloqueados): el tema se aplica igual aunque no se guarde
+const readStoredTheme = (): string | null => {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const storeTheme = (theme: ThemePreference) => {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Sin almacenamiento la preferencia dura lo que dure la pestaña
   }
 };
 
@@ -43,7 +65,7 @@ const readStoredSession = (): {
   const storedToken = localStorage.getItem('token');
   const storedUser = localStorage.getItem('user');
   const storedCsrf = getStoredCsrfToken();
-  const storedTheme = localStorage.getItem('sportify_theme');
+  const storedTheme = readStoredTheme();
 
   if (storedToken && storedUser && isJwtTokenValid(storedToken)) {
     try {
@@ -77,6 +99,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     applyDocumentTheme(theme);
   }, [theme]);
 
+  // El cambio de tema hecho en otra pestaña llega por el evento storage: esta pestaña lo sigue
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== THEME_STORAGE_KEY) return;
+      if (e.newValue === 'light' || e.newValue === 'dark') setTheme(e.newValue);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const login = (newToken: string, newUser: User, newCsrfToken?: string) => {
     const resolvedTheme: ThemePreference =
       newUser.preferenciaTema === 'light' ? 'light' : 'dark';
@@ -85,7 +117,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setTheme(resolvedTheme);
     localStorage.setItem('token', newToken);
     localStorage.setItem('user', JSON.stringify(newUser));
-    localStorage.setItem('sportify_theme', resolvedTheme);
+    storeTheme(resolvedTheme);
     applyDocumentTheme(resolvedTheme);
     if (newCsrfToken) {
       setCsrfToken(newCsrfToken);
@@ -100,7 +132,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       localStorage.setItem('user', JSON.stringify(updated));
       if (partial.preferenciaTema === 'light' || partial.preferenciaTema === 'dark') {
         setTheme(partial.preferenciaTema);
-        localStorage.setItem('sportify_theme', partial.preferenciaTema);
+        storeTheme(partial.preferenciaTema);
         applyDocumentTheme(partial.preferenciaTema);
       }
       return updated;
@@ -110,7 +142,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const toggleTheme = useCallback(async () => {
     const nextTheme: ThemePreference = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
-    localStorage.setItem('sportify_theme', nextTheme);
+    storeTheme(nextTheme);
     applyDocumentTheme(nextTheme);
     updateSessionUser({ preferenciaTema: nextTheme });
 

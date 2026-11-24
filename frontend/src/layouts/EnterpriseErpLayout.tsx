@@ -341,7 +341,7 @@ export default function EnterpriseErpLayout({
                 <button
                   type="button"
                   onClick={() => void toggleTheme()}
-                  aria-label="Cambiar preferencia de tema"
+                  aria-label={theme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
                   title={theme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
                   className="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition-colors"
                 >
