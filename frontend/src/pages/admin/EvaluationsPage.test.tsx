@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import EvaluationsPage from './EvaluationsPage';
 import {
@@ -76,6 +76,20 @@ describe('EvaluationsPage — Regla Excluyente 1 de 2 (Catálogo 10 Observacione
     expect(await screen.findByText('Catálogo #3')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Nueva Observación/i }));
+
+    // La regla 1 de 2 es un grupo de radios nativos: se anuncia cuál está marcada
+    const regla = screen.getByRole('group', { name: /Regla Excluyente 1 de 2/i });
+    const catalogo = within(regla).getByRole('radio', { name: /Catálogo \(10 Oficiales\)/i });
+    const propia = within(regla).getByRole('radio', { name: /Redactar Propia/i });
+    expect(catalogo).toBeChecked();
+    expect(propia).not.toBeChecked();
+
+    // Elegir "propia" muestra el campo de texto; volver al catálogo lo oculta
+    fireEvent.click(propia);
+    expect(propia).toBeChecked();
+    expect(screen.getByLabelText(/Observación Técnica Propia/i)).toBeInTheDocument();
+    fireEvent.click(catalogo);
+    expect(screen.queryByLabelText(/Observación Técnica Propia/i)).not.toBeInTheDocument();
 
     // Seleccionar inscripción y enviar con Observación Predeterminada #5
     const inscripcionSelect = screen.getByLabelText(/Participación \/ Deportista/i);

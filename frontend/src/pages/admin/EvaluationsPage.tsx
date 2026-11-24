@@ -383,41 +383,56 @@ export default function EvaluationsPage() {
                 </div>
               </div>
 
-              {/* Regla Excluyente 1 de 2 (XOR): Predeterminada (1..10) O Propia */}
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                    Regla Excluyente 1 de 2 (Elige una opción) *
-                  </span>
-                </div>
+              {/* Regla Excluyente 1 de 2 (XOR): Predeterminada (1..10) O Propia. Dos opciones excluyentes y
+                  siempre visibles: radios nativos en un fieldset (se eligen con las flechas y se anuncia cuál está marcada) */}
+              <fieldset className="min-w-0 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                <legend className="float-left w-full text-xs font-bold uppercase tracking-wider text-blue-300">
+                  Regla Excluyente 1 de 2 (Elige una opción) *
+                </legend>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setObservationMode('PREDETERMINADA')}
-                    className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors ${
+                <div className="clear-both grid grid-cols-2 gap-2 pt-3">
+                  <label
+                    htmlFor="observation-mode-preset"
+                    className={`cursor-pointer px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-400 ${
                       observationMode === 'PREDETERMINADA'
                         ? 'bg-blue-600 text-white border-blue-500'
                         : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
                     }`}
                   >
+                    <input
+                      id="observation-mode-preset"
+                      type="radio"
+                      name="observationMode"
+                      value="PREDETERMINADA"
+                      checked={observationMode === 'PREDETERMINADA'}
+                      onChange={() => setObservationMode('PREDETERMINADA')}
+                      className="accent-blue-600"
+                    />
                     <ListChecks size={14} /> 1. Catálogo (10 Oficiales)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setObservationMode('PROPIA')}
-                    className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors ${
+                  </label>
+                  <label
+                    htmlFor="observation-mode-custom"
+                    className={`cursor-pointer px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-400 ${
                       observationMode === 'PROPIA'
                         ? 'bg-emerald-600 text-white border-emerald-500'
                         : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
                     }`}
                   >
+                    <input
+                      id="observation-mode-custom"
+                      type="radio"
+                      name="observationMode"
+                      value="PROPIA"
+                      checked={observationMode === 'PROPIA'}
+                      onChange={() => setObservationMode('PROPIA')}
+                      className="accent-emerald-600"
+                    />
                     <PenTool size={14} /> 2. Redactar Propia
-                  </button>
+                  </label>
                 </div>
 
                 {observationMode === 'PREDETERMINADA' ? (
-                  <div>
+                  <div className="mt-3">
                     <label
                       htmlFor="preset-observation-select"
                       className="block text-xs font-semibold text-slate-300 mb-1"
@@ -443,7 +458,7 @@ export default function EvaluationsPage() {
                     </select>
                   </div>
                 ) : (
-                  <div>
+                  <div className="mt-3">
                     <label
                       htmlFor="custom-observation-textarea"
                       className="block text-xs font-semibold text-slate-300 mb-1"
@@ -463,7 +478,7 @@ export default function EvaluationsPage() {
                     />
                   </div>
                 )}
-              </div>
+              </fieldset>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button
