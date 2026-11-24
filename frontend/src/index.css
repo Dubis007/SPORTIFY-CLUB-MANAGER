@@ -76,140 +76,145 @@
   }
 }
 
-/* Normalización Enterprise Dark ERP para superficies heredadas y controles nativos */
-.erp-main-canvas .bg-white {
+/* Normalización Enterprise Dark ERP para superficies heredadas y controles nativos. Solo en tema oscuro:
+   en claro esas clases heredadas (bg-white, text-gray-900, bg-green-100...) ya tienen sus colores originales. */
+html:not([data-theme="light"]) .erp-main-canvas .bg-white {
   background-color: rgb(15 23 42 / 0.92) !important;
   border-color: rgb(30 41 59 / 0.85) !important;
   color: rgb(241 245 249) !important;
 }
 
-.erp-main-canvas .bg-gray-50,
-.erp-main-canvas .bg-gray-100,
-.erp-main-canvas .bg-sportify-light {
+html:not([data-theme="light"]) .erp-main-canvas .bg-gray-50,
+html:not([data-theme="light"]) .erp-main-canvas .bg-gray-100,
+html:not([data-theme="light"]) .erp-main-canvas .bg-sportify-light {
   background-color: rgb(2 6 23 / 0.65) !important;
   border-color: rgb(30 41 59 / 0.8) !important;
 }
 
-.erp-main-canvas .hover\:bg-gray-50:hover,
-.erp-main-canvas .hover\:bg-gray-100:hover {
+html:not([data-theme="light"]) .erp-main-canvas .hover\:bg-gray-50:hover,
+html:not([data-theme="light"]) .erp-main-canvas .hover\:bg-gray-100:hover {
   background-color: rgb(30 41 59 / 0.55) !important;
 }
 
-.erp-main-canvas .text-gray-900,
-.erp-main-canvas .text-gray-800,
-.erp-main-canvas .text-gray-700 {
+html:not([data-theme="light"]) .erp-main-canvas .text-gray-900,
+html:not([data-theme="light"]) .erp-main-canvas .text-gray-800,
+html:not([data-theme="light"]) .erp-main-canvas .text-gray-700 {
   color: rgb(241 245 249) !important;
 }
 
-.erp-main-canvas .text-gray-600,
-.erp-main-canvas .text-gray-500,
-.erp-main-canvas .text-gray-400,
-.erp-main-canvas .text-slate-600,
-.erp-main-canvas .text-slate-500 {
+html:not([data-theme="light"]) .erp-main-canvas .text-gray-600,
+html:not([data-theme="light"]) .erp-main-canvas .text-gray-500,
+html:not([data-theme="light"]) .erp-main-canvas .text-gray-400,
+html:not([data-theme="light"]) .erp-main-canvas .text-slate-600,
+html:not([data-theme="light"]) .erp-main-canvas .text-slate-500 {
   color: rgb(148 163 184) !important;
 }
 
-.erp-main-canvas .border,
-.erp-main-canvas .border-b,
-.erp-main-canvas .border-t,
-.erp-main-canvas .border-l,
-.erp-main-canvas .border-r,
-.erp-main-canvas .border-gray-100,
-.erp-main-canvas .border-gray-200,
-.erp-main-canvas .border-gray-300 {
+html:not([data-theme="light"]) .erp-main-canvas .border,
+html:not([data-theme="light"]) .erp-main-canvas .border-b,
+html:not([data-theme="light"]) .erp-main-canvas .border-t,
+html:not([data-theme="light"]) .erp-main-canvas .border-l,
+html:not([data-theme="light"]) .erp-main-canvas .border-r,
+html:not([data-theme="light"]) .erp-main-canvas .border-gray-100,
+html:not([data-theme="light"]) .erp-main-canvas .border-gray-200,
+html:not([data-theme="light"]) .erp-main-canvas .border-gray-300 {
   border-color: rgb(30 41 59 / 0.85) !important;
 }
 
-.erp-main-canvas .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
-.erp-main-canvas .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+html:not([data-theme="light"]) .erp-main-canvas .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+html:not([data-theme="light"]) .erp-main-canvas .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
   border-color: rgb(30 41 59 / 0.75) !important;
 }
 
-.erp-main-canvas input:not([type="checkbox"]):not([type="radio"]),
-.erp-main-canvas select,
-.erp-main-canvas textarea {
+html:not([data-theme="light"]) .erp-main-canvas input:not([type="checkbox"]):not([type="radio"]),
+html:not([data-theme="light"]) .erp-main-canvas select,
+html:not([data-theme="light"]) .erp-main-canvas textarea {
   background-color: rgb(2 6 23 / 0.9) !important;
   border-color: rgb(51 65 85 / 0.85) !important;
   color: rgb(241 245 249) !important;
 }
 
-.erp-main-canvas input:focus,
-.erp-main-canvas select:focus,
-.erp-main-canvas textarea:focus {
+html:not([data-theme="light"]) .erp-main-canvas input:focus,
+html:not([data-theme="light"]) .erp-main-canvas select:focus,
+html:not([data-theme="light"]) .erp-main-canvas textarea:focus {
   border-color: rgb(37 99 235) !important;
   box-shadow: 0 0 0 2px rgb(37 99 235 / 0.25) !important;
 }
 
 /* Acentos semánticos sobrios para estados (Esmeralda, Ámbar, Coral, Azul) */
-.erp-main-canvas .bg-green-100,
-.erp-main-canvas .bg-green-50 {
+html:not([data-theme="light"]) .erp-main-canvas .bg-green-100,
+html:not([data-theme="light"]) .erp-main-canvas .bg-green-50 {
   background-color: rgb(16 185 129 / 0.14) !important;
   color: rgb(52 211 153) !important;
   border: 1px solid rgb(16 185 129 / 0.28) !important;
 }
-.erp-main-canvas .text-green-800,
-.erp-main-canvas .text-green-700,
-.erp-main-canvas .text-green-600 {
+html:not([data-theme="light"]) .erp-main-canvas .text-green-800,
+html:not([data-theme="light"]) .erp-main-canvas .text-green-700,
+html:not([data-theme="light"]) .erp-main-canvas .text-green-600 {
   color: rgb(52 211 153) !important;
 }
 
-.erp-main-canvas .bg-yellow-100,
-.erp-main-canvas .bg-yellow-50,
-.erp-main-canvas .bg-orange-100 {
+html:not([data-theme="light"]) .erp-main-canvas .bg-yellow-100,
+html:not([data-theme="light"]) .erp-main-canvas .bg-yellow-50,
+html:not([data-theme="light"]) .erp-main-canvas .bg-orange-100 {
   background-color: rgb(245 158 11 / 0.14) !important;
   color: rgb(251 191 36) !important;
   border: 1px solid rgb(245 158 11 / 0.28) !important;
 }
-.erp-main-canvas .text-yellow-800,
-.erp-main-canvas .text-yellow-700,
-.erp-main-canvas .text-yellow-600,
-.erp-main-canvas .text-orange-800,
-.erp-main-canvas .text-orange-700 {
+html:not([data-theme="light"]) .erp-main-canvas .text-yellow-800,
+html:not([data-theme="light"]) .erp-main-canvas .text-yellow-700,
+html:not([data-theme="light"]) .erp-main-canvas .text-yellow-600,
+html:not([data-theme="light"]) .erp-main-canvas .text-orange-800,
+html:not([data-theme="light"]) .erp-main-canvas .text-orange-700 {
   color: rgb(251 191 36) !important;
 }
 
-.erp-main-canvas .bg-red-100,
-.erp-main-canvas .bg-red-50 {
+html:not([data-theme="light"]) .erp-main-canvas .bg-red-100,
+html:not([data-theme="light"]) .erp-main-canvas .bg-red-50 {
   background-color: rgb(244 63 94 / 0.14) !important;
   color: rgb(251 113 133) !important;
   border: 1px solid rgb(244 63 94 / 0.28) !important;
 }
-.erp-main-canvas .text-red-800,
-.erp-main-canvas .text-red-700,
-.erp-main-canvas .text-red-600 {
+html:not([data-theme="light"]) .erp-main-canvas .text-red-800,
+html:not([data-theme="light"]) .erp-main-canvas .text-red-700,
+html:not([data-theme="light"]) .erp-main-canvas .text-red-600 {
   color: rgb(251 113 133) !important;
 }
 
-.erp-main-canvas .bg-blue-100,
-.erp-main-canvas .bg-blue-50 {
+html:not([data-theme="light"]) .erp-main-canvas .bg-blue-100,
+html:not([data-theme="light"]) .erp-main-canvas .bg-blue-50 {
   background-color: rgb(37 99 235 / 0.16) !important;
   color: rgb(96 165 250) !important;
   border: 1px solid rgb(37 99 235 / 0.3) !important;
 }
-.erp-main-canvas .text-blue-800,
-.erp-main-canvas .text-blue-700,
-.erp-main-canvas .text-blue-600 {
+html:not([data-theme="light"]) .erp-main-canvas .text-blue-800,
+html:not([data-theme="light"]) .erp-main-canvas .text-blue-700,
+html:not([data-theme="light"]) .erp-main-canvas .text-blue-600 {
   color: rgb(96 165 250) !important;
 }
 
-.erp-main-canvas .bg-purple-100,
-.erp-main-canvas .bg-purple-50 {
+html:not([data-theme="light"]) .erp-main-canvas .bg-purple-100,
+html:not([data-theme="light"]) .erp-main-canvas .bg-purple-50 {
   background-color: rgb(139 92 246 / 0.16) !important;
   color: rgb(196 181 253) !important;
   border: 1px solid rgb(139 92 246 / 0.3) !important;
 }
-.erp-main-canvas .text-purple-800,
-.erp-main-canvas .text-purple-700,
-.erp-main-canvas .text-purple-600 {
+html:not([data-theme="light"]) .erp-main-canvas .text-purple-800,
+html:not([data-theme="light"]) .erp-main-canvas .text-purple-700,
+html:not([data-theme="light"]) .erp-main-canvas .text-purple-600 {
   color: rgb(196 181 253) !important;
 }
 
-/* Botones de acción primaria redirigidos de rojo a azul institucional */
+/* Botones de acción primaria redirigidos de rojo a azul institucional (en ambos temas) */
 .erp-main-canvas .hover\:bg-red-700:hover {
   background-color: rgb(29 78 216) !important;
 }
 
-/* Soporte para Preferencia de Tema Claro (data-theme="light") sincronizada con backend */
+/* Soporte para Preferencia de Tema Claro (data-theme="light") sincronizada con backend.
+   Las pantallas están escritas con la paleta oscura de Tailwind: fondos slate-950/900/800, textos slate-100 a 500 y
+   acentos en tonos 200-400. En claro se reasignan esas clases para que todo texto conserve el contraste AA
+   (WCAG 1.4.3, 4.5:1). Tailwind genera una clase distinta por opacidad (/40, /90...) y por estado (:hover), por eso
+   se listan una a una; lightThemeCoverage.test.ts falla si se usa una clase oscura que aquí no tenga equivalente. */
 html[data-theme="light"] {
   color-scheme: light;
 }
@@ -219,12 +224,15 @@ html[data-theme="light"] body {
   color: #0f172a !important;
 }
 
+/* Superficies: fondo de página, paneles y tarjetas */
 html[data-theme="light"] .bg-slate-950,
 html[data-theme="light"] .bg-slate-950\/90,
 html[data-theme="light"] .bg-slate-950\/80,
 html[data-theme="light"] .bg-slate-950\/70,
 html[data-theme="light"] .bg-slate-950\/60,
-html[data-theme="light"] .bg-slate-950\/50 {
+html[data-theme="light"] .bg-slate-950\/50,
+html[data-theme="light"] .bg-slate-950\/40,
+html[data-theme="light"] .bg-slate-950\/30 {
   background-color: #f1f5f9 !important;
   color: #0f172a !important;
 }
@@ -232,26 +240,159 @@ html[data-theme="light"] .bg-slate-950\/50 {
 html[data-theme="light"] .bg-slate-900,
 html[data-theme="light"] .bg-slate-900\/95,
 html[data-theme="light"] .bg-slate-900\/90,
+html[data-theme="light"] .bg-slate-900\/80,
 html[data-theme="light"] .bg-slate-900\/70 {
   background-color: #ffffff !important;
   color: #0f172a !important;
 }
 
+/* Controles elevados (botones secundarios, chips, filas resaltadas). En oscuro el :hover aclara; en claro oscurece */
+html[data-theme="light"] .bg-slate-800,
+html[data-theme="light"] .bg-slate-800\/90,
+html[data-theme="light"] .bg-slate-800\/80,
+html[data-theme="light"] .bg-slate-800\/60,
+html[data-theme="light"] .hover\:bg-slate-900:hover,
+html[data-theme="light"] .hover\:bg-slate-800:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/60:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/40:hover {
+  background-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .bg-slate-700,
+html[data-theme="light"] .hover\:bg-slate-700:hover {
+  background-color: #cbd5e1 !important;
+}
+
+/* Carnet virtual: la tarjeta usa un degradado oscuro propio */
+html[data-theme="light"] .bg-gradient-to-br.from-slate-900 {
+  background-image: linear-gradient(to bottom right, #ffffff, #f8fafc, #eff6ff) !important;
+}
+
+/* Texto neutro */
 html[data-theme="light"] .text-slate-100,
-html[data-theme="light"] .text-slate-200 {
+html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .hover\:text-slate-100:hover,
+html[data-theme="light"] .hover\:text-slate-200:hover,
+html[data-theme="light"] .group:hover .group-hover\:text-slate-200 {
   color: #0f172a !important;
 }
 
 html[data-theme="light"] .text-slate-300,
-html[data-theme="light"] .text-slate-400 {
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500 {
   color: #475569 !important;
 }
 
+/* Conmutadores seleccionados con texto blanco sobre slate-800 (Mes / Lista del calendario) */
+html[data-theme="light"] .bg-slate-800.text-white {
+  color: #0f172a !important;
+}
+
+/* Acentos: los tonos 200-400 son para fondo oscuro. En claro se usa el tono 800, que también supera 4.5:1 sobre
+   los fondos tintados (bg-emerald-500/15, bg-amber-500/20...), y el 900 para :hover */
+html[data-theme="light"] .text-blue-200,
+html[data-theme="light"] .text-blue-300,
+html[data-theme="light"] .text-blue-400 {
+  color: #1e40af !important;
+}
+
+html[data-theme="light"] .hover\:text-blue-200:hover,
+html[data-theme="light"] .hover\:text-blue-300:hover {
+  color: #1e3a8a !important;
+}
+
+html[data-theme="light"] .text-sky-300,
+html[data-theme="light"] .text-sky-400 {
+  color: #075985 !important;
+}
+
+html[data-theme="light"] .text-indigo-300 {
+  color: #3730a3 !important;
+}
+
+html[data-theme="light"] .text-violet-300,
+html[data-theme="light"] .text-violet-400 {
+  color: #5b21b6 !important;
+}
+
+html[data-theme="light"] .text-purple-300,
+html[data-theme="light"] .text-purple-400 {
+  color: #6b21a8 !important;
+}
+
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-300\/90,
+html[data-theme="light"] .text-emerald-400 {
+  color: #065f46 !important;
+}
+
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-300\/90,
+html[data-theme="light"] .text-amber-400 {
+  color: #92400e !important;
+}
+
+html[data-theme="light"] .hover\:text-amber-200:hover {
+  color: #78350f !important;
+}
+
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-rose-400 {
+  color: #9f1239 !important;
+}
+
+html[data-theme="light"] .hover\:text-rose-300:hover {
+  color: #881337 !important;
+}
+
+/* Bordes y divisores */
 html[data-theme="light"] .border-slate-800,
 html[data-theme="light"] .border-slate-800\/90,
 html[data-theme="light"] .border-slate-800\/80,
-html[data-theme="light"] .border-slate-700 {
+html[data-theme="light"] .border-slate-800\/70,
+html[data-theme="light"] .border-slate-700,
+html[data-theme="light"] .border-slate-700\/80 {
   border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .hover\:border-slate-700:hover {
+  border-color: #94a3b8 !important;
+}
+
+html[data-theme="light"] .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="light"] .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="light"] .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+/* Foco y marcadores: el azul claro del anillo (blue-400) no llega a 3:1 sobre blanco (WCAG 1.4.11) */
+html[data-theme="light"] button:focus-visible,
+html[data-theme="light"] a:focus-visible,
+html[data-theme="light"] input:focus-visible,
+html[data-theme="light"] select:focus-visible,
+html[data-theme="light"] textarea:focus-visible,
+html[data-theme="light"] label:has(:focus-visible) {
+  outline-color: #1d4ed8 !important;
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background-color: #f1f5f9;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
 }
 
 /* Panel de alertas (popover en la capa superior). popovertarget crea el ancla implícita con la campana;

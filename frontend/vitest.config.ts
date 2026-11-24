@@ -8,6 +8,8 @@ export default mergeConfig(
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // Vitest vacía los .css en pruebas; lightThemeCoverage.test.ts necesita el texto de index.css (?raw)
+      css: { include: [/index\.css\?raw$/] },
       coverage: {
         reporter: ['text', 'html'],
         include: ['src/**/*.{ts,tsx}'],
