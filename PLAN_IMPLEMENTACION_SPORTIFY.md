@@ -879,3 +879,193 @@ Se levantó el ecosistema completo en local (`.NET 10 API :5000` + `Microservici
   - **Backend (.NET 10 / xUnit)**: `dotnet build` **0 errores, 0 advertencias** · `dotnet test` **241/241** (`Sportify.Tests`) · NuGet sin paquetes vulnerables.
   - **Frontend (React 19 / Vitest 5)**: `tsc --noEmit` 0 errores · `vitest run` **99/99** (26 archivos) · `eslint` 0 errores y 127 advertencias · `vite build` correcto (`dist/assets/index-B8sX4dD3.js`, 1.253,14 kB | gzip 347,17 kB) · `npm audit --omit=dev` 0 vulnerabilidades.
   - **Microservicios (Node / TypeScript)**: `tsc --noEmit` 0 errores · `npm run test` **11/11** (2 suites) · `npm audit --omit=dev` 0 vulnerabilidades.
+
+---
+
+## J. Revisión de los 22 commits del 23 de noviembre: pruebas, seguridad, Modern Web Guidance y correcciones (23 y 24 de noviembre de 2026)
+
+Pedido del responsable del producto:
+- Nuevas evidencias de prueba en navegador con el flujo completo.
+- Revisar con Modern Web Guidance si el código de las funcionalidades nuevas está actualizado.
+- Probar toda la página.
+- Probar la seguridad con las skills.
+- Comparar el historial de commits con los documentos de contexto y actualizarlos o mantenerlos según haga falta.
+
+Decisiones tomadas al revisar:
+- Corregir todos los hallazgos confirmados, con un commit en español por corrección y sin `git push`.
+- Registrar la revisión en esta sección.
+- Crear un checkpoint nuevo.
+- Los commits no llevan líneas de coautoría ni de atribución.
+
+Esta sección es el estado vigente. El código corresponde a `7e26f2be`: la aplicación es idéntica a `90bf5e73` y `7e26f2be` solo corrige una prueba. Este documento se registra en el commit siguiente.
+
+### J.1 Método
+
+- Se leyeron los 22 commits (`9b50006b`..`20e470a9`) contra el código y contra `Backend_`, `Frontend_` y `FullStack_Context_Sportify.md`.
+- Las pruebas en navegador se hicieron sobre una copia del repositorio y la base aislada `sportify_e2e`, recreada antes de cada recorrido y borrada al final. `sportify_db` no se tocó.
+- Se usó Playwright 1.65.1 con Chromium y axe-core 4.10.2 (regla `color-contrast`, tema oscuro y tema claro, transiciones desactivadas).
+- Seguridad:
+  - Revisión con las skills `api-security-review` y `secrets-scan`.
+  - Batería activa contra la API, scripts `20` a `27`.
+- Modern Web Guidance (guías `2026_10_12-dacb5911`) aplicada a las pantallas nuevas: `dialog`, `popover`, `dark-mode`, `dark-mode-toggle`, `accessibility`, `forms` y `responsive-table`.
+- Cada hallazgo se confirmó primero con una prueba de concepto sobre el código sin corregir. Cada corrección trae su prueba automática, salvo `d246704e`, `1da56394` y `ec193f96`, que se comprobaron con los recorridos `23`, `33` y `31`.
+
+### J.2 Commits de corrección (30)
+
+| # | Commit | Corrección | Comprobación |
+| :-: | :-- | :-- | :-- |
+| 1 | `63ed5dc6` | El token del QR del carnet era un UUID de versión 1 de MariaDB (hora + MAC): con el QR propio se dedujeron sin sesión los carnets de ADMIN, CONTADOR y ENTRENADOR en 8.260 peticiones, sin ningún 429. Ahora el token es aleatorio, los tokens v1 existentes se regeneran y la verificación pública tiene límite de peticiones. | `20` S1a–S1c, `23` |
+| 2 | `d246704e` | El cupo de inicio de sesión era común a todo el servidor: 35 fallos desde `127.0.0.1` bloquearon el login correcto del ADMIN desde `::1`. Ahora cada IP tiene su ventana. | `23` |
+| 3 | `391a484f` | La bitácora no veía los 403 que corta `[Authorize]` y guardaba los inicios de sesión sin usuario. Ahora registra los 401 y 403, las excepciones y la identidad del login. | `20` S5a, S5b |
+| 4 | `2a9e502a` | `GET /api/users` entregaba al ENTRENADOR el personal, con correo y documento. ENTRENADOR y CONTADOR reciben ahora solo deportistas. | `20` S4 |
+| 5 | `2138f1b1` | Promover a CLUB dejaba en blanco la dirección (cifrada) y la ciudad de la sede CLUB. | `24` |
+| 6 | `ff31eafb` | Asignar categoría: el ENTRENADOR cambiaba la del ADMIN y una sede inexistente daba 500. Ahora solo se asigna a deportistas, con sede y modalidad válidas, y lo demás responde 400. | `20` S10, S10b |
+| 7 | `fbe8b4ac` | El ENTRENADOR leía la ficha médica de cualquier usuario, incluida la del ADMIN. Ahora solo la de deportistas. | `20` S6, M1 |
+| 8 | `5c17446b` | Pagar sobre la membresía de otro miembro respondía 401 y el frontend cerraba la sesión. Ahora responde 403 (`ForbiddenAccessException`). | `20` S13 |
+| 9 | `868b3832` | Abonos: un abono de 1.000 COP movía `FechaFin` un periodo completo, porque se sumaban los pagos de siempre, y se aceptaba un abono igual al total con abonos ya aprobados. Ahora el saldo se lleva por periodo, el tope es el saldo pendiente y el ingreso manual de una mensualidad completa renueva la membresía. | `20` S7, S7b, S8; `30` |
+| 10 | `06b5909e` | Fotos y comprobantes: se aceptaba un HTML guardado como `.png`. Ahora se revisa la firma del contenido (PNG, JPEG y `%PDF-`). | `20` S11; `30` |
+| 11 | `423f7b18` | Documento CC/TI: se guardaban 80 caracteres con letras. Ahora la API y los formularios exigen solo dígitos, entre 5 y 11. | `20` S12 |
+| 12 | `0ba5de0a` | Borrados: las tablas que `Program.cs` crea con SQL no tenían claves foráneas y dejaban fichas y acudientes huérfanos; el archivo del comprobante quedaba en disco tras el borrado físico; borrar un entrenador con sesiones daba 500. | `21`, `22`, `25` |
+| 13 | `1da56394` | Cada arranque renombraba las sedes 1 y 2 y deshacía el nombre que les ponía el administrador. Ahora solo se renombran si conservan el nombre del seed anterior. | `33` |
+| 14 | `c9c62375` | Un pago sobre una membresía o un usuario inexistente daba 500. Ahora responde 404. | `26` |
+| 15 | `07dec90a` | El carnet dibujaba una matriz fija de 11×11 que ningún lector podía escanear, y su nombre accesible leía el token completo. Ahora es un QR real (ECC M, librería `uqr`) que abre la verificación pública. | `30` (decodificado con jsQR) |
+| 16 | `63fbf3dd` | La ficha médica del deportista se volvía a pedir en cada repintado del panel y borraba lo escrito. | Prueba unitaria y `poc-rerender-ficha.json` |
+| 17 | `2e44c292` | La ficha médica y la liquidación eran `div` con `aria-modal`: el foco salía del modal, `Esc` no los cerraba y la liquidación no tenía nombre. Ahora usan `<dialog>` con `showModal()`. | `30` |
+| 18 | `47772ebb` | El panel de alertas pasa a `<dialog popover="auto">` con `popovertarget`: cierra con `Esc` y con clic fuera, la campana anuncia si está abierto y el panel queda en la capa superior. | `30` |
+| 19 | `f13201cb` | El tema guardado se aplica antes del primer pintado. Se añadieron `meta color-scheme` y la sincronía entre pestañas, y el botón ahora dice la acción («Cambiar a modo claro»). | `30` |
+| 20 | `516f752d` | Etiquetas asociadas a su campo y botones de icono con nombre propio, no solo `title`. | Pruebas unitarias |
+| 21 | `2d26f106` | `<caption>` y `scope="col"` en 10 tablas (62 encabezados). | `30` |
+| 22 | `d1f0e71f` | La observación excluyente «1 de 2» se elige con radios nativos dentro de `fieldset` y `legend`. | Prueba unitaria |
+| 23 | `a2123652` | El deportista no podía subir su comprobante sin enviar `UsuarioId` (400). Ahora el titular sale siempre de la sesión. | `27` |
+| 24 | `ac36459c` | La reasignación de categoría pasa a un `<dialog>` nativo. | `30` |
+| 25 | `faa7a5a0` | Tema claro incompleto: había 347 fallos de contraste solo en claro. Ahora se reasignan todas las clases oscuras en uso, y una prueba falla si aparece una clase sin su regla en claro. | `31`: 0 en claro |
+| 26 | `ec193f96` | Botones verdes y ámbar de los módulos nuevos con contraste AA. | `31`: 0 en oscuro |
+| 27 | `84f0350b` | Los accesos a liquidación y mora anuncian la vista activa (`aria-current`). | Prueba unitaria |
+| 28 | `0bee8a35` | El aviso de promoción decía «fue promovido» y solo el nombre de pila. Ahora es neutro y lleva el nombre completo. | Prueba unitaria; `30` |
+| 29 | `90bf5e73` | Los avisos inmediatos se repetían en cada recarga. Ahora salen una vez por sesión del navegador (`sessionStorage`). | Prueba unitaria; `30` |
+| 30 | `7e26f2be` | La prueba del tema claro importaba el código con `?raw` y la cobertura dejaba fuera los archivos sin pruebas: marcaba 65,5 % en lugar del 45,38 % real. | `tests.ps1` |
+
+No fueron defectos:
+- El orden de foco del panel de alertas sigue la especificación de `popover`.
+- «Liquidar Sugerido» liquida sin diálogo, a propósito.
+- La API responde 404 a `GET /api/medical-records/{id}` mientras la ficha no existe; el frontend lo trata como ficha vacía.
+
+### J.3 Verificación
+
+**Navegador** (sobre `90bf5e73`, base nueva en cada recorrido):
+
+| Recorrido | Resultado |
+| :-- | :-- |
+| `01` pantallas de los 4 roles | 4 inicios de sesión y 33 rutas sin 4xx/5xx, errores de consola ni peticiones fallidas. |
+| `04` administrador | 27/27 |
+| `05` miembro, contador, entrenador y autenticación | 41/41 |
+| `10` comprobantes | 19/19 |
+| `12` arreglos del 12 de noviembre | 19/19 |
+| `30` módulos nuevos | 39/39 |
+| `31` contraste (axe) | Recibido `20e470a9`: 5 en oscuro y 347 en claro. Final: **0 y 0**. |
+| `32` tema claro | 9 capturas del recibido y 9 del final, con las mismas pantallas. |
+| `33` sede renombrada | Se conserva tras reiniciar la API. |
+
+**Seguridad** (`20`–`27` sobre el código final):
+- Todas las comprobaciones de vulnerabilidad dan «no confirma».
+- Solo «confirman» las dos matrices de acceso, que es lo esperado.
+- El detalle antes y después está en el README de las evidencias.
+
+**Secretos:**
+- Se revisaron a mano las 14.447 líneas añadidas en el rango, porque no hay escáner instalado: no hay secretos nuevos.
+- Las 2 coincidencias son UUID de prueba.
+- Las llaves de `appsettings.Development.json` son anteriores (`d1e167cd`) y la API las rechaza fuera de Development.
+
+**Suites automáticas** (459 pruebas en verde):
+
+| Suite | Recibido (`20e470a9`) | Final (`7e26f2be`) |
+| :-- | :-- | :-- |
+| Backend `dotnet test` | 241/241 | **329/329** |
+| Frontend `vitest run` | 99/99 (26 archivos) | **119/119 (31 archivos)** |
+| Frontend cobertura (sentencias) | 40,18 % | 45,38 % |
+| Frontend `tsc` · `eslint` | 0 errores · 127 advertencias | 0 errores · 127 advertencias |
+| Frontend `vite build` | 1.253,14 kB | 1.273,71 kB (gzip 354,73 kB) |
+| Microservicios | 11/11 | 11/11 |
+| `npm audit` y NuGet | 0 | 0 |
+
+### J.4 Modern Web Guidance aplicada
+
+- **Diálogos.** `<dialog>` con `showModal()`, `aria-labelledby` y `autofocus`, sin `aria-modal`, en la ficha médica, la liquidación y la categoría. Sigue el visor de comprobantes, que ya era nativo.
+- **Paneles no modales.** `popover="auto"` con `popovertarget` en las alertas. La posición junto a la campana usa `position-area` dentro de `@supports`.
+- **Tema.**
+  - `meta color-scheme`.
+  - Tema guardado aplicado antes del primer pintado.
+  - Evento `storage` entre pestañas.
+  - Botón que anuncia la acción.
+  - Tema claro con contraste AA.
+- **Accesibilidad.**
+  - Ningún botón se nombra solo con `title`.
+  - Tablas con `caption` y `scope`.
+  - Etiquetas con `for`.
+  - Radios agrupados con `fieldset` y `legend`.
+  - `aria-current` en la vista activa.
+  - El QR tiene un nombre accesible que no lee el token.
+
+### J.5 Hallazgos sin corregir
+
+Son anteriores a los 22 commits o requieren una decisión:
+
+1. **Diálogos antiguos.** Siguen como capa `div` y no como `<dialog>`:
+   - Los rechazos de pago de `AccountantDashboard` y `AdminPaymentsPage`, que tienen `role="dialog"` y `aria-modal`.
+   - La subida de comprobante de `MemberDashboard`.
+   - Los formularios de `CompetitionsPage`, `EvaluationsPage`, `LocationsPage`, `PlansPage`, `MembershipsPage`, `RegistrationsPage` y `CalendarPage`.
+   - Los dos de `TrainingsPage`.
+   - El de usuarios de `UsersPage`.
+
+   `ConfirmDialogModal` tiene su propia trampa de foco. Conviene llevarlos a `<dialog>` como los nuevos: el navegador contiene el foco, cierra con `Esc` y deja inerte la página sin código propio.
+2. **Contraste fuera de lo que mide axe**, porque solo aparece en estados que el recorrido no abre:
+   - La variante `warning` de `ConfirmDialogModal` (`bg-amber-600` con texto blanco, 3,18:1).
+   - Los botones «Aprobar» `bg-emerald-600` de `AccountantDashboard` y `AdminPaymentsPage`.
+   - Los `hover:bg-*-500` con texto blanco (`blue-500` 3,68:1, `rose-500` 3,65:1).
+3. **Tema.**
+   - No hay opción «según el sistema».
+   - Conviene pasar el tema a variables con `light-dark()` en lugar de reglas `html[data-theme="light"] .clase`.
+   - La regla de borde de `.erp-main-canvas input:not(...)` tiene más especificidad que la de `:focus`.
+4. **Textos.**
+   - «Plan Plan Premium · Estado: ACTIVA» en `AccountantDashboard` y «Plan {plan} - {estado}» en `AdminPaymentsPage`.
+   - La competencia sembrada conserva la ubicación «Sede Principal Norte».
+   - `user-form-fecha-nacimiento` tiene `label` y `aria-label` a la vez.
+5. **Validaciones.**
+   - El teléfono del acudiente no se valida.
+   - El año y el mes de la liquidación no tienen rango.
+   - El miembro no puede registrar abonos desde su portal; los registra el contador.
+6. **Sesión.** La respuesta del login anuncia `tokenExpira` a 8 horas y la cookie `XSRF-TOKEN` dura 8 horas, pero el JWT vence a los 60 minutos (`AuthService`, desde `be176936`). El frontend no usa `tokenExpira`.
+7. **Móvil.** El panel de alertas ocupa de 0 a 320 px y toca el borde izquierdo.
+8. **Conocidos de antes:**
+   - Corte de conexión con archivos de 6 MB («Failed to fetch»).
+   - La nota «(ya no es entrenador activo)» se corta en el selector cerrado.
+   - Fechas en UTC en los nombres de los reportes (H.3).
+9. **Secretos.** El CI no escanea secretos y no hay hook `pre-commit`. Propuesta: un paso de gitleaks en `ci.yml`.
+
+### J.6 Pendientes
+
+1. **Publicación.** Hay 53 commits locales sobre `origin` (`6cc85689`), contando el de este documento. No se ha hecho `git push`.
+2. **Antes del próximo despliegue en Render:** `JwtSettings__Secret` y `EncryptionSettings__MasterKey` (H.4).
+3. **Docker:** construir y levantar las imágenes.
+4. **CI:** Node 22.12 o superior para Vitest 5, las pruebas de los microservicios y el escaneo de secretos.
+5. **Decidir** los puntos de J.5 y los de seguridad abiertos de H.4 (CSRF obligatorio, canal del PIN y sesión en `localStorage`).
+6. **Decisión de producto:** el 11 de noviembre se acordó «pago único y total, sin abonos», pero los commits del 23 de noviembre incorporaron `ABONO_PARCIAL`. Hay que confirmar que los abonos se quedan.
+
+### J.7 Evidencias
+
+Fuera del repositorio, en `PROYECTO\Evidencias_Prueba_Navegador_2026-11-23\`. Su `README.md` explica cada carpeta y cómo repetir la prueba:
+- Capturas de la pasada final.
+- Tema claro del recibido frente al final.
+- Mediciones de axe.
+- Seguridad antes y después.
+- Registros de las suites.
+- Escaneo de secretos.
+- Scripts.
+
+Los JWT se reemplazaron por `[JWT eliminado]` y los tokens largos se abreviaron.
+
+### J.8 Estado operativo vigente
+
+- **Rama:** `Requerimientos_en_Automatico`. **Código:** `7e26f2be`. El árbol de trabajo queda limpio tras el commit de este documento.
+- **Pruebas:** 459 en verde (backend 329, frontend 119 y microservicios 11), con tipos, lint, build y auditorías de dependencias en 0 errores.
+- **Navegador:** J.3, sin fallos.
