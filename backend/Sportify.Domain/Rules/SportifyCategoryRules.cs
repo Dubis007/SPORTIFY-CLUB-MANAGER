@@ -70,6 +70,47 @@ public static class SportifyCategoryRules
         return (trimmed, isProvisional);
     }
 
+    /// <summary>Una CC tiene hasta 10 dígitos y una TI hasta 11; las cédulas antiguas pueden ser más cortas.</summary>
+    public const int MinDocumentDigits = 5;
+    public const int MaxDocumentDigits = 11;
+    private const int MaxProvisionalSuffixLength = 12;
+
+    /// <summary>
+    /// Número real de CC o TI: solo dígitos, entre 5 y 11. Se quitan los puntos y espacios con los que se suele
+    /// escribir (1.012.345.678). Antes se guardaba cualquier texto: en la prueba se aceptaron 80 caracteres con letras.
+    /// </summary>
+    public static string ValidateDocumentNumber(string? numeroDocumento, string campo = "número de documento")
+    {
+        var limpio = (numeroDocumento ?? string.Empty).Trim().Replace(".", string.Empty).Replace(" ", string.Empty);
+        if (limpio.Length is < MinDocumentDigits or > MaxDocumentDigits || !limpio.All(char.IsAsciiDigit))
+        {
+            throw new ArgumentException(
+                $"El {campo} debe tener solo dígitos, entre {MinDocumentDigits} y {MaxDocumentDigits}.");
+        }
+
+        return limpio;
+    }
+
+    /// <summary>
+    /// Documento que se va a guardar al crear o editar un usuario. Vacío se convierte en provisional, un provisional
+    /// (PROV- y hasta 12 letras o dígitos) se conserva y cualquier otro valor tiene que ser un documento real.
+    /// </summary>
+    public static (string NumeroDocumento, bool EsProvisional) NormalizeDocumentForWrite(string? numeroDocumento, int? seedId = null)
+    {
+        var (numero, esProvisional) = NormalizeOrGenerateProvisionalDocument(numeroDocumento, seedId);
+        if (!esProvisional)
+            return (ValidateDocumentNumber(numero), false);
+
+        var sufijo = numero[5..];
+        if (sufijo.Length is 0 or > MaxProvisionalSuffixLength || !sufijo.All(char.IsAsciiLetterOrDigit))
+        {
+            throw new ArgumentException(
+                $"El documento provisional '{numero}' no es válido: debe ser PROV- seguido de hasta {MaxProvisionalSuffixLength} letras o dígitos.");
+        }
+
+        return (numero.ToUpperInvariant(), true);
+    }
+
     public static int? CalculateAge(DateTime? birthDate, DateTime? referenceDate = null)
     {
         if (!birthDate.HasValue)

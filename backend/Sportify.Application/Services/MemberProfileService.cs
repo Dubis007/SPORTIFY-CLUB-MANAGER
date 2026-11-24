@@ -59,11 +59,14 @@ public class MemberProfileService : IMemberProfileService
         if (string.IsNullOrWhiteSpace(numeroDocumento) || numeroDocumento.Trim().StartsWith("PROV-", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Debe ingresar un número de documento real y definitivo.");
 
+        var tipo = Sportify.Domain.Rules.SportifyCategoryRules.ValidateDocumentType(tipoDocumento);
+        var numero = Sportify.Domain.Rules.SportifyCategoryRules.ValidateDocumentNumber(numeroDocumento);
+
         var user = await _repository.GetUserByIdAsync(userId);
         if (user == null) return false;
 
-        user.TipoDocumento = Sportify.Domain.Rules.SportifyCategoryRules.ValidateDocumentType(tipoDocumento);
-        user.NumeroDocumento = numeroDocumento.Trim();
+        user.TipoDocumento = tipo;
+        user.NumeroDocumento = numero;
         user.RequiereActualizarDocumento = false;
         user.ActualizadoEn = Sportify.Domain.Time.ColombiaClock.Now;
         await _repository.UpdateUserAsync(user);

@@ -87,7 +87,9 @@ public class MedicalRecordService : IMedicalRecordService
             ?? throw new KeyNotFoundException($"El miembro con Id={targetUserId} no existe.");
 
         var tipoDocMiembro = SportifyCategoryRules.ValidateDocumentType(dto.TipoDocumento);
-        var identificacionMiembro = ValidateNonEmpty(dto.Identificacion, "Identificación del miembro");
+        // La identificación de la ficha pasa al NumeroDocumento del usuario: misma regla que el documento (CC o TI real)
+        var identificacionMiembro = SportifyCategoryRules.ValidateDocumentNumber(
+            ValidateNonEmpty(dto.Identificacion, "Identificación del miembro"), "número de identificación del miembro");
         var tipoSangreMiembro = ValidateBloodType(dto.TipoSangre, "miembro");
         var eps = XssSanitizer.ValidateAndSanitize(dto.Eps, nameof(dto.Eps));
         var apellidos = XssSanitizer.ValidateAndSanitize(dto.Apellidos, nameof(dto.Apellidos));
@@ -101,7 +103,9 @@ public class MedicalRecordService : IMedicalRecordService
             var gApellidos = XssSanitizer.ValidateAndSanitize(g.Apellidos, $"Acudientes[{i}].Apellidos");
             var gTelefono = ValidateNonEmpty(g.Telefono, $"Teléfono del acudiente #{i + 1}");
             var gTipoDoc = SportifyCategoryRules.ValidateDocumentType(g.TipoDocumento);
-            var gIdentificacion = ValidateNonEmpty(g.Identificacion, $"Identificación del acudiente #{i + 1}");
+            var gIdentificacion = SportifyCategoryRules.ValidateDocumentNumber(
+                ValidateNonEmpty(g.Identificacion, $"Identificación del acudiente #{i + 1}"),
+                $"número de identificación del acudiente #{i + 1}");
             var gSangre = ValidateBloodType(g.TipoSangre, $"acudiente #{i + 1}");
 
             acudientes.Add(new Acudiente
@@ -130,16 +134,13 @@ public class MedicalRecordService : IMedicalRecordService
             Acudientes = acudientes
         };
 
-        // Sincronizar documento definitivo del usuario si tenía uno provisional
-        if (!identificacionMiembro.StartsWith("PROV-", StringComparison.OrdinalIgnoreCase))
-        {
-            usuario.TipoDocumento = tipoDocMiembro;
-            usuario.NumeroDocumento = identificacionMiembro;
-            usuario.RequiereActualizarDocumento = false;
-            usuario.Apellido = apellidos;
-            usuario.ActualizadoEn = ColombiaClock.Now;
-            await _userRepository.UpdateAsync(usuario);
-        }
+        // La identificación ya se validó como documento real: queda como documento definitivo del usuario
+        usuario.TipoDocumento = tipoDocMiembro;
+        usuario.NumeroDocumento = identificacionMiembro;
+        usuario.RequiereActualizarDocumento = false;
+        usuario.Apellido = apellidos;
+        usuario.ActualizadoEn = ColombiaClock.Now;
+        await _userRepository.UpdateAsync(usuario);
 
         var saved = await _repository.UpsertAsync(ficha);
         saved.Usuario ??= usuario;

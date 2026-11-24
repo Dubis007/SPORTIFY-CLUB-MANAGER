@@ -36,6 +36,7 @@ import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
 import MedicalRecordModal from '../../components/medical/MedicalRecordModal';
+import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
 
 const ESCUELA_CATEGORIES = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO'];
 const CLUB_CATEGORIES = ['PRECLUB', 'MENORES', 'TRANSICION', 'PREJUVENIL', 'JUVENIL', 'MAYORES'];
@@ -914,16 +915,26 @@ export default function UsersPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label
+                    htmlFor="user-form-numero-documento"
+                    className="block text-xs font-semibold text-slate-300 mb-1"
+                  >
                     Número de Documento
                   </label>
                   <input
+                    id="user-form-numero-documento"
+                    name="numeroDocumento"
                     type="text"
                     placeholder="Ej. 1020304050"
+                    aria-describedby="user-form-numero-documento-hint"
+                    {...documentNumberInputProps({ allowProvisional: true })}
                     value={formData.numeroDocumento}
                     onChange={(e) => setFormData({ ...formData, numeroDocumento: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
+                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none [&:user-invalid]:border-red-500"
                   />
+                  <p id="user-form-numero-documento-hint" className="mt-1 text-[11px] text-slate-400">
+                    {DOCUMENT_NUMBER_HINT} Vacío asigna uno provisional.
+                  </p>
                 </div>
               </div>
 

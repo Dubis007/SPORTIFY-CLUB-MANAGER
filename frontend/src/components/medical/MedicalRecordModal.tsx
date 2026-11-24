@@ -18,6 +18,7 @@ import {
   BLOOD_TYPES,
   medicalRecordService,
 } from '../../services/api/medicalRecordService';
+import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
 
 interface MedicalRecordModalProps {
   open: boolean;
@@ -282,18 +283,30 @@ export default function MedicalRecordModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label
+                    htmlFor="medical-member-identificacion"
+                    className="block text-xs font-semibold text-slate-300 mb-1"
+                  >
                     Número de Identificación *
                   </label>
                   <input
+                    id="medical-member-identificacion"
+                    name="identificacion"
                     type="text"
                     required
                     disabled={readOnly}
                     placeholder="Ej. 1020304050"
+                    aria-describedby={readOnly ? undefined : 'medical-document-hint'}
+                    {...documentNumberInputProps()}
                     value={form.identificacion}
                     onChange={(e) => setForm({ ...form, identificacion: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500 disabled:opacity-70"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500 disabled:opacity-70 [&:user-invalid]:border-red-500"
                   />
+                  {!readOnly && (
+                    <p id="medical-document-hint" className="mt-1 text-[11px] text-slate-400">
+                      {DOCUMENT_NUMBER_HINT}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -441,16 +454,23 @@ export default function MedicalRecordModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      <label
+                        htmlFor={`medical-guardian-${idx}-identificacion`}
+                        className="block text-[11px] font-semibold text-slate-300 mb-1"
+                      >
                         Identificación *
                       </label>
                       <input
+                        id={`medical-guardian-${idx}-identificacion`}
+                        name={`acudientes.${idx}.identificacion`}
                         type="text"
                         required
                         disabled={readOnly}
+                        aria-describedby={readOnly ? undefined : 'medical-document-hint'}
+                        {...documentNumberInputProps()}
                         value={guardian.identificacion}
                         onChange={(e) => updateGuardian(idx, 'identificacion', e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500 disabled:opacity-70"
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500 disabled:opacity-70 [&:user-invalid]:border-red-500"
                       />
                     </div>
                     <div>

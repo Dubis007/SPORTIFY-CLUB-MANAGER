@@ -26,6 +26,7 @@ import {
 import { useMemberViewModel } from '../../viewmodels/useMemberViewModel';
 import { escapeSafeText } from '../../utils/xssSanitizer';
 import { MAX_UPLOAD_FILE_SIZE_MB, validateUploadFile } from '../../utils/fileValidation';
+import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
 import { profileService } from '../../services/profile/profileService';
 import ConfirmDialogModal, { useConfirmDialog } from '../../components/common/ConfirmDialogModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
@@ -618,12 +619,20 @@ export default function MemberDashboard() {
                       <option value="CC">CC</option>
                       <option value="TI">TI</option>
                     </select>
+                    <label htmlFor="member-doc-number" className="sr-only">
+                      Número de documento
+                    </label>
                     <input
+                      id="member-doc-number"
+                      name="numeroDocumento"
                       type="text"
+                      required
                       placeholder="Nuevo número CC o TI..."
+                      aria-describedby="member-doc-number-hint"
+                      {...documentNumberInputProps()}
                       value={docNumber}
                       onChange={(e) => setDocNumber(e.target.value)}
-                      className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500"
+                      className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 outline-none focus:border-blue-500 [&:user-invalid]:border-red-500"
                     />
                     <button
                       type="submit"
@@ -632,6 +641,9 @@ export default function MemberDashboard() {
                     >
                       {savingDoc ? 'Guardando...' : 'Guardar CC/TI'}
                     </button>
+                    <p id="member-doc-number-hint" className="basis-full text-[11px] text-slate-400">
+                      {DOCUMENT_NUMBER_HINT}
+                    </p>
                   </form>
                 </div>
 

@@ -72,7 +72,7 @@ public class UserService : IUserService
         var apellido = XssSanitizer.ValidateAndSanitize(dto.Apellido, nameof(dto.Apellido));
         var correo = XssSanitizer.ValidateAndSanitize(dto.Correo, nameof(dto.Correo));
         var tipoDocumento = SportifyCategoryRules.ValidateDocumentType(dto.TipoDocumento);
-        var (numeroDocumento, esProvisional) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(dto.NumeroDocumento);
+        var (numeroDocumento, esProvisional) = SportifyCategoryRules.NormalizeDocumentForWrite(dto.NumeroDocumento);
         var preferenciaTema = SportifyCategoryRules.NormalizeThemePreference(dto.PreferenciaTema);
 
         // Una sede inexistente terminaba en un 500 al guardar por la clave foránea
@@ -131,9 +131,11 @@ public class UserService : IUserService
             usuario.TipoDocumento = SportifyCategoryRules.ValidateDocumentType(dto.TipoDocumento);
         }
 
-        if (!string.IsNullOrWhiteSpace(dto.NumeroDocumento))
+        // Solo se valida un número nuevo: el formulario reenvía el actual y un valor antiguo no debe impedir otros cambios
+        if (!string.IsNullOrWhiteSpace(dto.NumeroDocumento)
+            && !string.Equals(dto.NumeroDocumento.Trim(), usuario.NumeroDocumento, StringComparison.OrdinalIgnoreCase))
         {
-            var (numDoc, esProv) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(dto.NumeroDocumento);
+            var (numDoc, esProv) = SportifyCategoryRules.NormalizeDocumentForWrite(dto.NumeroDocumento);
             usuario.NumeroDocumento = numDoc;
             usuario.RequiereActualizarDocumento = esProv;
         }
