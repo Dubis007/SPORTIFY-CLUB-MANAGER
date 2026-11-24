@@ -284,10 +284,11 @@ export default function MembershipsPage() {
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label htmlFor="membership-form-usuario" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                   Deportista
                 </label>
                 <select
+                  id="membership-form-usuario"
                   required
                   value={formData.usuarioId}
                   onChange={(e) =>
@@ -307,10 +308,11 @@ export default function MembershipsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label htmlFor="membership-form-plan" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                   Plan de Membresía
                 </label>
                 <select
+                  id="membership-form-plan"
                   required
                   value={formData.planMembresiaId}
                   onChange={(e) =>
@@ -328,10 +330,11 @@ export default function MembershipsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label htmlFor="membership-form-fecha-inicio" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                   Fecha de Inicio
                 </label>
                 <input
+                  id="membership-form-fecha-inicio"
                   type="date"
                   required
                   value={formData.fechaInicio}

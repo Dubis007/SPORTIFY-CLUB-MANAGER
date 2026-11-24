@@ -542,10 +542,11 @@ export default function AccountantDashboard() {
 
           <form onSubmit={handleSubmit(onManualPaymentSubmit)} className="space-y-4" noValidate>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              <label htmlFor="manual-payment-usuario" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                 Miembro / Atleta
               </label>
               <select
+                id="manual-payment-usuario"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                 {...register('usuarioId')}
               >
@@ -562,10 +563,11 @@ export default function AccountantDashboard() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              <label htmlFor="manual-payment-tipo" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                 Tipo de Pago
               </label>
               <select
+                id="manual-payment-tipo"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                 {...register('tipoPago')}
               >
@@ -577,10 +579,11 @@ export default function AccountantDashboard() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              <label htmlFor="manual-payment-membresia" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                 Membresía a Renovar / Activar (Opcional)
               </label>
               <select
+                id="manual-payment-membresia"
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                 {...register('membresiaId')}
               >
@@ -598,10 +601,11 @@ export default function AccountantDashboard() {
 
             {watchedTipoPago === 'COMPETENCIA' && (
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                <label htmlFor="manual-payment-competencia" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                   Competencia Asociada (Obligatoria *)
                 </label>
                 <select
+                  id="manual-payment-competencia"
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                   {...register('competenciaId', {
                     onChange: (e) => {
@@ -624,10 +628,11 @@ export default function AccountantDashboard() {
 
             {watchedTipoPago === 'OTRO' && (
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                <label htmlFor="manual-payment-descripcion" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                   Descripción del Concepto (Obligatoria *)
                 </label>
                 <input
+                  id="manual-payment-descripcion"
                   type="text"
                   placeholder="Ej. Uniforme oficial, inscripción evento..."
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
@@ -637,10 +642,11 @@ export default function AccountantDashboard() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              <label htmlFor="manual-payment-monto" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                 Monto Recibido (COP)
               </label>
               <input
+                id="manual-payment-monto"
                 type="number"
                 min={1000}
                 step={1000}
@@ -761,8 +767,10 @@ export default function AccountantDashboard() {
             )}
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
+                <label htmlFor="accountant-current-password" className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
                 <input
+                  id="accountant-current-password"
+                  autoComplete="current-password"
                   type="password"
                   required
                   value={pwdData.currentPassword}
@@ -771,8 +779,10 @@ export default function AccountantDashboard() {
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
+                <label htmlFor="accountant-new-password" className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
                 <input
+                  id="accountant-new-password"
+                  autoComplete="new-password"
                   type="password"
                   required
                   value={pwdData.newPassword}
@@ -781,10 +791,12 @@ export default function AccountantDashboard() {
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">
+                <label htmlFor="accountant-confirm-password" className="block text-xs text-slate-300 mb-1">
                   Confirmar Nueva Contraseña
                 </label>
                 <input
+                  id="accountant-confirm-password"
+                  autoComplete="new-password"
                   type="password"
                   required
                   value={pwdData.confirmPassword}

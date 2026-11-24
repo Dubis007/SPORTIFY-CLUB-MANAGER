@@ -462,6 +462,7 @@ export default function UsersPage() {
               <button
                 type="button"
                 onClick={clearFilters}
+                aria-label="Limpiar todos los filtros"
                 title="Limpiar todos los filtros"
                 className="shrink-0 p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
               >
@@ -703,6 +704,7 @@ export default function UsersPage() {
                               type="button"
                               onClick={() => setMedicalModalUser(user)}
                               className="p-2 text-rose-300 hover:bg-rose-500/15 rounded-lg transition-colors"
+                              aria-label={`${isCoach ? 'Consultar' : 'Ver o editar'} ficha médica de ${user.nombre} ${user.apellido}`}
                               title={
                                 isCoach
                                   ? 'Consultar ficha médica y acudientes (solo lectura)'
@@ -719,6 +721,7 @@ export default function UsersPage() {
                               type="button"
                               onClick={() => handlePromoteToClub(user)}
                               className="p-2 text-emerald-300 hover:bg-emerald-500/15 rounded-lg transition-colors"
+                              aria-label={`Promover a ${user.nombre} ${user.apellido} de ESCUELA a CLUB`}
                               title="Promover de ESCUELA a CLUB"
                             >
                               <ArrowUpRight size={16} />
@@ -731,6 +734,7 @@ export default function UsersPage() {
                               type="button"
                               onClick={() => openCategoryModal(user)}
                               className="p-2 text-indigo-300 hover:bg-indigo-500/15 rounded-lg transition-colors"
+                              aria-label={`Reasignar categoría deportiva de ${user.nombre} ${user.apellido}`}
                               title="Reasignar categoría deportiva"
                             >
                               <Tags size={16} />
@@ -742,6 +746,7 @@ export default function UsersPage() {
                               type="button"
                               onClick={() => handleResetPassword(user)}
                               className="p-2 text-amber-300 hover:bg-amber-500/20 rounded-lg transition-colors border border-amber-500/30 bg-amber-500/10"
+                              aria-label={`Restablecer la contraseña de ${user.nombre} ${user.apellido} (lo solicitó)`}
                               title="El usuario solicitó restablecer su contraseña"
                             >
                               <Key size={16} />
@@ -753,6 +758,7 @@ export default function UsersPage() {
                                 type="button"
                                 onClick={() => handleOpenModal(user)}
                                 className="p-2 text-blue-400 hover:bg-blue-500/15 rounded-lg transition-colors"
+                                aria-label={`Editar usuario ${user.nombre} ${user.apellido}`}
                                 title="Editar usuario"
                               >
                                 <Edit size={16} />
@@ -765,6 +771,7 @@ export default function UsersPage() {
                                     ? 'text-rose-400 hover:bg-rose-500/15'
                                     : 'text-emerald-400 hover:bg-emerald-500/15'
                                 }`}
+                                aria-label={`${user.activo ? 'Desactivar' : 'Activar'} usuario ${user.nombre} ${user.apellido}`}
                                 title={user.activo ? 'Desactivar usuario' : 'Activar usuario'}
                               >
                                 {user.activo ? <UserX size={16} /> : <UserCheck size={16} />}
@@ -773,6 +780,7 @@ export default function UsersPage() {
                                 type="button"
                                 onClick={() => handleDeleteUser(user)}
                                 className="p-2 text-rose-400 hover:bg-rose-500/20 rounded-lg transition-colors"
+                                aria-label={`Eliminar permanentemente al usuario ${user.nombre} ${user.apellido}`}
                                 title="Eliminar usuario permanentemente"
                               >
                                 <Trash2 size={16} />
@@ -811,10 +819,11 @@ export default function UsersPage() {
             </p>
             <form onSubmit={handleSaveCategory} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="modality-dialog-sede" className="block text-xs font-semibold text-slate-300 mb-1">
                   Modalidad Destino
                 </label>
                 <select
+                  id="modality-dialog-sede"
                   value={selectedModalitySedeId}
                   onChange={(e) => {
                     const nextMod = e.target.value;
@@ -828,10 +837,11 @@ export default function UsersPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="modality-dialog-categoria" className="block text-xs font-semibold text-slate-300 mb-1">
                   Categoría Deportiva
                 </label>
                 <select
+                  id="modality-dialog-categoria"
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100"
@@ -875,10 +885,11 @@ export default function UsersPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-nombre" className="block text-xs font-semibold text-slate-300 mb-1">
                     Nombre
                   </label>
                   <input
+                    id="user-form-nombre"
                     type="text"
                     required
                     value={formData.nombre}
@@ -887,10 +898,11 @@ export default function UsersPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-apellido" className="block text-xs font-semibold text-slate-300 mb-1">
                     Apellido
                   </label>
                   <input
+                    id="user-form-apellido"
                     type="text"
                     required
                     value={formData.apellido}
@@ -902,10 +914,11 @@ export default function UsersPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-tipo-documento" className="block text-xs font-semibold text-slate-300 mb-1">
                     Tipo Documento (CC / TI)
                   </label>
                   <select
+                    id="user-form-tipo-documento"
                     value={formData.tipoDocumento}
                     onChange={(e) => setFormData({ ...formData, tipoDocumento: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
@@ -939,10 +952,11 @@ export default function UsersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="user-form-email" className="block text-xs font-semibold text-slate-300 mb-1">
                   Correo Electrónico
                 </label>
                 <input
+                  id="user-form-email"
                   type="email"
                   required
                   value={formData.correo}
@@ -953,10 +967,12 @@ export default function UsersPage() {
 
               {!editingUser && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-password" className="block text-xs font-semibold text-slate-300 mb-1">
                     Contraseña
                   </label>
                   <input
+                    id="user-form-password"
+                    autoComplete="new-password"
                     type="password"
                     required={!editingUser}
                     value={formData.contrasena}
@@ -968,10 +984,11 @@ export default function UsersPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-rol" className="block text-xs font-semibold text-slate-300 mb-1">
                     Rol
                   </label>
                   <select
+                    id="user-form-rol"
                     value={formData.rolNombre}
                     onChange={(e) =>
                       setFormData({ ...formData, rolNombre: e.target.value as UserRole })
@@ -986,10 +1003,11 @@ export default function UsersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-sede" className="block text-xs font-semibold text-slate-300 mb-1">
                     Modalidad / Sede
                   </label>
                   <select
+                    id="user-form-sede"
                     value={formData.sedeId}
                     onChange={(e) =>
                       setFormData({
@@ -1019,10 +1037,11 @@ export default function UsersPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-categoria" className="block text-xs font-semibold text-slate-300 mb-1">
                     Categoría Deportiva
                   </label>
                   <select
+                    id="user-form-categoria"
                     value={formData.categoria}
                     onChange={(e) => setFormData({ ...formData, categoria: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
@@ -1036,10 +1055,11 @@ export default function UsersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="user-form-fecha-nacimiento" className="block text-xs font-semibold text-slate-300 mb-1">
                     Fecha de Nacimiento
                   </label>
                   <input
+                    id="user-form-fecha-nacimiento"
                     type="date"
                     aria-label="Fecha de nacimiento"
                     value={formData.fechaNacimiento}

@@ -144,7 +144,8 @@ export default function VirtualCarnetCard({
           </div>
 
           {allowPhotoUpload && (
-            <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors">
+            // El input real está oculto (sr-only): la etiqueta muestra el anillo cuando el input tiene el foco del teclado
+            <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-400">
               <Camera size={13} className="text-blue-400" />
               <span>{uploading ? 'Subiendo...' : 'Subir / Cambiar Foto'}</span>
               <input
@@ -212,6 +213,7 @@ export default function VirtualCarnetCard({
             <button
               type="button"
               onClick={loadCarnet}
+              aria-label="Refrescar estado del carnet"
               title="Refrescar estado del carnet"
               className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700"
             >

@@ -172,6 +172,7 @@ export default function AuditLogsPage() {
             <button
               type="button"
               onClick={clearFilters}
+              aria-label="Limpiar filtros de auditoría"
               title="Limpiar filtros de auditoría"
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
             >

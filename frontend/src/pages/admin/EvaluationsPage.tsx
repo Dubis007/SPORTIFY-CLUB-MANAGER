@@ -273,6 +273,7 @@ export default function EvaluationsPage() {
                           type="button"
                           onClick={() => handleDelete(e.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-colors"
+                          aria-label={`Eliminar observación de ${e.usuarioNombre || `la inscripción #${e.inscripcionId}`}`}
                           title="Eliminar observación"
                         >
                           <Trash2 size={13} />
@@ -345,10 +346,11 @@ export default function EvaluationsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label htmlFor="evaluation-puntaje" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Puntaje (0 - 10)
                   </label>
                   <input
+                    id="evaluation-puntaje"
                     type="number"
                     step="0.1"
                     min="0"
@@ -362,10 +364,11 @@ export default function EvaluationsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label htmlFor="evaluation-nivel" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Nivel de Desempeño
                   </label>
                   <select
+                    id="evaluation-nivel"
                     required
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
                     value={formData.desempeno}

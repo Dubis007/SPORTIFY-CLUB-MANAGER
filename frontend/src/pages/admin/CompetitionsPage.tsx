@@ -245,6 +245,7 @@ export default function CompetitionsPage() {
                             type="button"
                             onClick={() => handleDelete(comp.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-colors"
+                            aria-label={`Eliminar competencia ${comp.nombre}`}
                             title="Eliminar competencia"
                           >
                             <Trash2 size={13} />
@@ -282,10 +283,11 @@ export default function CompetitionsPage() {
             </div>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label htmlFor="competition-form-nombre" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                   Nombre del Torneo
                 </label>
                 <input
+                  id="competition-form-nombre"
                   type="text"
                   placeholder="Ej. Copa Departamental de Otoño"
                   className={`w-full bg-slate-950 border ${
@@ -300,10 +302,11 @@ export default function CompetitionsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label htmlFor="competition-form-inicio" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Inicio
                   </label>
                   <input
+                    id="competition-form-inicio"
                     type="datetime-local"
                     className={`w-full bg-slate-950 border ${
                       errors.fechaInicio ? 'border-rose-500' : 'border-slate-800'
@@ -315,10 +318,11 @@ export default function CompetitionsPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label htmlFor="competition-form-cierre" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Cierre
                   </label>
                   <input
+                    id="competition-form-cierre"
                     type="datetime-local"
                     className={`w-full bg-slate-950 border ${
                       errors.fechaFin ? 'border-rose-500' : 'border-slate-800'
@@ -333,10 +337,11 @@ export default function CompetitionsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label htmlFor="competition-form-lugar" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Lugar / Escenario
                   </label>
                   <input
+                    id="competition-form-lugar"
                     type="text"
                     placeholder="Ej. Patinódromo Municipal Norte"
                     className={`w-full bg-slate-950 border ${
@@ -349,10 +354,11 @@ export default function CompetitionsPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label htmlFor="competition-form-costo" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                     Costo Inscripción (COP)
                   </label>
                   <input
+                    id="competition-form-costo"
                     type="number"
                     min={1000}
                     step={1000}
@@ -369,10 +375,11 @@ export default function CompetitionsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label htmlFor="competition-form-notas" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                   Notas breves (Opcional)
                 </label>
                 <textarea
+                  id="competition-form-notas"
                   rows={2}
                   placeholder="Categorías convocadas o requisitos..."
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500 resize-none"

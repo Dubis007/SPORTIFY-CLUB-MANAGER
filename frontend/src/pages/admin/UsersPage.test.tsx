@@ -124,6 +124,27 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
     expect(screen.getByTestId('counter-admins')).toHaveTextContent('1');
   });
 
+  it('los botones de icono de cada fila se nombran con la acción y la persona, sin depender de title', async () => {
+    render(<UsersPage />);
+    await screen.findByText('Mario Gómez');
+
+    expect(screen.getByRole('button', { name: 'Editar usuario Mario Gómez' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desactivar usuario Mario Gómez' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activar usuario Lucía Peña' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Eliminar permanentemente al usuario Mario Gómez' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver o editar ficha médica de Mario Gómez' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reasignar categoría deportiva de Mario Gómez' })).toBeInTheDocument();
+
+    // Ningún botón de solo icono queda nombrado únicamente por title
+    for (const button of screen.getAllByRole('button')) {
+      if (button.hasAttribute('title') && !button.textContent?.trim()) {
+        expect(button).toHaveAttribute('aria-label');
+      }
+    }
+  });
+
   it('permite combinar filtros de rol, estado, sede y búsqueda textual', async () => {
     render(<UsersPage />);
 

@@ -682,8 +682,10 @@ export default function MemberDashboard() {
               )}
               <form onSubmit={handleChangePassword} className="space-y-4">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
+                  <label htmlFor="member-current-password" className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
                   <input
+                    id="member-current-password"
+                    autoComplete="current-password"
                     type="password"
                     required
                     value={pwdData.currentPassword}
@@ -692,8 +694,10 @@ export default function MemberDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
+                  <label htmlFor="member-new-password" className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
                   <input
+                    id="member-new-password"
+                    autoComplete="new-password"
                     type="password"
                     required
                     value={pwdData.newPassword}
@@ -702,10 +706,12 @@ export default function MemberDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">
+                  <label htmlFor="member-confirm-password" className="block text-xs text-slate-300 mb-1">
                     Confirmar Nueva Contraseña
                   </label>
                   <input
+                    id="member-confirm-password"
+                    autoComplete="new-password"
                     type="password"
                     required
                     value={pwdData.confirmPassword}
@@ -752,10 +758,11 @@ export default function MemberDashboard() {
 
             <form onSubmit={handlePaymentSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                <label htmlFor="member-payment-monto" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
                   Valor Pagado (COP)
                 </label>
                 <input
+                  id="member-payment-monto"
                   type="number"
                   required
                   min="1000"
@@ -767,10 +774,11 @@ export default function MemberDashboard() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                <label htmlFor="member-payment-archivo" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
                   Archivo de Soporte (JPG, PNG o PDF — máx. {MAX_UPLOAD_FILE_SIZE_MB} MB)
                 </label>
                 <input
+                  id="member-payment-archivo"
                   type="file"
                   required
                   accept=".jpg,.jpeg,.png,.pdf"
