@@ -319,6 +319,7 @@ export default function AccountantDashboard() {
           <button
             type="button"
             onClick={() => setTab('liquidacion')}
+            aria-current={activeTab === 'liquidacion' ? 'page' : undefined}
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
               activeTab === 'liquidacion'
                 ? 'bg-emerald-700 text-white'
@@ -330,6 +331,7 @@ export default function AccountantDashboard() {
           <button
             type="button"
             onClick={() => setTab('mora')}
+            aria-current={activeTab === 'mora' ? 'page' : undefined}
             className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
               activeTab === 'mora'
                 ? 'bg-amber-700 text-white'
