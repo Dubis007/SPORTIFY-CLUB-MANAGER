@@ -18,7 +18,7 @@ public class CompetitionsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "ADMIN,ENTRENADOR,MIEMBRO")]
+    [Authorize(Roles = "ADMIN,CONTADOR,ENTRENADOR,MIEMBRO")]
     public async Task<IActionResult> GetAll()
     {
         var competitions = await _competitionService.GetAllAsync();

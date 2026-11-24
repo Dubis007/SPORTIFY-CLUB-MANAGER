@@ -111,4 +111,26 @@ public class VirtualCarnetServiceTests
         var byAdmin = await service.UploadCarnetPhotoAsync(4, file, requesterUserId: 1, requesterRole: "ADMIN");
         Assert.True(byAdmin.TieneFoto);
     }
+
+    [Fact]
+    public async Task GetQrPhoto_PermiteCrossOriginResourcePolicyParaIncrustarImagenEnFrontend()
+    {
+        var carnetServiceMock = new Mock<IVirtualCarnetService>();
+        carnetServiceMock.Setup(s => s.GetPhotoByQrTokenAsync("qr-abc"))
+            .ReturnsAsync((new byte[] { 137, 80, 78, 71 }, "image/png", "carnet.png"));
+
+        var controller = new Sportify.Api.Controllers.VirtualCarnetController(carnetServiceMock.Object)
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+            }
+        };
+
+        var actionResult = await controller.GetQrPhoto("qr-abc");
+
+        Assert.IsType<Microsoft.AspNetCore.Mvc.FileContentResult>(actionResult);
+        Assert.Equal("cross-origin", controller.Response.Headers["Cross-Origin-Resource-Policy"].ToString());
+        Assert.Equal("no-store", controller.Response.Headers["Cache-Control"].ToString());
+    }
 }

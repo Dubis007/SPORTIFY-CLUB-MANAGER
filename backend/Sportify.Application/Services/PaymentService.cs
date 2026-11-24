@@ -170,8 +170,7 @@ public class PaymentService : IPaymentService
             Estado = EstadoPago.APROBADO,
             FechaPago = now,
             FechaAprobacion = now,
-            AprobadoPorId = aprobadorId,
-            Competencia = competencia
+            AprobadoPorId = aprobadorId
         };
 
         await _paymentRepository.CreateAsync(pago);
@@ -182,7 +181,7 @@ public class PaymentService : IPaymentService
             await _paymentRepository.UpdateMembresiaAsync(membresia);
         }
 
-        return MapToDto(pago);
+        return MapToDto(pago, competencia?.Nombre);
     }
 
     public async Task<PaymentReceiptResponseDto> ManualWithReceiptAsync(ManualPaymentWithReceiptDto dto)
@@ -213,8 +212,7 @@ public class PaymentService : IPaymentService
             DescripcionConcepto = cleanConcepto,
             MontoCOP = dto.MontoCOP,
             Estado = EstadoPago.PENDIENTE,
-            FechaPago = now,
-            Competencia = competencia
+            FechaPago = now
         };
         await _paymentRepository.CreateAsync(pago);
 
@@ -255,13 +253,12 @@ public class PaymentService : IPaymentService
             DescripcionConcepto = cleanConcepto,
             MontoCOP = dto.MontoCOP,
             Estado = EstadoPago.PENDIENTE,
-            FechaPago = ColombiaClock.Now,
-            Competencia = competencia
+            FechaPago = ColombiaClock.Now
         };
 
         await _paymentRepository.CreateAsync(pago);
 
-        return MapToDto(pago);
+        return MapToDto(pago, competencia?.Nombre);
     }
 
     /// <inheritdoc/>
@@ -465,7 +462,9 @@ public class PaymentService : IPaymentService
         await _paymentRepository.UpdateAsync(pago);
     }
 
-    private static PaymentDto MapToDto(Pago p)
+    private static PaymentDto MapToDto(Pago p) => MapToDto(p, null);
+
+    private static PaymentDto MapToDto(Pago p, string? competenciaNombreOverride)
     {
         var nombreUsuario = p.Usuario is not null
             ? $"{p.Usuario.Nombre} {p.Usuario.Apellido}".Trim()
@@ -483,7 +482,7 @@ public class PaymentService : IPaymentService
             TipoPago = p.TipoPago.ToString(),
             MembresiaId = p.MembresiaId,
             CompetenciaId = p.CompetenciaId,
-            CompetenciaNombre = p.Competencia?.Nombre,
+            CompetenciaNombre = p.Competencia?.Nombre ?? competenciaNombreOverride,
             DescripcionConcepto = p.DescripcionConcepto,
             MontoCOP = p.MontoCOP,
             Estado = p.Estado.ToString(),

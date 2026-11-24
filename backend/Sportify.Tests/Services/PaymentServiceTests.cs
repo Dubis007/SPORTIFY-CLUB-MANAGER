@@ -237,4 +237,36 @@ public class PaymentServiceTests
         Assert.Equal(110_000m, item.DeudaAcumuladaCOP);
         Assert.True(item.AutorizadoEntrenarEnMora);
     }
+
+    [Fact]
+    public async Task ManualRegisterAsync_PagoCompetencia_NoAdjuntaEntidadCompetenciaYDevuelveNombre()
+    {
+        _repositoryMock.Setup(r => r.GetCompetenciaByIdAsync(1)).ReturnsAsync(new Competencia
+        {
+            Id = 1,
+            Nombre = "Torneo Relámpago",
+            CostoInscripcionCOP = 50_000m
+        });
+
+        Pago? capturedPago = null;
+        _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<Pago>()))
+            .Callback<Pago>(p => capturedPago = p)
+            .ReturnsAsync((Pago p) => p);
+
+        var result = await _service.ManualRegisterAsync(aprobadorId: 1, new ManualPaymentDto
+        {
+            UsuarioId = 5,
+            CompetenciaId = 1,
+            TipoPago = TipoPago.COMPETENCIA,
+            MontoCOP = 50_000m
+        });
+
+        Assert.NotNull(capturedPago);
+        Assert.Equal(1, capturedPago!.CompetenciaId);
+        // Debe enviarse solo la FK para evitar que EF intente reinsertar Competencia desde AsNoTracking
+        Assert.Null(capturedPago.Competencia);
+        Assert.Equal(1, result.CompetenciaId);
+        Assert.Equal("Torneo Relámpago", result.CompetenciaNombre);
+        Assert.Equal("APROBADO", result.Estado);
+    }
 }

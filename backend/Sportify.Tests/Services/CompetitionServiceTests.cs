@@ -42,4 +42,20 @@ public class CompetitionServiceTests
         Assert.NotNull(comp.EliminadoEn);
         mockRepo.Verify(r => r.UpdateAsync(comp), Times.Once);
     }
+
+    [Fact]
+    public void CompetitionsController_GetAll_PermiteConsultaAContadorYRestoDeRoles()
+    {
+        var method = typeof(Sportify.Api.Controllers.CompetitionsController).GetMethod(nameof(Sportify.Api.Controllers.CompetitionsController.GetAll));
+        Assert.NotNull(method);
+        var authorizeAttr = Assert.Single(
+            method!.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), inherit: true)
+                .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>());
+
+        var roles = (authorizeAttr.Roles ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Contains("ADMIN", roles);
+        Assert.Contains("CONTADOR", roles);
+        Assert.Contains("ENTRENADOR", roles);
+        Assert.Contains("MIEMBRO", roles);
+    }
 }

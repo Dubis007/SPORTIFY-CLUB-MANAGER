@@ -411,8 +411,11 @@ app.Use(async (context, next) =>
 {
     context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
     // Las respuestas de la API son internas y con datos autenticados: no se pueden incrustar desde otro origen
-    // (<img>, <script>, <iframe> sin CORS). El frontend no se ve afectado porque las pide con CORS.
-    context.Response.Headers.Append("Cross-Origin-Resource-Policy", "same-origin");
+    // (<img>, <script>, <iframe> sin CORS), excepto la fotografía pública del carnet virtual verificable por QR.
+    var isPublicCarnetPhoto = HttpMethods.IsGet(context.Request.Method)
+        && context.Request.Path.StartsWithSegments("/api/carnet/verify", StringComparison.OrdinalIgnoreCase)
+        && context.Request.Path.Value?.EndsWith("/photo", StringComparison.OrdinalIgnoreCase) == true;
+    context.Response.Headers.Append("Cross-Origin-Resource-Policy", isPublicCarnetPhoto ? "cross-origin" : "same-origin");
     // Ya no hace falta permitir que el frontend enmarque respuestas de la API: los documentos se muestran
     // desde un blob descargado con sesión, así que ninguna página puede incrustar la API en un iframe
     context.Response.Headers.Append("Content-Security-Policy", "frame-ancestors 'none'");

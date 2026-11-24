@@ -83,7 +83,6 @@ public class PaymentRepository : IPaymentRepository
     public async Task<Competencia?> GetCompetenciaByIdAsync(int competenciaId)
     {
         return await _context.Competencias
-            .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == competenciaId && c.EliminadoEn == null);
     }
 

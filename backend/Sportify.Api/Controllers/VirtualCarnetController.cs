@@ -113,6 +113,7 @@ public class VirtualCarnetController : ControllerBase
             return NotFound();
 
         Response.Headers.Append("Cache-Control", "no-store");
+        Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";
         return File(photo.Value.Content, photo.Value.ContentType, photo.Value.FileName);
     }
 }
