@@ -4,7 +4,7 @@ import UsersPage from './UsersPage';
 import { userService } from '../../services/users/userService';
 import { locationService } from '../../services/api/locationService';
 import { buildUsersExcelCsv } from '../../viewmodels/useUsersViewModel';
-import { UserRole } from '../../models';
+import { User, UserRole } from '../../models';
 import toast from 'react-hot-toast';
 
 vi.mock('react-hot-toast', () => ({
@@ -26,6 +26,7 @@ vi.mock('../../services/users/userService', () => ({
     updateUserStatus: vi.fn(),
     resetPassword: vi.fn(),
     deleteUser: vi.fn(),
+    assignCategory: vi.fn(),
   },
 }));
 
@@ -143,6 +144,33 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
         expect(button).toHaveAttribute('aria-label');
       }
     }
+  });
+
+  it('reasigna la categoría en un <dialog> nativo con nombre que se cierra al guardar', async () => {
+    const promoted: User = { ...sampleUsers[3], sedeId: 2, modalidad: 'CLUB', categoria: 'TRANSICION' };
+    vi.mocked(userService.assignCategory).mockResolvedValue(promoted);
+    render(<UsersPage />);
+    await screen.findByText('Mario Gómez');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reasignar categoría deportiva de Mario Gómez' }));
+
+    // Diálogo nativo abierto con showModal(), nombrado por su título; el primer campo lleva autofocus
+    const dialog = screen.getByRole('dialog', { name: 'Reasignar Categoría · Mario Gómez' });
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).not.toHaveAttribute('aria-modal');
+    expect(screen.getByLabelText('Modalidad Destino')).toHaveAttribute('autofocus');
+    expect(screen.getByRole('button', { name: 'Cerrar reasignación de categoría' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Modalidad Destino'), { target: { value: '2' } });
+    expect(screen.getByLabelText('Categoría Deportiva', { selector: '#modality-dialog-categoria' })).toHaveValue(
+      'TRANSICION'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar Categoría' }));
+
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    expect(userService.assignCategory).toHaveBeenCalledWith(4, 'TRANSICION', 2);
+    expect(toast.success).toHaveBeenCalledWith('Categoría actualizada a TRANSICION.');
   });
 
   it('permite combinar filtros de rol, estado, sede y búsqueda textual', async () => {

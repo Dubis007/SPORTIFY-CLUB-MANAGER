@@ -12,6 +12,7 @@ import {
 import { AttendanceBillingAuditItem } from '../../models';
 import { attendanceBillingService } from '../../services/api/attendanceBillingService';
 import { getColombiaDateParts } from '../../utils/colombiaTime';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const CATEGORIES = [
   'PRINCIPIANTE',
@@ -31,12 +32,6 @@ const formatCurrency = (amount: number) =>
     currency: 'COP',
     minimumFractionDigits: 0,
   }).format(amount);
-
-// React aplica `autoFocus` llamando a focus() al montar, con el diálogo todavía cerrado. Con el atributo real
-// es el propio <dialog> el que enfoca este campo al abrirse con showModal().
-const markAutofocus = (element: HTMLElement | null) => {
-  element?.setAttribute('autofocus', '');
-};
 
 export default function AttendanceBillingPanel() {
   const settleDialogRef = useRef<HTMLDialogElement>(null);

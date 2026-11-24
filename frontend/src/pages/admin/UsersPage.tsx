@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   Plus,
@@ -37,6 +37,7 @@ import ConfirmDialogModal, {
 } from '../../components/common/ConfirmDialogModal';
 import MedicalRecordModal from '../../components/medical/MedicalRecordModal';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const ESCUELA_CATEGORIES = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO'];
 const CLUB_CATEGORIES = ['PRECLUB', 'MENORES', 'TRANSICION', 'PREJUVENIL', 'JUVENIL', 'MAYORES'];
@@ -89,6 +90,22 @@ export default function UsersPage() {
   const [categoryModalUser, setCategoryModalUser] = useState<User | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('MENORES');
   const [selectedModalitySedeId, setSelectedModalitySedeId] = useState<string>('2');
+
+  // Reasignar categoría: <dialog> nativo con showModal() (foco atrapado, Esc, inerte el resto de la página)
+  const categoryDialogRef = useRef<HTMLDialogElement>(null);
+  const isCategoryOpen = categoryModalUser !== null;
+  useEffect(() => {
+    const dialog = categoryDialogRef.current;
+    if (!dialog) return;
+
+    if (isCategoryOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isCategoryOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isCategoryOpen]);
+
+  const closeCategoryDialog = () => categoryDialogRef.current?.close();
 
   const [formData, setFormData] = useState({
     nombre: '',
@@ -215,7 +232,7 @@ export default function UsersPage() {
     );
     if (ok) {
       toast.success(`Categoría actualizada a ${selectedCategory}.`);
-      setCategoryModalUser(null);
+      closeCategoryDialog();
     }
   };
 
@@ -799,20 +816,26 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {/* Modal Reasignar Categoría Manualmente (ADMIN y ENTRENADOR) */}
-      {categoryModalUser && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+      {/* Reasignar Categoría Manualmente (ADMIN y ENTRENADOR) */}
+      <dialog
+        ref={categoryDialogRef}
+        aria-labelledby="category-dialog-title"
+        onClose={() => setCategoryModalUser(null)}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {categoryModalUser && (
+          <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-base font-bold text-slate-100">
+              <h1 id="category-dialog-title" className="text-base font-bold text-slate-100">
                 Reasignar Categoría · {categoryModalUser.nombre} {categoryModalUser.apellido}
-              </h2>
+              </h1>
               <button
                 type="button"
-                onClick={() => setCategoryModalUser(null)}
+                onClick={closeCategoryDialog}
+                aria-label="Cerrar reasignación de categoría"
                 className="text-slate-400 hover:text-slate-200"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             <p className="text-xs text-slate-400">
@@ -824,6 +847,7 @@ export default function UsersPage() {
                   Modalidad Destino
                 </label>
                 <select
+                  ref={markAutofocus}
                   id="modality-dialog-sede"
                   value={selectedModalitySedeId}
                   onChange={(e) => {
@@ -859,7 +883,7 @@ export default function UsersPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setCategoryModalUser(null)}
+                  onClick={closeCategoryDialog}
                   className="px-4 py-2 text-xs font-semibold bg-slate-800 text-slate-300 rounded-xl"
                 >
                   Cancelar
@@ -873,8 +897,8 @@ export default function UsersPage() {
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
 
       {/* Modal Crear / Editar Usuario */}
       {isModalOpen && (
