@@ -11,11 +11,16 @@ public class MembershipService : IMembershipService
 {
     private readonly IMembershipRepository _repository;
     private readonly IAuditLogService? _auditLogService;
+    private readonly IFileStorageService? _fileStorageService;
 
-    public MembershipService(IMembershipRepository repository, IAuditLogService? auditLogService = null)
+    public MembershipService(
+        IMembershipRepository repository,
+        IAuditLogService? auditLogService = null,
+        IFileStorageService? fileStorageService = null)
     {
         _repository = repository;
         _auditLogService = auditLogService;
+        _fileStorageService = fileStorageService;
     }
 
     public async Task<IEnumerable<PlanMembresiaDto>> GetPlansAsync()
@@ -120,7 +125,11 @@ public class MembershipService : IMembershipService
         var titularNombre = $"{membresia.Usuario?.Nombre} {membresia.Usuario?.Apellido}".Trim();
         var planNombre = membresia.PlanMembresia?.Nombre ?? $"Plan #{membresia.PlanMembresiaId}";
 
-        await _repository.HardDeleteAsync(membresia);
+        var rutasComprobantes = await _repository.HardDeleteAsync(membresia) ?? [];
+        var (archivosBorrados, archivosFallidos) = StoredFileCleanup.DeleteStoredFiles(_fileStorageService, rutasComprobantes);
+        var detalleArchivos = archivosFallidos > 0
+            ? $" Comprobantes borrados del disco: {archivosBorrados}; no se pudieron borrar: {archivosFallidos}."
+            : $" Comprobantes borrados del disco: {archivosBorrados}.";
 
         if (_auditLogService is not null)
         {
@@ -136,7 +145,7 @@ public class MembershipService : IMembershipService
                 MetodoHttp = "DELETE",
                 Ruta = $"/api/memberships/{membershipId}",
                 CodigoEstado = 204,
-                Detalle = $"Eliminación física definitiva de membresía #{membershipId} ({planNombre}) del usuario #{titularId} ({titularNombre}) por ADMIN"
+                Detalle = $"Eliminación física definitiva de membresía #{membershipId} ({planNombre}) del usuario #{titularId} ({titularNombre}) por ADMIN.{detalleArchivos}"
             });
         }
 

@@ -82,12 +82,19 @@ public class MembershipRepository : IMembershipRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task HardDeleteAsync(Membresia membresia)
+    public async Task<IReadOnlyList<string>> HardDeleteAsync(Membresia membresia)
     {
         var pagosAsociados = await _context.Pagos
             .IgnoreQueryFilters()
+            .Include(p => p.Comprobante)
             .Where(p => p.MembresiaId == membresia.Id)
             .ToListAsync();
+
+        var rutasComprobantes = pagosAsociados
+            .Select(p => p.Comprobante?.RutaArchivo)
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .Select(r => r!)
+            .ToList();
 
         if (pagosAsociados.Count > 0)
         {
@@ -105,5 +112,6 @@ public class MembershipRepository : IMembershipRepository
 
         _context.Membresias.Remove(membresia);
         await _context.SaveChangesAsync();
+        return rutasComprobantes;
     }
 }

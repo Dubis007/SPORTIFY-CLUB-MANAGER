@@ -13,10 +13,12 @@ public class UserService : IUserService
     private const string MemberRole = "MIEMBRO";
 
     private readonly IUserRepository _userRepository;
+    private readonly IFileStorageService? _fileStorageService;
 
-    public UserService(IUserRepository userRepository)
+    public UserService(IUserRepository userRepository, IFileStorageService? fileStorageService = null)
     {
         _userRepository = userRepository;
+        _fileStorageService = fileStorageService;
     }
 
     /// <inheritdoc/>
@@ -269,10 +271,24 @@ public class UserService : IUserService
     /// <inheritdoc/>
     public async Task DeleteAsync(int id)
     {
-        var usuario = await _userRepository.GetByIdAsync(id)
+        _ = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
 
-        await _userRepository.DeleteAsync(id);
+        // Esas claves foráneas no borran en cascada: antes la base rechazaba el DELETE y el API respondía 500
+        var (pagosAprobados, entrenamientos, evaluaciones) = await _userRepository.CountStaffHistoryAsync(id);
+        var historial = new List<string>();
+        if (pagosAprobados > 0) historial.Add($"{pagosAprobados} pago(s) aprobados por él");
+        if (entrenamientos > 0) historial.Add($"{entrenamientos} entrenamiento(s) que dirige");
+        if (evaluaciones > 0) historial.Add($"{evaluaciones} evaluación(es) que registró");
+        if (historial.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"No se puede borrar el usuario porque tiene {string.Join(", ", historial)}. " +
+                "Desactívelo para quitarle el acceso y conservar el historial.");
+        }
+
+        var rutas = await _userRepository.DeleteAsync(id) ?? [];
+        StoredFileCleanup.DeleteStoredFiles(_fileStorageService, rutas);
     }
 
     /// <inheritdoc/>

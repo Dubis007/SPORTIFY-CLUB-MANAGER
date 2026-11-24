@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Sportify.Application.Exceptions;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
+using Sportify.Application.Services;
 using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Persistence;
 
@@ -36,10 +37,11 @@ public class ReceiptService : IReceiptService
             throw new ForbiddenAccessException("No tiene autorización para adjuntar comprobantes a pagos de otros usuarios.");
         }
 
-        var fileName = await _fileStorageService.SaveFileAsync(archivo, "receipts");
-        var relativePath = Path.Combine("receipts", fileName).Replace("\\", "/");
+        var fileName = await _fileStorageService.SaveFileAsync(archivo, StoredFileCleanup.ReceiptsFolder);
+        var relativePath = Path.Combine(StoredFileCleanup.ReceiptsFolder, fileName).Replace("\\", "/");
         // El tipo se deriva de la extensión ya validada, no del MIME que declaró el cliente
         var tipoMime = FileUploadValidator.ResolveContentType(fileName);
+        var rutaAnterior = pago.Comprobante?.RutaArchivo;
 
         if (pago.Comprobante is not null)
         {
@@ -64,6 +66,11 @@ public class ReceiptService : IReceiptService
         }
 
         await _context.SaveChangesAsync();
+
+        // Al reemplazar el comprobante, el archivo anterior ya no lo referencia ningún registro
+        if (!string.IsNullOrWhiteSpace(rutaAnterior) && !string.Equals(rutaAnterior, relativePath, StringComparison.OrdinalIgnoreCase))
+            StoredFileCleanup.DeleteStoredFiles(_fileStorageService, [rutaAnterior]);
+
         return relativePath;
     }
 

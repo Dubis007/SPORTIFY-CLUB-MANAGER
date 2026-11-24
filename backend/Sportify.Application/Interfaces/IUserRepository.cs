@@ -12,7 +12,13 @@ public interface IUserRepository
     Task<Sede?> GetSedeByIdAsync(int sedeId);
     Task<Usuario> CreateAsync(Usuario usuario, string rolNombre = "MIEMBRO");
     Task UpdateAsync(Usuario usuario);
-    Task DeleteAsync(int id);
+    /// <summary>
+    /// Borra el usuario con su ficha médica, acudientes y liquidaciones. Devuelve las rutas de sus archivos
+    /// (foto del carnet y comprobantes) para borrarlos del disco.
+    /// </summary>
+    Task<IReadOnlyList<string>> DeleteAsync(int id);
+    /// <summary>Registros que quedan a nombre de un usuario del personal y que la base no deja borrar en cascada.</summary>
+    Task<(int PagosAprobados, int Entrenamientos, int Evaluaciones)> CountStaffHistoryAsync(int id);
     Task UpdateRoleAsync(int userId, string rolNombre);
     Task<bool> EmailExistsAsync(string email, int? excludeId = null);
     Task<List<PasswordResetToken>> GetActiveTokensAsync(int userId);

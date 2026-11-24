@@ -85,14 +85,46 @@ public class UserRepository : IUserRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task<IReadOnlyList<string>> DeleteAsync(int id)
     {
         var usuario = await _context.Usuarios.FindAsync(id);
-        if (usuario != null)
-        {
-            _context.Usuarios.Remove(usuario);
-            await _context.SaveChangesAsync();
-        }
+        if (usuario is null)
+            return [];
+
+        var rutas = new List<string>();
+        if (!string.IsNullOrWhiteSpace(usuario.FotoCarnetRuta))
+            rutas.Add(usuario.FotoCarnetRuta);
+
+        // También los comprobantes de pagos con borrado lógico: la cascada los elimina de la base igual
+        rutas.AddRange(await _context.ComprobantesPago
+            .IgnoreQueryFilters()
+            .Where(c => c.Pago.UsuarioId == id)
+            .Select(c => c.RutaArchivo)
+            .ToListAsync());
+
+        // En una base existente Program.cs crea FichasMedicas, Acudientes y LiquidacionesMensuales con SQL directo y sin
+        // claves foráneas: la cascada de la base no las alcanza y quedaban registros sin dueño
+        var fichas = await _context.FichasMedicas
+            .Include(f => f.Acudientes)
+            .Where(f => f.UsuarioId == id)
+            .ToListAsync();
+        _context.Acudientes.RemoveRange(fichas.SelectMany(f => f.Acudientes));
+        _context.FichasMedicas.RemoveRange(fichas);
+        _context.LiquidacionesMensuales.RemoveRange(
+            await _context.LiquidacionesMensuales.Where(l => l.UsuarioId == id).ToListAsync());
+
+        _context.Usuarios.Remove(usuario);
+        await _context.SaveChangesAsync();
+        return rutas;
+    }
+
+    public async Task<(int PagosAprobados, int Entrenamientos, int Evaluaciones)> CountStaffHistoryAsync(int id)
+    {
+        // Con borrado lógico el registro sigue en la tabla y la clave foránea (NO ACTION) bloquea el borrado igual
+        var pagosAprobados = await _context.Pagos.IgnoreQueryFilters().CountAsync(p => p.AprobadoPorId == id);
+        var entrenamientos = await _context.Entrenamientos.IgnoreQueryFilters().CountAsync(e => e.EntrenadorId == id);
+        var evaluaciones = await _context.EvaluacionesCompetencia.IgnoreQueryFilters().CountAsync(e => e.EvaluadoPorId == id);
+        return (pagosAprobados, entrenamientos, evaluaciones);
     }
 
     public async Task UpdateRoleAsync(int userId, string rolNombre)

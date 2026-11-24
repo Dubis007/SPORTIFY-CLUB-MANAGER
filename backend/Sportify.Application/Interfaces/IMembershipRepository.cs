@@ -13,5 +13,6 @@ public interface IMembershipRepository
     Task<PlanMembresia?> GetPlanByIdAsync(int planId);
     Task<Membresia> AddAsync(Membresia membresia);
     Task UpdateAsync(Membresia membresia);
-    Task HardDeleteAsync(Membresia membresia);
+    /// <summary>Borra la membresía con sus pagos y liquidaciones; devuelve las rutas de los comprobantes borrados.</summary>
+    Task<IReadOnlyList<string>> HardDeleteAsync(Membresia membresia);
 }

@@ -109,6 +109,7 @@ public class VirtualCarnetService : IVirtualCarnetService
 
         var savedFileName = await _fileStorageService.SaveFileAsync(file, "carnet-photos");
         var relativePath = Path.Combine("carnet-photos", savedFileName).Replace("\\", "/");
+        var fotoAnterior = user.FotoCarnetRuta;
 
         user.FotoCarnetRuta = relativePath;
         if (CarnetQrTokenGenerator.NeedsRegeneration(user.CarnetQrToken))
@@ -118,6 +119,11 @@ public class VirtualCarnetService : IVirtualCarnetService
         user.ActualizadoEn = ColombiaClock.Now;
 
         await _userRepository.UpdateAsync(user);
+
+        // La foto reemplazada ya no la referencia ningún usuario: se borra para no acumular fotos en el servidor
+        if (!string.IsNullOrWhiteSpace(fotoAnterior) && !string.Equals(fotoAnterior, relativePath, StringComparison.OrdinalIgnoreCase))
+            StoredFileCleanup.DeleteStoredFiles(_fileStorageService, [fotoAnterior]);
+
         return BuildCarnetDto(user);
     }
 

@@ -76,10 +76,13 @@ public class FileStorageService : IFileStorageService
         return fullPath;
     }
 
-    public void DeleteFile(string filename)
+    public bool DeleteFile(string filename)
     {
         var filePath = GetFilePath(filename);
-        if (File.Exists(filePath))
-            File.Delete(filePath);
+        if (!File.Exists(filePath))
+            return false;
+
+        File.Delete(filePath);
+        return true;
     }
 }
