@@ -465,6 +465,11 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// Auditoría por fuera del manejador de excepciones y de la autorización: así también quedan registrados los
+// intentos rechazados (401/403 de [Authorize], CSRF, 429) y las peticiones que terminan en excepción, con el
+// código de estado que realmente recibió el cliente. El usuario autenticado se lee al volver de la tubería.
+app.UseMiddleware<GlobalAuditMiddleware>();
+
 // Registrar Global Exception Handler (.NET 8+)
 app.UseExceptionHandler();
 
@@ -483,7 +488,7 @@ app.UseCors("AllowFrontend");
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseMiddleware<CsrfValidationMiddleware>(); app.UseMiddleware<TenantRlsMiddleware>(); app.UseMiddleware<GlobalAuditMiddleware>();
+app.UseMiddleware<CsrfValidationMiddleware>(); app.UseMiddleware<TenantRlsMiddleware>();
 app.UseRateLimiter();
 
 // Mapear Health Checks consistente en /api/health con salida JSON estructurada

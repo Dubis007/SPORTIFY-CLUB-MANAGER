@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.Auth;
 using Sportify.Application.Interfaces;
 
@@ -27,7 +28,18 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
+        // La petición de login llega sin token: la bitácora toma de aquí el correo intentado y, si entra, quién es
+        var httpContext = HttpContext;
+        if (httpContext is not null)
+            httpContext.Items[GlobalAuditMiddleware.LoginEmailItemKey] = dto.Correo;
+
         var response = await _authService.LoginAsync(dto);
+
+        if (httpContext is not null)
+        {
+            httpContext.Items[GlobalAuditMiddleware.LoginUserIdItemKey] = response.Usuario.Id;
+            httpContext.Items[GlobalAuditMiddleware.LoginRoleItemKey] = response.Usuario.Rol;
+        }
 
         if (!string.IsNullOrWhiteSpace(response.CsrfToken) && Response != null)
         {
