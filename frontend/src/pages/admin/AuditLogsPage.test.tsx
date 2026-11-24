@@ -1,0 +1,74 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AuditLogsPage from './AuditLogsPage';
+import { auditLogService } from '../../services/api/auditLogService';
+
+vi.mock('../../services/api/auditLogService', () => ({
+  auditLogService: {
+    getPaged: vi.fn(),
+  },
+}));
+
+describe('AuditLogsPage — Log Global de Acciones por Rol (Exclusivo ADMIN)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(auditLogService.getPaged).mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          usuarioId: 1,
+          usuarioNombre: 'Ana Admin',
+          usuarioCorreo: 'admin@sportify.com',
+          rol: 'ADMIN',
+          accion: 'HARD_DELETE_MEMBERSHIP',
+          entidad: 'Memberships',
+          entidadId: '14',
+          metodoHttp: 'DELETE',
+          ruta: '/api/memberships/14',
+          codigoEstado: 204,
+          detalle: 'Eliminación física definitiva de membresía #14',
+          ipAddress: '127.0.0.1',
+          fechaHoraColombia: '2026-11-23T14:00:00',
+        },
+        {
+          id: 2,
+          usuarioId: 3,
+          usuarioNombre: 'Elena Coach',
+          usuarioCorreo: 'coach@sportify.com',
+          rol: 'ENTRENADOR',
+          accion: 'SENSITIVE_READ',
+          entidad: 'MedicalRecords',
+          entidadId: '4',
+          metodoHttp: 'GET',
+          ruta: '/api/medical-records/4',
+          codigoEstado: 200,
+          detalle: 'Consulta de ficha médica cifrada AES-256-GCM',
+          ipAddress: '127.0.0.1',
+          fechaHoraColombia: '2026-11-23T14:15:00',
+        },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+      totalPages: 1,
+    });
+  });
+
+  it('muestra los eventos auditados de escrituras, eliminaciones físicas y lecturas sensibles y permite filtrar por rol', async () => {
+    render(<AuditLogsPage />);
+
+    expect(await screen.findByText('HARD_DELETE_MEMBERSHIP')).toBeInTheDocument();
+    expect(screen.getByText('SENSITIVE_READ')).toBeInTheDocument();
+    expect(screen.getByText('Eliminación física definitiva de membresía #14')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Filtrar bitácora por rol'), {
+      target: { value: 'ENTRENADOR' },
+    });
+
+    await waitFor(() => {
+      expect(auditLogService.getPaged).toHaveBeenCalledWith(
+        expect.objectContaining({ rol: 'ENTRENADOR', page: 1 })
+      );
+    });
+  });
+});
