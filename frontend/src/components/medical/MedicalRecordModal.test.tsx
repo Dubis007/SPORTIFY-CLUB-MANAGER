@@ -98,6 +98,61 @@ describe('MedicalRecordModal — Ficha Médica y Acudientes (Permisos por Rol)',
     });
   });
 
+  it('se abre en un <dialog> nativo con nombre y etiquetas asociadas a cada campo', async () => {
+    render(
+      <MedicalRecordModal
+        open={true}
+        targetUser={{ id: 4, nombre: 'Mario', apellido: 'Gómez' }}
+        isOwnRecord={true}
+        onClose={vi.fn()}
+      />
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: /Ficha Médica y Acudientes · Mario Gómez/ });
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).not.toHaveAttribute('aria-modal');
+
+    expect(await screen.findByLabelText('EPS Vigente *')).toHaveValue('Sanitas EPS');
+    expect(screen.getByLabelText('Grupo Sanguíneo y RH *')).toHaveValue('O+');
+    // Cada acudiente es un grupo con leyenda; su teléfono abre el teclado telefónico
+    const acudiente = screen.getByRole('group', { name: /Acudiente #1/ });
+    expect(acudiente.tagName).toBe('FIELDSET');
+    expect(screen.getByLabelText('Teléfono Contacto *')).toHaveAttribute('type', 'tel');
+    // Tras cargar, el foco queda en el primer campo
+    await waitFor(() => expect(screen.getByLabelText('Apellidos *', { selector: '#medical-member-apellidos' })).toHaveFocus());
+  });
+
+  it('Esc con cambios sin guardar no cierra la ficha: avisa y ofrece descartar', async () => {
+    const onClose = vi.fn();
+    render(
+      <MedicalRecordModal
+        open={true}
+        targetUser={{ id: 4, nombre: 'Mario', apellido: 'Gómez' }}
+        isOwnRecord={true}
+        onClose={onClose}
+      />
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: /Ficha Médica y Acudientes/ });
+    fireEvent.change(await screen.findByLabelText('EPS Vigente *'), { target: { value: 'Compensar' } });
+
+    const esc = new Event('cancel', { cancelable: true });
+    act(() => {
+      dialog.dispatchEvent(esc);
+    });
+
+    expect(esc.defaultPrevented).toBe(true);
+    const discard = await screen.findByRole('button', { name: 'Descartar cambios' });
+    expect(discard).toHaveAccessibleDescription(/Hay cambios sin guardar/);
+    expect(discard).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(discard);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog).not.toHaveAttribute('open');
+  });
+
   it('no recarga la ficha ni borra lo escrito cuando el padre vuelve a pintar con otro objeto targetUser', async () => {
     const props = { open: true, readOnly: false, isOwnRecord: true, onClose: vi.fn() };
     const { rerender } = render(

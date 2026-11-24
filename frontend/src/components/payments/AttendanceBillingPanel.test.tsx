@@ -65,6 +65,12 @@ describe('AttendanceBillingPanel — Auditoría de Asistencias para Cobros', () 
 
     fireEvent.click(screen.getByRole('button', { name: /Caso Especial \/ Ajustar/i }));
 
+    // <dialog> nativo con nombre; las etiquetas nombran sus campos
+    const dialog = screen.getByRole('dialog', { name: 'Liquidar Mes · Camilo Patinador' });
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(screen.getByLabelText('Modalidad de Liquidación Mensual')).toHaveValue('CASO_ESPECIAL');
+    expect(screen.getByRole('button', { name: 'Cerrar liquidación' })).toBeInTheDocument();
+
     // Intentar guardar Caso Especial sin observación debe ser bloqueado
     fireEvent.click(screen.getByRole('button', { name: /Confirmar Liquidación/i }));
     expect(toast.error).toHaveBeenCalled();
@@ -72,7 +78,7 @@ describe('AttendanceBillingPanel — Auditoría de Asistencias para Cobros', () 
 
     // Con observación válida se guarda
     fireEvent.change(
-      screen.getByPlaceholderText(/Se autoriza liquidación proporcional/i),
+      screen.getByLabelText(/Observación de Auditoría/),
       { target: { value: 'Ingreso a mitad de mes autorizado' } }
     );
     fireEvent.click(screen.getByRole('button', { name: /Confirmar Liquidación/i }));
@@ -86,5 +92,7 @@ describe('AttendanceBillingPanel — Auditoría de Asistencias para Cobros', () 
         })
       );
     });
+    // Al guardar se cierra el diálogo
+    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
   });
 });

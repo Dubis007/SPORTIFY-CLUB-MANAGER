@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   Calculator,
@@ -32,7 +32,14 @@ const formatCurrency = (amount: number) =>
     minimumFractionDigits: 0,
   }).format(amount);
 
+// React aplica `autoFocus` llamando a focus() al montar, con el diálogo todavía cerrado. Con el atributo real
+// es el propio <dialog> el que enfoca este campo al abrirse con showModal().
+const markAutofocus = (element: HTMLElement | null) => {
+  element?.setAttribute('autofocus', '');
+};
+
 export default function AttendanceBillingPanel() {
+  const settleDialogRef = useRef<HTMLDialogElement>(null);
   const currentCol = useMemo(() => getColombiaDateParts(), []);
   const [year, setYear] = useState<number>(currentCol.year);
   const [month, setMonth] = useState<number>(currentCol.month);
@@ -74,6 +81,22 @@ export default function AttendanceBillingPanel() {
   useEffect(() => {
     fetchAudit();
   }, [fetchAudit]);
+
+  // <dialog> nativo abierto como modal: página inerte, foco contenido, cierre con Esc y foco de vuelta al
+  // botón de la fila que lo abrió, sin role, aria-modal ni manejadores de teclado propios.
+  const isSettleOpen = settlingItem !== null;
+  useEffect(() => {
+    const dialog = settleDialogRef.current;
+    if (!dialog) return;
+
+    if (isSettleOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isSettleOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isSettleOpen]);
+
+  const closeSettleDialog = () => settleDialogRef.current?.close();
 
   const openSettleModal = (
     item: AttendanceBillingAuditItem,
@@ -137,7 +160,7 @@ export default function AttendanceBillingPanel() {
           updated.montoFinalCobrarCOP
         )}.`
       );
-      setSettlingItem(null);
+      closeSettleDialog();
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message || 'No fue posible registrar la liquidación mensual.'
@@ -356,18 +379,19 @@ export default function AttendanceBillingPanel() {
       </div>
 
       {/* Modal de Liquidación y Caso Especial con Observación Obligatoria */}
-      {settlingItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50"
-        >
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+      <dialog
+        ref={settleDialogRef}
+        aria-labelledby="settle-dialog-title"
+        onClose={() => setSettlingItem(null)}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {settlingItem && (
+          <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
-                <h3 className="text-base font-bold text-slate-100">
+                <h1 id="settle-dialog-title" className="text-base font-bold text-slate-100">
                   Liquidar Mes · {settlingItem.nombreCompleto}
-                </h3>
+                </h1>
                 <p className="text-xs text-slate-400">
                   Asistencias efectivas: <strong>{settlingItem.asistenciasEfectivas} días</strong> ·
                   Plan: {settlingItem.planNombre} ({formatCurrency(settlingItem.precioBasePlanCOP)})
@@ -375,19 +399,23 @@ export default function AttendanceBillingPanel() {
               </div>
               <button
                 type="button"
-                onClick={() => setSettlingItem(null)}
+                onClick={closeSettleDialog}
+                aria-label="Cerrar liquidación"
                 className="text-slate-400 hover:text-slate-200"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
 
             <form onSubmit={handleSaveSettlement} noValidate className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="settle-tipo" className="block text-xs font-semibold text-slate-300 mb-1">
                   Modalidad de Liquidación Mensual
                 </label>
                 <select
+                  ref={markAutofocus}
+                  id="settle-tipo"
+                  name="tipoLiquidacion"
                   value={selectedTipo}
                   onChange={(e) =>
                     setSelectedTipo(
@@ -410,7 +438,7 @@ export default function AttendanceBillingPanel() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="settle-observacion" className="block text-xs font-semibold text-slate-300 mb-1">
                   Observación de Auditoría{' '}
                   {selectedTipo === 'CASO_ESPECIAL' ? (
                     <span className="text-rose-400">(Obligatoria para Caso Especial *)</span>
@@ -419,6 +447,8 @@ export default function AttendanceBillingPanel() {
                   )}
                 </label>
                 <textarea
+                  id="settle-observacion"
+                  name="observacion"
                   rows={3}
                   required={selectedTipo === 'CASO_ESPECIAL'}
                   value={observacion}
@@ -431,7 +461,7 @@ export default function AttendanceBillingPanel() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setSettlingItem(null)}
+                  onClick={closeSettleDialog}
                   className="px-4 py-2 text-xs font-semibold bg-slate-800 text-slate-300 rounded-xl"
                 >
                   Cancelar
@@ -446,8 +476,8 @@ export default function AttendanceBillingPanel() {
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }
