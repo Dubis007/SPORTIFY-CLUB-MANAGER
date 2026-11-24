@@ -101,11 +101,41 @@ export interface OverduePortfolioItem {
   membresiaId?: number | null;
   estadoMembresia: string;
   fechaFinMembresia?: string | null;
+  /** Cuotas vencidas de todas sus membresías: periodos del plan sin pagar, no meses calendario. */
   mesesEnMora: number;
   totalLiquidadoSinRecargosCOP: number;
   totalAbonadoAprobadoCOP: number;
   deudaAcumuladaCOP: number;
   autorizadoEntrenarEnMora: boolean;
+  /** Valor de la cuota que cubre el próximo pago (la más antigua sin pagar de `membresiaId`). */
+  valorCuotaCOP: number;
+  /** Lo que falta de esa cuota después de los abonos aprobados y de los que esperan revisión. */
+  saldoCuotaCOP: number;
+  membresias: OverdueMembershipDetail[];
+}
+
+/** Mora de una membresía (`OverdueMembershipDetailDto`), sin intereses, impuestos ni recargos. */
+export interface OverdueMembershipDetail {
+  membresiaId: number;
+  plan: string;
+  estado: string;
+  /** Fecha hasta la que la membresía está paga. */
+  fechaFin: string;
+  cuotasVencidas: number;
+  deudaCOP: number;
+  /** Valor de la cuota sin pagar más antigua: la liquidación de asistencias de su mes o el precio del plan. */
+  valorCuotaCOP: number;
+  /** Abonos aprobados que todavía no completan esa cuota. */
+  abonadoCuotaCOP: number;
+  /** Abonos enviados que el contador aún no revisa. */
+  abonosPendientesCOP: number;
+  saldoCuotaCOP: number;
+  /** Hasta qué día corre la mora: hoy, o el día de la cancelación o del reemplazo. */
+  fechaCorteMora: string;
+  /** La membresía se canceló o la reemplazó otra: lo vencido hasta ese día se cobra y la deuda ya no crece. */
+  moraCongelada: boolean;
+  /** Falso para una membresía cancelada o reemplazada sin cuotas pendientes: el pago va a la vigente. */
+  admitePagos: boolean;
 }
 
 export interface AttendanceBillingAuditItem {

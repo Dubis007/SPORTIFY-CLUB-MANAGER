@@ -1,0 +1,70 @@
+import type { OverdueMembershipDetail } from '../../models';
+import { formatCOP } from '../../utils/currency';
+import { cuotasVencidasTexto } from '../../utils/membershipDebt';
+
+interface MembershipBalanceProps {
+  debt: OverdueMembershipDetail;
+  /** ADMIN o CONTADOR autorizaron que siga entrenando (y con el carnet QR activo) mientras se pone al día. */
+  autorizadoEntrenarEnMora: boolean;
+}
+
+const describirEstado = (debt: OverdueMembershipDetail): { texto: string; clase: string } => {
+  if (debt.cuotasVencidas > 0) {
+    return {
+      texto: `${cuotasVencidasTexto(debt.cuotasVencidas)}: debes ${formatCOP(debt.deudaCOP)} sin recargos`,
+      clase: 'text-amber-300',
+    };
+  }
+  if (!debt.admitePagos) {
+    return { texto: 'Sin saldo pendiente. Los pagos nuevos van a tu membresía vigente.', clase: 'text-slate-400' };
+  }
+  if (debt.estado === 'PENDIENTE') {
+    return { texto: 'Pago pendiente: paga antes del día 16 del mes para no quedar en mora.', clase: 'text-amber-300' };
+  }
+  return { texto: 'Al día con tus cuotas.', clase: 'text-emerald-300' };
+};
+
+/** Estado de cuenta de una membresía en el portal del deportista, sin intereses, impuestos ni recargos. */
+export default function MembershipBalance({ debt, autorizadoEntrenarEnMora }: MembershipBalanceProps) {
+  const enMora = debt.cuotasVencidas > 0;
+  const estado = describirEstado(debt);
+
+  return (
+    <div className="mb-4 space-y-1.5 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
+      <p className={`font-semibold ${estado.clase}`}>{estado.texto}</p>
+      {enMora && debt.moraCongelada && (
+        <p className="text-slate-400">
+          La deuda dejó de crecer el {new Date(debt.fechaCorteMora).toLocaleDateString('es-CO')}, cuando esta
+          membresía se canceló o se reemplazó.
+        </p>
+      )}
+      {debt.admitePagos && (
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-slate-400">
+          <dt>Próxima cuota</dt>
+          <dd className="text-right text-slate-200">{formatCOP(debt.valorCuotaCOP)}</dd>
+          {debt.abonadoCuotaCOP > 0 && (
+            <>
+              <dt>Ya abonado</dt>
+              <dd className="text-right text-slate-200">{formatCOP(debt.abonadoCuotaCOP)}</dd>
+            </>
+          )}
+          {debt.abonosPendientesCOP > 0 && (
+            <>
+              <dt>Abonos en revisión</dt>
+              <dd className="text-right text-slate-200">{formatCOP(debt.abonosPendientesCOP)}</dd>
+            </>
+          )}
+          <dt>Falta de esa cuota</dt>
+          <dd className="text-right font-semibold text-slate-100">{formatCOP(debt.saldoCuotaCOP)}</dd>
+        </dl>
+      )}
+      {enMora && !debt.moraCongelada && (
+        <p className="text-slate-400">
+          {autorizadoEntrenarEnMora
+            ? 'Tienes autorización para seguir entrenando mientras te pones al día.'
+            : 'Mientras debas cuotas tu carnet QR aparece inactivo, salvo que administración o contabilidad autoricen que sigas entrenando.'}
+        </p>
+      )}
+    </div>
+  );
+}

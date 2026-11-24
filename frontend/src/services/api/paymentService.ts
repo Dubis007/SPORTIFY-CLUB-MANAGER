@@ -58,6 +58,17 @@ export interface ManualPaymentPayload extends CreatePaymentPayload {
   usuarioId: number;
 }
 
+/** Monto mínimo de un pago en la API (`[Range(1000, ...)]` en los DTO de pagos). */
+export const MIN_PAYMENT_COP = 1000;
+
+/** Pago que reporta el deportista desde su portal: la mensualidad completa o un abono a la cuota pendiente. */
+export interface MemberPaymentReport {
+  membresiaId: number;
+  tipoPago: Extract<TipoPago, 'MENSUALIDAD_TOTAL' | 'ABONO_PARCIAL'>;
+  montoCOP: number;
+  archivo: File;
+}
+
 export const paymentService = {
   getAll: async (page: number, pageSize: number): Promise<PagedResult<Payment>> => {
     const response = await apiClient.get<PagedResult<Payment>>('/api/payments', {
@@ -108,20 +119,22 @@ export const paymentService = {
     return response.data;
   },
 
-  create: async (data: CreatePaymentPayload): Promise<Payment> => {
-    const response = await apiClient.post<Payment>('/api/payments', data);
-    return response.data;
-  },
-
-  uploadReceipt: async (pagoId: number, file: File): Promise<void> => {
-    const check = validateUploadFile(file);
+  /**
+   * El deportista reporta un pago con su comprobante en una sola solicitud; queda PENDIENTE hasta que el contador lo
+   * apruebe y el titular sale de la sesión. Antes se creaba el pago y después se subía el archivo: si el servidor
+   * rechazaba el comprobante, el pago quedaba sin soporte y, siendo un abono, ocupaba el saldo de la cuota.
+   */
+  reportWithReceipt: async (data: MemberPaymentReport): Promise<void> => {
+    const check = validateUploadFile(data.archivo);
     if (!check.valid) {
       throw new Error(check.error);
     }
     const formData = new FormData();
-    formData.append('pagoId', pagoId.toString());
-    formData.append('archivo', file);
-    await apiClient.post('/api/receipts', formData, {
+    formData.append('MembresiaId', data.membresiaId.toString());
+    formData.append('TipoPago', data.tipoPago);
+    formData.append('MontoCOP', data.montoCOP.toString());
+    formData.append('Archivo', data.archivo);
+    await apiClient.post('/api/payments/manual-with-receipt', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },

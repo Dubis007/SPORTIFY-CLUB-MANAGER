@@ -82,7 +82,7 @@ export default function OverduePortfolioPanel() {
             <ShieldAlert size={18} className="text-amber-400" /> Cartera en Mora Acumulable (Sin Intereses ni Recargos)
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Ventana de pago oportuno: días 1 al 15 del mes (UTC-5). A partir del día 16 se acumula el saldo pendiente sin recargos. Puedes autorizar que el deportista siga entrenando y mantenga activo su Carnet QR.
+            Cada periodo del plan que empieza sin pagarse suma una cuota, por el valor de la mensualidad y sin intereses, impuestos ni recargos. Los pagos cubren primero la cuota más antigua, y al cancelarse una membresía su deuda deja de crecer. Puedes autorizar que el deportista siga entrenando y mantenga activo su Carnet QR mientras se pone al día.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -115,7 +115,7 @@ export default function OverduePortfolioPanel() {
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                 <th scope="col" className="p-4 font-semibold">Deportista</th>
-                <th scope="col" className="p-4 font-semibold text-center">Meses en Mora</th>
+                <th scope="col" className="p-4 font-semibold text-center">Cuotas Vencidas</th>
                 <th scope="col" className="p-4 font-semibold">Total Liquidado</th>
                 <th scope="col" className="p-4 font-semibold">Abonos Aprobados</th>
                 <th scope="col" className="p-4 font-semibold">Deuda Acumulada</th>
@@ -151,7 +151,7 @@ export default function OverduePortfolioPanel() {
                     </td>
                     <td className="p-4 text-center">
                       <span className="px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold">
-                        {item.mesesEnMora} {item.mesesEnMora === 1 ? 'mes' : 'meses'}
+                        {item.mesesEnMora} {item.mesesEnMora === 1 ? 'cuota' : 'cuotas'}
                       </span>
                     </td>
                     <td className="p-4 text-slate-300 font-medium">
@@ -162,6 +162,11 @@ export default function OverduePortfolioPanel() {
                     </td>
                     <td className="p-4 font-bold text-amber-300 text-sm">
                       {formatCurrency(item.deudaAcumuladaCOP)}
+                      {item.membresias.some((d) => d.moraCongelada && d.cuotasVencidas > 0) && (
+                        <p className="mt-0.5 text-[11px] font-normal text-slate-400">
+                          Incluye la deuda congelada de una membresía cancelada o reemplazada.
+                        </p>
+                      )}
                     </td>
                     <td className="p-4 text-center">
                       {item.autorizadoEntrenarEnMora ? (

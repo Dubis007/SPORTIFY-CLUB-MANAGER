@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import MemberDashboard from './MemberDashboard';
 import { memberService } from '../../services/members/memberService';
 import { paymentService } from '../../services/api/paymentService';
+import type { OverdueMembershipDetail, OverduePortfolioItem } from '../../models';
 
 vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn() },
@@ -24,8 +25,55 @@ vi.mock('../../services/members/memberService', () => ({
 }));
 
 vi.mock('../../services/api/paymentService', () => ({
-  paymentService: { create: vi.fn(), uploadReceipt: vi.fn(), getReceiptFile: vi.fn() },
+  MIN_PAYMENT_COP: 1000,
+  paymentService: { getOverduePortfolio: vi.fn(), reportWithReceipt: vi.fn(), getReceiptFile: vi.fn() },
 }));
+
+// Detalle por membresía de GET /api/payments/overdue-portfolio (para un MIEMBRO, solo su fila)
+const membershipDebt = (overrides: Partial<OverdueMembershipDetail> = {}): OverdueMembershipDetail => ({
+  membresiaId: 1,
+  plan: 'Plan Premium',
+  estado: 'ACTIVA',
+  fechaFin: '2026-12-01T00:00:00',
+  cuotasVencidas: 0,
+  deudaCOP: 0,
+  valorCuotaCOP: 120000,
+  abonadoCuotaCOP: 0,
+  abonosPendientesCOP: 0,
+  saldoCuotaCOP: 120000,
+  fechaCorteMora: '2026-11-24T00:00:00',
+  moraCongelada: false,
+  admitePagos: true,
+  ...overrides,
+});
+
+const balanceWith = (debt: OverdueMembershipDetail, autorizadoEntrenarEnMora = false): OverduePortfolioItem => ({
+  usuarioId: 4,
+  nombreCompleto: 'Mario Miembro',
+  tipoDocumento: 'CC',
+  numeroDocumento: '1010101010',
+  modalidad: 'CLUB',
+  categoria: 'JUVENIL',
+  membresiaId: debt.membresiaId,
+  estadoMembresia: debt.estado,
+  fechaFinMembresia: debt.fechaFin,
+  mesesEnMora: debt.cuotasVencidas,
+  totalLiquidadoSinRecargosCOP: debt.deudaCOP + debt.abonadoCuotaCOP,
+  totalAbonadoAprobadoCOP: debt.abonadoCuotaCOP,
+  deudaAcumuladaCOP: debt.deudaCOP,
+  autorizadoEntrenarEnMora,
+  valorCuotaCOP: debt.valorCuotaCOP,
+  saldoCuotaCOP: debt.saldoCuotaCOP,
+  membresias: [debt],
+});
+
+const enMora = membershipDebt({
+  cuotasVencidas: 2,
+  deudaCOP: 220000,
+  abonadoCuotaCOP: 20000,
+  abonosPendientesCOP: 30000,
+  saldoCuotaCOP: 70000,
+});
 
 const renderAt = (tab: string) =>
   render(
@@ -90,6 +138,7 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
         },
       ],
     });
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([balanceWith(membershipDebt())]);
   });
 
   it('muestra la membresía vigente con sus acciones y el historial de pagos', async () => {
@@ -99,9 +148,103 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
       expect(screen.getByRole('heading', { name: 'Plan Premium' })).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('button', { name: /Subir Comprobante de Pago/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Reportar pago o abono/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cancelar Membresía/ })).toBeInTheDocument();
     expect(screen.getByText(/120\.000 COP/)).toBeInTheDocument();
+    expect(screen.getByText('Al día con tus cuotas.')).toBeInTheDocument();
+  });
+
+  it('muestra las cuotas vencidas, la deuda sin recargos y lo que falta de la cuota', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([balanceWith(enMora)]);
+    renderAt('membresias');
+
+    expect(await screen.findByText(/2 cuotas vencidas: debes \$\s?220\.000 sin recargos/)).toBeInTheDocument();
+    expect(screen.getByText('Ya abonado').nextElementSibling).toHaveTextContent(/20\.000/);
+    expect(screen.getByText('Abonos en revisión').nextElementSibling).toHaveTextContent(/30\.000/);
+    expect(screen.getByText('Falta de esa cuota').nextElementSibling).toHaveTextContent(/70\.000/);
+    // Sin autorización para entrenar en mora el carnet aparece inactivo
+    expect(screen.getByText(/tu carnet QR aparece inactivo/)).toBeInTheDocument();
+  });
+
+  it('indica cuándo dejó de crecer la deuda de una membresía cancelada', async () => {
+    vi.mocked(memberService.getPayments).mockResolvedValue({
+      memberships: [
+        { id: 1, plan: 'Plan Premium', estado: 'SUSPENDIDA', fechaInicio: '2026-08-01T00:00:00', fechaFin: '2026-09-30T00:00:00' },
+      ],
+      payments: [],
+    });
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([
+      balanceWith(membershipDebt({ ...enMora, estado: 'SUSPENDIDA', moraCongelada: true, fechaCorteMora: '2026-10-20T00:00:00' })),
+    ]);
+    renderAt('membresias');
+
+    expect(await screen.findByText(/La deuda dejó de crecer el 20\/10\/2026/)).toBeInTheDocument();
+    // Con cuotas pendientes la cancelada todavía recibe pagos
+    expect(screen.getByRole('button', { name: /Reportar pago o abono/ })).toBeInTheDocument();
+  });
+
+  it('una membresía cancelada o reemplazada sin saldo no ofrece reportar pagos', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([
+      balanceWith(membershipDebt({ estado: 'SUSPENDIDA', moraCongelada: true, admitePagos: false })),
+    ]);
+    renderAt('membresias');
+
+    expect(await screen.findByText(/Sin saldo pendiente/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reportar pago o abono/ })).not.toBeInTheDocument();
+  });
+
+  it('si no se pudo consultar el saldo no ofrece pagos y permite reintentar', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockRejectedValueOnce({ response: { status: 500 } });
+    renderAt('membresias');
+
+    expect(await screen.findByText(/No fue posible consultar tu saldo pendiente/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reportar pago o abono/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByRole('button', { name: /Reportar pago o abono/ })).toBeInTheDocument();
+  });
+
+  it('reporta un abono desde el portal y confirma el envío', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([balanceWith(enMora)]);
+    vi.mocked(paymentService.reportWithReceipt).mockResolvedValue(undefined);
+    renderAt('membresias');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Reportar pago o abono/ }));
+    const dialog = screen.getByRole('dialog', { name: /Reportar pago · Plan Premium/ });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Abono parcial \(hasta \$\s?70\.000\)/ }));
+    fireEvent.change(within(dialog).getByLabelText(/Valor del abono/), { target: { value: '70.000' } });
+    const file = new File(['%PDF-1.4'], 'comprobante.pdf', { type: 'application/pdf' });
+    fireEvent.change(within(dialog).getByLabelText(/Comprobante de pago/), { target: { files: [file] } });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Enviar abono de \$\s?70\.000/ }));
+
+    await waitFor(() => {
+      expect(paymentService.reportWithReceipt).toHaveBeenCalledWith({
+        membresiaId: 1,
+        tipoPago: 'ABONO_PARCIAL',
+        montoCOP: 70000,
+        archivo: file,
+      });
+    });
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(
+        expect.stringMatching(/^Abono de \$\s?70\.000 enviado\. El contador lo revisará con tu comprobante\.$/)
+      );
+    });
+    expect(dialog).not.toHaveAttribute('open');
+  });
+
+  it('la confirmación de baja explica que lo vencido se cobra y la deuda deja de crecer', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([balanceWith(enMora)]);
+    renderAt('membresias');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Cancelar Membresía/ }));
+
+    const confirm = screen.getByRole('alertdialog');
+    expect(confirm).toHaveTextContent(/Lo que debes hasta hoy \(\$\s?220\.000\) se sigue cobrando/);
+    expect(confirm).toHaveTextContent(/la deuda deja de crecer/);
+    expect(confirm).toHaveTextContent(/te asigna una membresía nueva/);
   });
 
   it('ofrece ver el comprobante solo en los pagos que lo tienen y lo abre en el visor', async () => {

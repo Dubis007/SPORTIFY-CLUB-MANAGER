@@ -1,8 +1,9 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { useMemberViewModel } from './useMemberViewModel';
+import { BALANCE_ERROR_MESSAGE, useMemberViewModel } from './useMemberViewModel';
 import { memberService } from '../services/members/memberService';
 import { paymentService } from '../services/api/paymentService';
+import type { OverduePortfolioItem } from '../models';
 
 vi.mock('../services/members/memberService', () => ({
   memberService: {
@@ -18,7 +19,7 @@ vi.mock('../services/members/memberService', () => ({
 }));
 
 vi.mock('../services/api/paymentService', () => ({
-  paymentService: { create: vi.fn(), uploadReceipt: vi.fn(), getReceiptFile: vi.fn() },
+  paymentService: { getOverduePortfolio: vi.fn(), reportWithReceipt: vi.fn(), getReceiptFile: vi.fn() },
 }));
 
 const activeMembership = {
@@ -28,6 +29,46 @@ const activeMembership = {
   fechaInicio: '2026-11-01T00:00:00',
   fechaFin: '2026-12-01T00:00:00',
 };
+
+// GET /api/payments/overdue-portfolio: para un MIEMBRO el servidor devuelve solo su propia fila
+const balanceItem: OverduePortfolioItem = {
+  usuarioId: 4,
+  nombreCompleto: 'Mario Miembro',
+  tipoDocumento: 'CC',
+  numeroDocumento: '1010101010',
+  modalidad: 'CLUB',
+  categoria: 'JUVENIL',
+  membresiaId: 1,
+  estadoMembresia: 'ACTIVA',
+  fechaFinMembresia: '2026-12-01T00:00:00',
+  mesesEnMora: 0,
+  totalLiquidadoSinRecargosCOP: 0,
+  totalAbonadoAprobadoCOP: 0,
+  deudaAcumuladaCOP: 0,
+  autorizadoEntrenarEnMora: false,
+  valorCuotaCOP: 120000,
+  saldoCuotaCOP: 120000,
+  membresias: [
+    {
+      membresiaId: 1,
+      plan: 'Plan Premium',
+      estado: 'ACTIVA',
+      fechaFin: '2026-12-01T00:00:00',
+      cuotasVencidas: 0,
+      deudaCOP: 0,
+      valorCuotaCOP: 120000,
+      abonadoCuotaCOP: 0,
+      abonosPendientesCOP: 0,
+      saldoCuotaCOP: 120000,
+      fechaCorteMora: '2026-11-24T00:00:00',
+      moraCongelada: false,
+      admitePagos: true,
+    },
+  ],
+};
+
+const receipt = new File(['%PDF-1.4'], 'comprobante.pdf', { type: 'application/pdf' });
+const abono = { membresiaId: 1, tipoPago: 'ABONO_PARCIAL' as const, montoCOP: 40000, archivo: receipt };
 
 const pendingInvitation = {
   inscripcionId: 7,
@@ -61,6 +102,7 @@ describe('useMemberViewModel — portal del deportista', () => {
       attendances: [],
       competitions: [pendingInvitation],
     });
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([balanceItem]);
   });
 
   it('carga las membresías y los pagos del socio', async () => {
@@ -71,6 +113,132 @@ describe('useMemberViewModel — portal del deportista', () => {
     expect(result.current.paymentsData.memberships).toHaveLength(1);
     expect(result.current.paymentsData.memberships[0].plan).toBe('Plan Premium');
     expect(result.current.paymentsData.payments[0].montoCOP).toBe(120000);
+  });
+
+  it('carga el estado de cuenta de cada membresía desde la cartera en mora', async () => {
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Sin usuarioId: el servidor toma al socio de la sesión
+    expect(paymentService.getOverduePortfolio).toHaveBeenCalledWith();
+    expect(result.current.balance?.membresias[0].saldoCuotaCOP).toBe(120000);
+    expect(result.current.balanceError).toBeNull();
+  });
+
+  it('si el saldo no se puede consultar, el resto del portal carga y el aviso es solo sobre los pagos', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockRejectedValue({ response: { status: 500 } });
+
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.paymentsData.memberships).toHaveLength(1);
+    expect(result.current.balance).toBeNull();
+    expect(result.current.balanceError).toBe(BALANCE_ERROR_MESSAGE);
+    expect(result.current.error).toBeNull();
+  });
+
+  it('reporta un abono con su comprobante y recarga historial y saldo sin recargar todo el portal', async () => {
+    vi.mocked(paymentService.reportWithReceipt).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let motivo: string | null = 'sin respuesta';
+    await act(async () => {
+      motivo = await result.current.reportPayment(abono);
+    });
+
+    expect(motivo).toBeNull();
+    expect(paymentService.reportWithReceipt).toHaveBeenCalledWith(abono);
+    expect(memberService.getPayments).toHaveBeenCalledTimes(2);
+    expect(paymentService.getOverduePortfolio).toHaveBeenCalledTimes(2);
+    // El perfil y las actividades no cambian con un pago: no se vuelve a la pantalla de carga
+    expect(memberService.getProfile).toHaveBeenCalledTimes(1);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.uploading).toBe(false);
+  });
+
+  it('devuelve el motivo del rechazo para mostrarlo en el formulario, no en el aviso de la página', async () => {
+    vi.mocked(paymentService.reportWithReceipt).mockRejectedValue({
+      response: {
+        status: 400,
+        data: { message: 'El abono parcial (40.000 COP) supera el saldo pendiente de la cuota (30.000 COP).' },
+      },
+    });
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let motivo: string | null = null;
+    await act(async () => {
+      motivo = await result.current.reportPayment(abono);
+    });
+
+    expect(motivo).toBe('El abono parcial (40.000 COP) supera el saldo pendiente de la cuota (30.000 COP).');
+    expect(result.current.error).toBeNull();
+    expect(memberService.getPayments).toHaveBeenCalledTimes(1);
+  });
+
+  it('distingue el archivo rechazado antes de enviarlo de una falla de conexión', async () => {
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    vi.mocked(paymentService.reportWithReceipt).mockRejectedValueOnce(
+      new Error("Formato '.exe' no permitido. Solo se aceptan archivos .jpg, .jpeg, .png, .pdf de hasta 5 MB.")
+    );
+    let motivo: string | null = null;
+    await act(async () => {
+      motivo = await result.current.reportPayment(abono);
+    });
+    expect(motivo).toMatch(/^Formato '\.exe' no permitido/);
+
+    // Sin respuesta del servidor el texto técnico de axios ("Network Error") no le sirve al deportista
+    vi.mocked(paymentService.reportWithReceipt).mockRejectedValueOnce(
+      Object.assign(new Error('Network Error'), { isAxiosError: true })
+    );
+    await act(async () => {
+      motivo = await result.current.reportPayment(abono);
+    });
+    expect(motivo).toBe('No fue posible enviar el pago. Revisa tu conexión e intenta de nuevo.');
+  });
+
+  it('sigue en envío mientras recarga el historial, para que el pago no se pueda enviar dos veces', async () => {
+    vi.mocked(paymentService.reportWithReceipt).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let terminarRecarga: (value: Awaited<ReturnType<typeof memberService.getPayments>>) => void = () => {};
+    vi.mocked(memberService.getPayments).mockReturnValueOnce(
+      new Promise((resolve) => {
+        terminarRecarga = resolve;
+      })
+    );
+
+    let envio: Promise<string | null> = Promise.resolve(null);
+    act(() => {
+      envio = result.current.reportPayment(abono);
+    });
+    await waitFor(() => expect(paymentService.getOverduePortfolio).toHaveBeenCalledTimes(2));
+    expect(result.current.uploading).toBe(true);
+
+    await act(async () => {
+      terminarRecarga({ memberships: [activeMembership], payments: [] });
+      await envio;
+    });
+    expect(result.current.uploading).toBe(false);
+  });
+
+  it('avisa cuando el pago quedó registrado pero el historial no se pudo recargar', async () => {
+    vi.mocked(paymentService.reportWithReceipt).mockResolvedValue(undefined);
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    vi.mocked(memberService.getPayments).mockRejectedValueOnce({ response: { status: 503 } });
+
+    let motivo: string | null = 'sin respuesta';
+    await act(async () => {
+      motivo = await result.current.reportPayment(abono);
+    });
+
+    expect(motivo).toBeNull();
+    expect(result.current.error).toMatch(/Tu pago quedó registrado/);
   });
 
   it('entrega al deportista el comprobante que envió, descargado con su sesión', async () => {

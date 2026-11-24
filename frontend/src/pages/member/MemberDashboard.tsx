@@ -25,8 +25,12 @@ import {
 } from 'lucide-react';
 import { useMemberViewModel } from '../../viewmodels/useMemberViewModel';
 import { escapeSafeText } from '../../utils/xssSanitizer';
-import { MAX_UPLOAD_FILE_SIZE_MB, validateUploadFile } from '../../utils/fileValidation';
+import { formatCOP } from '../../utils/currency';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
+import type { OverdueMembershipDetail } from '../../models';
+import type { MemberPaymentReport } from '../../services/api/paymentService';
+import MemberPaymentDialog from '../../components/payments/MemberPaymentDialog';
+import MembershipBalance from '../../components/payments/MembershipBalance';
 import { profileService } from '../../services/profile/profileService';
 import ConfirmDialogModal, { useConfirmDialog } from '../../components/common/ConfirmDialogModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
@@ -39,12 +43,15 @@ export default function MemberDashboard() {
     profile,
     paymentsData,
     activitiesData,
+    balance,
+    balanceError,
     loading,
     error,
     uploading,
     changePassword,
     updateBirthDate,
-    createPaymentAndUpload,
+    reportPayment,
+    refreshBalance,
     getReceiptPreview,
     respondToInvitation,
     cancelMembership,
@@ -107,9 +114,20 @@ export default function MemberDashboard() {
     });
   };
 
-  const [selectedMembership, setSelectedMembership] = useState<any | null>(null);
-  const [monto, setMonto] = useState<string>('');
-  const [file, setFile] = useState<File | null>(null);
+  // Estado de cuenta de cada membresía (cuotas vencidas, valor de la cuota y lo que falta), según la cartera en mora
+  const debtByMembership = new Map<number, OverdueMembershipDetail>(
+    (balance?.membresias ?? []).map((d) => [d.membresiaId, d])
+  );
+  const [paymentTarget, setPaymentTarget] = useState<OverdueMembershipDetail | null>(null);
+
+  const handleReportPayment = async (report: MemberPaymentReport) => {
+    const motivo = await reportPayment(report);
+    if (!motivo) {
+      const queEnvio = report.tipoPago === 'ABONO_PARCIAL' ? 'Abono' : 'Pago';
+      toast.success(`${queEnvio} de ${formatCOP(report.montoCOP)} enviado. El contador lo revisará con tu comprobante.`);
+    }
+    return motivo;
+  };
 
   const [pwdData, setPwdData] = useState({
     currentPassword: '',
@@ -117,31 +135,6 @@ export default function MemberDashboard() {
     confirmPassword: '',
   });
   const [pwdSuccess, setPwdSuccess] = useState('');
-
-  const handlePaymentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedMembership || !monto || !file) return;
-
-    const fileCheck = validateUploadFile(file);
-    if (!fileCheck.valid) {
-      toast.error(fileCheck.error || 'Archivo inválido.');
-      return;
-    }
-
-    const montoNum = parseFloat(monto);
-    if (isNaN(montoNum) || montoNum < 1000) {
-      toast.error('El monto debe ser un número válido mayor a $1.000 COP');
-      return;
-    }
-
-    const success = await createPaymentAndUpload(selectedMembership.id, montoNum, file);
-    if (success) {
-      toast.success('Pago registrado y comprobante enviado a auditoría contable.');
-      setSelectedMembership(null);
-      setMonto('');
-      setFile(null);
-    }
-  };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,7 +257,14 @@ export default function MemberDashboard() {
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-800">
-                  {paymentsData.memberships.map((m) => (
+                  {paymentsData.memberships.map((m) => {
+                    const debt = debtByMembership.get(m.id) ?? null;
+                    // Al cancelar se cobra lo vencido hasta ese día y la deuda deja de crecer
+                    const deudaAlCancelar =
+                      debt && debt.deudaCOP > 0
+                        ? ` Lo que debes hasta hoy (${formatCOP(debt.deudaCOP)}) se sigue cobrando, sin intereses ni recargos, pero la deuda deja de crecer.`
+                        : ' No tienes cuotas vencidas, así que no queda nada por pagar.';
+                    return (
                     <li key={m.id} className="p-5 hover:bg-slate-800/40 transition-colors">
                       <div className="flex justify-between items-start mb-2">
                         <h4 className="font-bold text-slate-100 text-base">{m.plan}</h4>
@@ -280,21 +280,40 @@ export default function MemberDashboard() {
                           {new Date(m.fechaFin).toLocaleDateString('es-CO')}
                         </p>
                       </div>
+                      {debt ? (
+                        <MembershipBalance
+                          debt={debt}
+                          autorizadoEntrenarEnMora={balance?.autorizadoEntrenarEnMora ?? false}
+                        />
+                      ) : (
+                        <p className="mb-4 flex flex-wrap items-center gap-2 text-xs text-amber-300">
+                          {balanceError ?? 'No fue posible consultar el saldo de esta membresía.'}
+                          <button
+                            type="button"
+                            onClick={refreshBalance}
+                            className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 font-semibold text-slate-200 hover:bg-slate-700"
+                          >
+                            Reintentar
+                          </button>
+                        </p>
+                      )}
                       <div className="flex flex-col sm:flex-row gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedMembership(m)}
-                          className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-colors text-xs font-semibold flex justify-center items-center gap-2"
-                        >
-                          <Upload size={15} /> Subir Comprobante de Pago
-                        </button>
+                        {debt?.admitePagos && (
+                          <button
+                            type="button"
+                            onClick={() => setPaymentTarget(debt)}
+                            className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-colors text-xs font-semibold flex justify-center items-center gap-2"
+                          >
+                            <Upload size={15} aria-hidden="true" /> Reportar pago o abono
+                          </button>
+                        )}
                         {(m.estado === 'ACTIVA' || m.estado === 'PENDIENTE') && (
                           <button
                             type="button"
                             onClick={() =>
                               requestConfirm({
                                 title: 'Cancelar membresía',
-                                description: `¿Deseas cancelar tu membresía ${m.plan}? Quedará suspendida de inmediato, sin penalidades ni cobros ocultos. Administración puede reactivarla si lo solicitas.`,
+                                description: `¿Deseas cancelar tu membresía ${m.plan}? Quedará suspendida de inmediato.${deudaAlCancelar} Si regresas, administración te asigna una membresía nueva según el plan que necesites.`,
                                 confirmLabel: 'Confirmar baja',
                                 cancelLabel: 'Conservar membresía',
                                 variant: 'warning',
@@ -315,7 +334,8 @@ export default function MemberDashboard() {
                         )}
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -739,91 +759,13 @@ export default function MemberDashboard() {
         </div>
       )}
 
-      {/* Modal Subir Comprobante */}
-      {selectedMembership && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
-            <h2 className="text-lg font-bold text-slate-100 mb-2 flex items-center gap-2">
-              <FileUp size={20} className="text-blue-400" /> Reportar Comprobante de Pago
-            </h2>
-            <p className="text-xs text-slate-400 mb-3">
-              Plan asociado: <strong className="text-slate-200">{selectedMembership.plan}</strong>
-            </p>
-            <div className="mb-4 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-1">
-              <p className="font-semibold text-blue-300">Desglose transparente de pago</p>
-              <p className="text-slate-400">
-                $0 COP en recargos por auditoría • Sin costos ocultos ni renovación automática forzosa.
-              </p>
-            </div>
-
-            <form onSubmit={handlePaymentSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="member-payment-monto" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
-                  Valor Pagado (COP)
-                </label>
-                <input
-                  id="member-payment-monto"
-                  type="number"
-                  required
-                  min="1000"
-                  value={monto}
-                  onChange={(e) => setMonto(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 outline-none"
-                  placeholder="Ej: 120000"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="member-payment-archivo" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
-                  Archivo de Soporte (JPG, PNG o PDF — máx. {MAX_UPLOAD_FILE_SIZE_MB} MB)
-                </label>
-                <input
-                  id="member-payment-archivo"
-                  type="file"
-                  required
-                  accept=".jpg,.jpeg,.png,.pdf"
-                  onChange={(e) => {
-                    const selected = e.target.files ? e.target.files[0] : null;
-                    if (!selected) {
-                      setFile(null);
-                      return;
-                    }
-                    const validation = validateUploadFile(selected);
-                    if (!validation.valid) {
-                      toast.error(validation.error || 'Archivo no permitido.');
-                      e.target.value = '';
-                      setFile(null);
-                      return;
-                    }
-                    setFile(selected);
-                  }}
-                  className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-300 outline-none"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Formatos permitidos: .jpg, .jpeg, .png, .pdf • Peso máximo: {MAX_UPLOAD_FILE_SIZE_MB} MB.
-                </p>
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedMembership(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={uploading}
-                  className="px-4 py-2 text-xs font-semibold bg-blue-600 text-white rounded-xl hover:bg-blue-500 disabled:opacity-50"
-                >
-                  {uploading ? 'Subiendo archivo...' : 'Enviar Comprobante'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Reporte de pago: mensualidad completa o abono, con el saldo de la cuota y el comprobante */}
+      <MemberPaymentDialog
+        debt={paymentTarget}
+        submitting={uploading}
+        onSubmit={handleReportPayment}
+        onClose={() => setPaymentTarget(null)}
+      />
 
       <MedicalRecordModal
         open={showMedicalModal}
