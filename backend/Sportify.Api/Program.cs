@@ -257,8 +257,10 @@ using (var scope = app.Services.CreateScope())
                     RequiereActualizarDocumento = 1
                 WHERE NumeroDocumento = '' OR NumeroDocumento IS NULL;
 
-                UPDATE Sedes SET Nombre = 'ESCUELA' WHERE Id = 1;
-                UPDATE Sedes SET Nombre = 'CLUB' WHERE Id = 2;
+                -- Una sola vez: solo las sedes que conservan el nombre del seed anterior. Sin la condición, cada
+                -- arranque volvía a pisar el nombre que el administrador hubiera puesto a estas sedes
+                UPDATE Sedes SET Nombre = 'ESCUELA' WHERE Id = 1 AND Nombre = 'Sede Principal Norte';
+                UPDATE Sedes SET Nombre = 'CLUB' WHERE Id = 2 AND Nombre = 'Sede Sur';
 
                 CREATE TABLE IF NOT EXISTS FichasMedicas (
                     Id INT AUTO_INCREMENT PRIMARY KEY,
