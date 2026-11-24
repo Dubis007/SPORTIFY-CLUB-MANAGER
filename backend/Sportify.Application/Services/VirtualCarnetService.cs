@@ -111,9 +111,9 @@ public class VirtualCarnetService : IVirtualCarnetService
         var relativePath = Path.Combine("carnet-photos", savedFileName).Replace("\\", "/");
 
         user.FotoCarnetRuta = relativePath;
-        if (string.IsNullOrWhiteSpace(user.CarnetQrToken))
+        if (CarnetQrTokenGenerator.NeedsRegeneration(user.CarnetQrToken))
         {
-            user.CarnetQrToken = Guid.NewGuid().ToString("N");
+            user.CarnetQrToken = CarnetQrTokenGenerator.NewToken();
         }
         user.ActualizadoEn = ColombiaClock.Now;
 
@@ -139,10 +139,10 @@ public class VirtualCarnetService : IVirtualCarnetService
 
     private async Task EnsureQrTokenAsync(Usuario user)
     {
-        if (!string.IsNullOrWhiteSpace(user.CarnetQrToken))
+        if (!CarnetQrTokenGenerator.NeedsRegeneration(user.CarnetQrToken))
             return;
 
-        user.CarnetQrToken = Guid.NewGuid().ToString("N");
+        user.CarnetQrToken = CarnetQrTokenGenerator.NewToken();
         user.ActualizadoEn = ColombiaClock.Now;
         await _userRepository.UpdateAsync(user);
     }

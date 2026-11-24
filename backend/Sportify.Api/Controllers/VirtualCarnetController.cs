@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 
@@ -94,6 +95,7 @@ public class VirtualCarnetController : ControllerBase
     /// </summary>
     [HttpGet("verify/{qrToken}")]
     [AllowAnonymous]
+    [EnableRateLimiting("PublicCarnetRateLimit")]
     public async Task<IActionResult> VerifyQr(string qrToken)
     {
         var verification = await _carnetService.VerifyByQrTokenAsync(qrToken);
@@ -106,6 +108,7 @@ public class VirtualCarnetController : ControllerBase
     /// <summary>Entrega la foto asociada al token QR del carnet para su visualización al escanear el QR.</summary>
     [HttpGet("verify/{qrToken}/photo")]
     [AllowAnonymous]
+    [EnableRateLimiting("PublicCarnetRateLimit")]
     public async Task<IActionResult> GetQrPhoto(string qrToken)
     {
         var photo = await _carnetService.GetPhotoByQrTokenAsync(qrToken);

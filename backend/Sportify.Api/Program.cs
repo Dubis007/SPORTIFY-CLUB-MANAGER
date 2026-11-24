@@ -60,6 +60,18 @@ builder.Services.AddRateLimiter(options =>
         limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
         limiterOptions.QueueLimit = 2;
     });
+
+    // Verificación pública del carnet (sin sesión): cupo por dirección IP para frenar el barrido de tokens
+    // y la descarga masiva de fotografías. Un comercio que escanea carnets no se acerca a este límite.
+    options.AddPolicy("PublicCarnetRateLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // Configurar base de datos y servicios (DbContext Pooling ya configurado en AddInfrastructure)
@@ -239,10 +251,6 @@ using (var scope = app.Services.CreateScope())
                     RequiereActualizarDocumento = 1
                 WHERE NumeroDocumento = '' OR NumeroDocumento IS NULL;
 
-                UPDATE Usuarios
-                SET CarnetQrToken = LOWER(REPLACE(UUID(), '-', ''))
-                WHERE CarnetQrToken IS NULL OR CarnetQrToken = '';
-
                 UPDATE Sedes SET Nombre = 'ESCUELA' WHERE Id = 1;
                 UPDATE Sedes SET Nombre = 'CLUB' WHERE Id = 2;
 
@@ -307,6 +315,33 @@ using (var scope = app.Services.CreateScope())
                     FechaHoraColombia DATETIME NOT NULL
                 );";
             createAuditCmd.ExecuteNonQuery();
+
+            // Tokens del QR público del carnet: los genera la aplicación (CarnetQrTokenGenerator). Se completan
+            // los vacíos y se reemplazan los UUID de versión 1 que dejaba el relleno anterior con UUID() de MariaDB.
+            var weakTokenUserIds = new List<int>();
+            using (var tokenSelectCmd = schemaConn.CreateCommand())
+            {
+                tokenSelectCmd.CommandText = "SELECT Id, CarnetQrToken FROM Usuarios;";
+                using var tokenReader = tokenSelectCmd.ExecuteReader();
+                while (tokenReader.Read())
+                {
+                    var currentToken = tokenReader.IsDBNull(1) ? null : tokenReader.GetString(1);
+                    if (Sportify.Application.Security.CarnetQrTokenGenerator.NeedsRegeneration(currentToken))
+                        weakTokenUserIds.Add(tokenReader.GetInt32(0));
+                }
+            }
+
+            foreach (var weakTokenUserId in weakTokenUserIds)
+            {
+                using var tokenUpdateCmd = schemaConn.CreateCommand();
+                tokenUpdateCmd.CommandText = "UPDATE Usuarios SET CarnetQrToken = @token WHERE Id = @id;";
+                tokenUpdateCmd.Parameters.AddWithValue("@token", Sportify.Application.Security.CarnetQrTokenGenerator.NewToken());
+                tokenUpdateCmd.Parameters.AddWithValue("@id", weakTokenUserId);
+                tokenUpdateCmd.ExecuteNonQuery();
+            }
+
+            if (weakTokenUserIds.Count > 0)
+                app.Logger.LogInformation("Se generaron {Count} tokens QR de carnet nuevos (vacíos o UUID de versión 1).", weakTokenUserIds.Count);
         }
         catch
         {
