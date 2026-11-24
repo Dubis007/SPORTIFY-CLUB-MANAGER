@@ -2,6 +2,20 @@ import { UserRole } from './enums';
 
 export * from './enums';
 
+export type DocumentType = 'CC' | 'TI';
+export type ModalityType = 'ESCUELA' | 'CLUB';
+export type ThemePreference = 'light' | 'dark';
+export type EscuelaCategory = 'PRINCIPIANTE' | 'INTERMEDIO' | 'AVANZADO';
+export type ClubCategory =
+  | 'PRECLUB'
+  | 'MENORES'
+  | 'TRANSICION'
+  | 'PREJUVENIL'
+  | 'JUVENIL'
+  | 'MAYORES';
+export type SportifyCategory = EscuelaCategory | ClubCategory | string;
+export type TipoPago = 'MENSUALIDAD_TOTAL' | 'ABONO_PARCIAL' | 'COMPETENCIA' | 'OTRO';
+
 export interface User {
   id: number;
   nombre: string;
@@ -9,11 +23,40 @@ export interface User {
   correo: string;
   activo: boolean;
   rol: UserRole;
+  roles?: string[];
+  tipoDocumento?: DocumentType | string;
+  numeroDocumento?: string;
+  requiereActualizarDocumento?: boolean;
   sedeId?: number | null;
   sedeNombre?: string | null;
+  modalidad?: ModalityType | string;
+  categoria?: SportifyCategory | null;
+  categoriaAsignadaManualmente?: boolean;
+  edad?: number | null;
+  preferenciaTema?: ThemePreference | string;
+  autorizadoEntrenarEnMora?: boolean;
+  tieneFotoCarnet?: boolean;
   fechaNacimiento?: string | null;
   solicitaCambioClave?: boolean;
   creadoEn?: string;
+}
+
+export interface ModalityCatalogItem {
+  id: number;
+  nombre: ModalityType | string;
+  categorias: string[];
+}
+
+export interface ClubAgeRuleItem {
+  categoria: string;
+  rangoEdad: string;
+  edades: number[];
+}
+
+export interface UserCatalogs {
+  documentTypes: string[];
+  modalities: ModalityCatalogItem[];
+  clubAgeRules: ClubAgeRuleItem[];
 }
 
 export interface UpcomingBirthday {
@@ -24,12 +67,20 @@ export interface UpcomingBirthday {
   dia: number;
   proximaFecha: string;
   diasFaltantes: number;
+  esHoy?: boolean;
+  alertaCalendario7Dias?: boolean;
+  zonaHoraria?: string;
 }
 
 export interface Payment {
   id: number;
   usuarioId: number;
   nombreUsuario: string;
+  tipoPago?: TipoPago | string;
+  membresiaId?: number | null;
+  competenciaId?: number | null;
+  competenciaNombre?: string | null;
+  descripcionConcepto?: string | null;
   montoCOP: number;
   estado: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
   fechaPago: string;
@@ -38,6 +89,59 @@ export interface Payment {
   comentarioRechazo?: string;
   /** El archivo se pide con sesión a `GET /api/receipts/{id}/preview`; no tiene URL pública. */
   tieneComprobante: boolean;
+}
+
+export interface OverduePortfolioItem {
+  usuarioId: number;
+  nombreCompleto: string;
+  tipoDocumento: string;
+  numeroDocumento: string;
+  modalidad: string;
+  categoria?: string | null;
+  membresiaId?: number | null;
+  estadoMembresia: string;
+  fechaFinMembresia?: string | null;
+  mesesEnMora: number;
+  totalLiquidadoSinRecargosCOP: number;
+  totalAbonadoAprobadoCOP: number;
+  deudaAcumuladaCOP: number;
+  autorizadoEntrenarEnMora: boolean;
+}
+
+export interface AttendanceBillingAuditItem {
+  usuarioId: number;
+  nombreCompleto: string;
+  tipoDocumento: string;
+  numeroDocumento: string;
+  modalidad: string;
+  categoria?: string | null;
+  membresiaId?: number | null;
+  planNombre: string;
+  precioBasePlanCOP: number;
+  anio: number;
+  mes: number;
+  asistenciasEfectivas: number;
+  totalPresente: number;
+  totalTarde: number;
+  totalAusente: number;
+  totalExcusa: number;
+  tipoLiquidacionSugerida: 'COMPLETO' | 'MITAD' | string;
+  montoSugeridoCOP: number;
+  montoCasoEspecialSugeridoCOP: number;
+  liquidacionGuardadaId?: number | null;
+  estadoLiquidacionActual: 'SUGERIDA' | 'LIQUIDADA' | string;
+  tipoLiquidacionAplicada: 'COMPLETO' | 'MITAD' | 'CASO_ESPECIAL' | string;
+  montoFinalCobrarCOP: number;
+  observacionLiquidacion?: string | null;
+  fechaLiquidacion?: string | null;
+}
+
+export interface SettleMonthlyAttendanceDto {
+  usuarioId: number;
+  anio: number;
+  mes: number;
+  tipoLiquidacion: 'COMPLETO' | 'MITAD' | 'CASO_ESPECIAL' | 'AUTOMATICO';
+  observacion?: string | null;
 }
 
 export interface Membership {
@@ -70,6 +174,7 @@ export interface Competition {
   fechaInicio: string;
   fechaFin: string;
   ubicacion: string;
+  costoInscripcionCOP?: number;
   creadoEn: string;
 }
 
@@ -79,10 +184,11 @@ export interface TrainingOption {
   nombre: string;
 }
 
-/** Sedes activas y entrenadores que la sesión iniciada puede elegir al programar o editar una sesión. */
+/** Sedes activas, entrenadores y categorías que la sesión iniciada puede elegir al programar o editar una sesión. */
 export interface TrainingFormOptions {
   sedes: TrainingOption[];
   entrenadores: TrainingOption[];
+  categorias?: string[];
 }
 
 export interface Training {
@@ -91,8 +197,9 @@ export interface Training {
   /** Nombre completo del entrenador responsable; llega vacío si ese usuario ya no existe. */
   entrenadorNombre?: string | null;
   sedeId: number;
-  /** Nombre de la sede; llega vacío si el entrenamiento se acaba de crear o la sede ya no existe. */
+  /** Nombre de la sede o modalidad (ESCUELA / CLUB). */
   sedeNombre?: string | null;
+  categoria?: string | null;
   titulo: string;
   descripcion: string;
   fechaHora: string;
@@ -107,9 +214,40 @@ export interface AttendanceMember {
   id: number;
   nombre: string;
   apellido: string;
+  modalidad?: string;
+  categoria?: string | null;
+  edad?: number | null;
   asistio: boolean;
   estado?: AttendanceStatus | null;
   observaciones?: string | null;
+}
+
+export interface MemberAttendanceSessionDetail {
+  entrenamientoId: number;
+  titulo: string;
+  categoriaEntrenamiento?: string | null;
+  fechaHora: string;
+  estado: AttendanceStatus | string;
+  cuentaParaCobro: boolean;
+  observaciones?: string | null;
+}
+
+export interface MemberMonthlyAttendanceSummary {
+  usuarioId: number;
+  nombreCompleto: string;
+  tipoDocumento: string;
+  numeroDocumento: string;
+  modalidad: string;
+  categoria?: string | null;
+  edad?: number | null;
+  anio: number;
+  mes: number;
+  totalAsistenciasEfectivas: number;
+  totalPresente: number;
+  totalTarde: number;
+  totalAusente: number;
+  totalExcusa: number;
+  sesiones: MemberAttendanceSessionDetail[];
 }
 
 export interface Registration {
@@ -122,17 +260,132 @@ export interface Registration {
   competenciaNombre?: string;
 }
 
+export interface PresetObservation {
+  id: number;
+  texto: string;
+}
+
 export interface Evaluation {
   id: number;
   inscripcionId: number;
   puntaje?: number;
   posicion?: number;
   desempeno?: string;
+  observacionPredeterminadaId?: number | null;
+  tipoObservacion?: 'PREDETERMINADA' | 'PROPIA' | string;
+  observacionPropia?: string | null;
   comentarios?: string;
   evaluadoEn: string;
   evaluadoPorId: number;
   usuarioNombre?: string;
   competenciaNombre?: string;
+}
+
+export interface GuardianDto {
+  orden: number;
+  nombres: string;
+  apellidos: string;
+  telefono: string;
+  tipoDocumento: DocumentType | string;
+  identificacion: string;
+  tipoSangre: string;
+}
+
+export interface SaveMedicalRecordDto {
+  apellidos: string;
+  tipoDocumento: DocumentType | string;
+  identificacion: string;
+  tipoSangre: string;
+  eps: string;
+  polizaSeguro?: string | null;
+  acudientes: GuardianDto[];
+}
+
+export interface MedicalRecordDto extends SaveMedicalRecordDto {
+  id: number;
+  usuarioId: number;
+  nombresMiembro: string;
+  actualizadoEn: string;
+}
+
+export interface VirtualCarnet {
+  usuarioId: number;
+  nombreCompleto: string;
+  rol: string;
+  modalidad: string;
+  categoria?: string | null;
+  estadoCarnet: 'ACTIVO' | 'INACTIVO' | string;
+  motivoEstado: string;
+  autorizadoEntrenarEnMora: boolean;
+  tieneFoto: boolean;
+  fotoUrl?: string | null;
+  qrToken: string;
+  qrVerificationPath: string;
+  emitidoEnColombia: string;
+}
+
+export interface PublicCarnetVerification {
+  nombreCompleto: string;
+  rol: string;
+  modalidad: string;
+  categoria?: string | null;
+  estadoCarnet: 'ACTIVO' | 'INACTIVO' | string;
+  aptoBeneficiosComerciales: boolean;
+  tieneFoto: boolean;
+  fotoUrl?: string | null;
+  verificadoEnColombia: string;
+}
+
+export interface AuditLogItem {
+  id: number;
+  usuarioId?: number | null;
+  usuarioNombre: string;
+  usuarioCorreo: string;
+  rol: string;
+  accion: string;
+  entidad: string;
+  entidadId?: string | null;
+  metodoHttp: string;
+  ruta: string;
+  codigoEstado: number;
+  detalle: string;
+  ipAddress?: string | null;
+  fechaHoraColombia: string;
+}
+
+export interface AuditLogFilter {
+  rol?: string;
+  usuarioId?: number;
+  accion?: string;
+  entidad?: string;
+  desde?: string;
+  hasta?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AlertNotificationItem {
+  tipo: string;
+  severidad: 'INFO' | 'WARNING' | 'CRITICAL' | 'CELEBRATION' | string;
+  usuarioId?: number | null;
+  nombreUsuario: string;
+  titulo: string;
+  mensaje: string;
+  montoAsociadoCOP?: number | null;
+  diasRestantes?: number | null;
+  esToastDirecto: boolean;
+}
+
+export interface AlertsPanelResponse {
+  rolSolicitante: string;
+  fechaHoraColombia: string;
+  enVentanaPagoPrimeros15Dias: boolean;
+  enVentanaAlertaTemprana8Al15: boolean;
+  requiereActualizarDocumentoPropio: boolean;
+  toastsInmediatos: AlertNotificationItem[];
+  alertasVencimiento1Semana: AlertNotificationItem[];
+  alertasCarteraEnMora: AlertNotificationItem[];
+  alertasCumpleanosCalendario7Dias: UpcomingBirthday[];
 }
 
 export interface PagedResult<T> {
