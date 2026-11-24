@@ -10,13 +10,91 @@ namespace Sportify.Tests.Services;
 
 public class FileUploadValidationTests
 {
-    private static IFormFile CreateMockFormFile(string fileName, long lengthBytes, string contentType = "image/jpeg")
+    private static readonly byte[] JpegHeader = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46];
+    private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+    private static readonly byte[] PdfHeader = "%PDF-1.4\n%âãÏÓ\n"u8.ToArray();
+
+    /// <summary>Archivo simulado: el tamaño se declara aparte y el contenido es solo la cabecera.</summary>
+    private static IFormFile CreateMockFormFile(string fileName, long lengthBytes, string contentType = "image/jpeg", byte[]? content = null)
     {
+        content ??= Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".png" => PngHeader,
+            ".pdf" => PdfHeader,
+            _ => JpegHeader
+        };
+
         var fileMock = new Mock<IFormFile>();
         fileMock.Setup(f => f.FileName).Returns(fileName);
         fileMock.Setup(f => f.Length).Returns(lengthBytes);
         fileMock.Setup(f => f.ContentType).Returns(contentType);
+        fileMock.Setup(f => f.OpenReadStream()).Returns(() => new MemoryStream(content));
         return fileMock.Object;
+    }
+
+    [Theory]
+    [InlineData("comprobante.png", "image/png")]
+    [InlineData("comprobante.jpg", "image/jpeg")]
+    [InlineData("comprobante.jpeg", "image/jpeg")]
+    [InlineData("comprobante.pdf", "application/pdf")]
+    public void Validate_FirmaQueCoincideConLaExtension_RetornaTrue(string fileName, string contentType)
+    {
+        var (isValid, error) = FileUploadValidator.Validate(CreateMockFormFile(fileName, 2048, contentType));
+
+        Assert.True(isValid, error);
+    }
+
+    [Fact]
+    public void Validate_PdfConLaCabeceraDentroDelPrimerKilobyte_RetornaTrue()
+    {
+        var content = new byte[600];
+        "%PDF-1.7"u8.CopyTo(content.AsSpan(200));
+
+        var (isValid, error) = FileUploadValidator.Validate(
+            CreateMockFormFile("extracto.pdf", content.Length, "application/pdf", content));
+
+        Assert.True(isValid, error);
+    }
+
+    [Theory]
+    [InlineData("foto.png", "image/png")]
+    [InlineData("foto.jpg", "image/jpeg")]
+    [InlineData("comprobante.pdf", "application/pdf")]
+    public void Validate_HtmlDisfrazadoDeImagenOPdf_RetornaFalse(string fileName, string contentType)
+    {
+        // Caso de la prueba: un HTML con extensión .png y MIME image/png se guardó como foto del carnet
+        var html = "<!doctype html><html><body><script>alert(document.domain)</script></body></html>"u8.ToArray();
+
+        var (isValid, error) = FileUploadValidator.Validate(CreateMockFormFile(fileName, html.Length, contentType, html));
+
+        Assert.False(isValid);
+        Assert.Contains("contenido", error);
+    }
+
+    [Theory]
+    [InlineData("foto.png", "image/png", "jpeg")]
+    [InlineData("foto.jpg", "image/jpeg", "png")]
+    public void Validate_FirmaDeOtroFormato_RetornaFalse(string fileName, string contentType, string realFormat)
+    {
+        var content = realFormat == "png" ? PngHeader : JpegHeader;
+
+        var (isValid, _) = FileUploadValidator.Validate(CreateMockFormFile(fileName, content.Length, contentType, content));
+
+        Assert.False(isValid);
+    }
+
+    [Fact]
+    public void Validate_ArchivoQueNoSePuedeLeer_RetornaFalse()
+    {
+        var fileMock = new Mock<IFormFile>();
+        fileMock.Setup(f => f.FileName).Returns("foto.png");
+        fileMock.Setup(f => f.Length).Returns(1024);
+        fileMock.Setup(f => f.ContentType).Returns("image/png");
+        fileMock.Setup(f => f.OpenReadStream()).Throws(new IOException("Conexión cerrada"));
+
+        var (isValid, _) = FileUploadValidator.Validate(fileMock.Object);
+
+        Assert.False(isValid);
     }
 
     [Theory]

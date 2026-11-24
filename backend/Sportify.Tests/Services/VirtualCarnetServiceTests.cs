@@ -78,7 +78,8 @@ public class VirtualCarnetServiceTests
     [Fact]
     public async Task UploadCarnetPhotoAsync_AllowsOnlyOwnerAndAdmin_BlocksCoachAndContadorAndOtherMembers()
     {
-        var bytes = Encoding.UTF8.GetBytes("fake-png-bytes");
+        // Firma PNG real: el validador revisa los primeros bytes además de la extensión
+        byte[] bytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Encoding.ASCII.GetBytes("fake-png-bytes")];
         var stream = new MemoryStream(bytes);
         IFormFile file = new FormFile(stream, 0, bytes.Length, "archivo", "foto.png")
         {

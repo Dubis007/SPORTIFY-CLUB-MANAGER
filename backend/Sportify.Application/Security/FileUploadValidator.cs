@@ -74,7 +74,49 @@ public static class FileUploadValidator
         if (!string.IsNullOrWhiteSpace(file.ContentType) && !AllowedMimeTypes.Contains(file.ContentType))
             return (false, $"El tipo MIME '{file.ContentType}' no corresponde a un formato permitido (.jpg, .png, .pdf).");
 
+        // Extensión y MIME los decide el cliente: en la prueba se aceptó un HTML subido como foto.png con image/png
+        if (!HasSignatureForExtension(file, ext))
+            return (false, $"El contenido del archivo no corresponde a un archivo {ext} válido.");
+
         return (true, string.Empty);
+    }
+
+    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private static readonly byte[] JpegSignature = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] PdfSignature = "%PDF-"u8.ToArray();
+
+    /// <summary>Los lectores de PDF aceptan la cabecera %PDF- dentro del primer kilobyte del archivo.</summary>
+    private const int PdfHeaderWindowBytes = 1024;
+
+    /// <summary>
+    /// Revisa la firma (primeros bytes) del contenido según la extensión. Una extensión sin firma conocida
+    /// o un archivo que no se puede leer se rechazan.
+    /// </summary>
+    private static bool HasSignatureForExtension(IFormFile file, string ext)
+    {
+        byte[] header;
+        try
+        {
+            using var stream = file.OpenReadStream();
+            if (stream is null)
+                return false;
+
+            var buffer = new byte[PdfHeaderWindowBytes];
+            var read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            header = buffer[..read];
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or ObjectDisposedException or InvalidOperationException)
+        {
+            return false;
+        }
+
+        return ext switch
+        {
+            ".png" => header.AsSpan().StartsWith(PngSignature),
+            ".jpg" or ".jpeg" => header.AsSpan().StartsWith(JpegSignature),
+            ".pdf" => header.AsSpan().IndexOf(PdfSignature) >= 0,
+            _ => false
+        };
     }
 
     /// <summary>
