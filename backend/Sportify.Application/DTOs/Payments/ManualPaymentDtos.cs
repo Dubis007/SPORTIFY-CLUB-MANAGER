@@ -25,7 +25,11 @@ public class ManualPaymentDto
 
 public class ManualPaymentWithReceiptDto
 {
-    [Range(1, int.MaxValue, ErrorMessage = "El identificador de usuario no es válido")]
+    /// <summary>
+    /// Titular del pago. Solo lo envía el personal (ADMIN o CONTADOR), y el controlador exige que sea válido.
+    /// Para un MIEMBRO se toma de la sesión, así que puede omitirlo (antes un [Range] lo rechazaba con 400 antes
+    /// de llegar al controlador).
+    /// </summary>
     public int UsuarioId { get; set; }
 
     public int? MembresiaId { get; set; }

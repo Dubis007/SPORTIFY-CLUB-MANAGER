@@ -115,9 +115,16 @@ public class PaymentsController : ControllerBase
             return Unauthorized();
 
         var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
-        if (!isStaff || dto.UsuarioId <= 0)
+        if (!isStaff)
         {
+            // El deportista solo registra pagos a su nombre: el titular sale de la sesión, no del formulario
             dto.UsuarioId = currentUserId;
+        }
+        else if (dto.UsuarioId <= 0)
+        {
+            // El personal registra pagos de otros: debe indicar a quién (misma respuesta que la validación del modelo)
+            ModelState.AddModelError(nameof(dto.UsuarioId), "El identificador de usuario no es válido");
+            return ValidationProblem(statusCode: StatusCodes.Status400BadRequest, modelStateDictionary: ModelState);
         }
 
         try
