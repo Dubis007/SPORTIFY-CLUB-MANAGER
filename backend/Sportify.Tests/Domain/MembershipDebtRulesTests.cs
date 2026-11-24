@@ -208,6 +208,64 @@ public class MembershipDebtRulesTests
         Assert.Equal(EstadoMembresia.VENCIDA, vieja.Estado);
     }
 
+    // Octubre liquidado en $0 (caso especial sin asistencias) y noviembre a mitad de precio
+    private static readonly List<LiquidacionMensual> OctubreSinCobro =
+    [
+        new() { UsuarioId = 4, Anio = 2026, Mes = 10, MontoLiquidadoCOP = 0m },
+        new() { UsuarioId = 4, Anio = 2026, Mes = 11, MontoLiquidadoCOP = 50_000m }
+    ];
+
+    [Fact]
+    public void Evaluate_MesLiquidadoEnCero_NoCuentaComoCuotaVencida()
+    {
+        var m = Membresia(1, EstadoMembresia.VENCIDA, new DateTime(2026, 9, 30));
+
+        var deuda = MembershipDebtRules.Evaluate(m, [m], [], OctubreSinCobro, Hoy);
+
+        // Del 1 de octubre (octubre, $0) y del 31 de octubre (noviembre): solo se debe la segunda
+        Assert.Equal(1, deuda.CuotasVencidas);
+        Assert.Equal(50_000m, deuda.DeudaCOP);
+        Assert.Equal(50_000m, deuda.ValorCuotaCOP);
+    }
+
+    [Fact]
+    public void Evaluate_SoloDebeUnMesLiquidadoEnCero_NoQuedaEnMora()
+    {
+        var m = Membresia(1, EstadoMembresia.VENCIDA, new DateTime(2026, 9, 30));
+
+        var deuda = MembershipDebtRules.Evaluate(m, [m], [], OctubreSinCobro, new DateTime(2026, 10, 20));
+
+        Assert.Equal(0, deuda.CuotasVencidas);
+        Assert.Equal(0m, deuda.DeudaCOP);
+    }
+
+    [Fact]
+    public void ApplyApprovedPayment_SaltaLaCuotaLiquidadaEnCeroYActivaLaMembresia()
+    {
+        var m = Membresia(1, EstadoMembresia.VENCIDA, new DateTime(2026, 9, 30, 18, 0, 0));
+
+        Assert.True(MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.MENSUALIDAD_TOTAL, 50_000m, OctubreSinCobro, [m], Hoy));
+
+        // Octubre no se cobra y la mensualidad cubre del 31 de octubre al 29 de noviembre (la hora se conserva)
+        Assert.Equal(new DateTime(2026, 11, 29, 18, 0, 0), m.FechaFin);
+        Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(EstadoMembresia.ACTIVA, m.Estado);
+        Assert.Equal(0, MembershipDebtRules.Evaluate(m, [m], [], OctubreSinCobro, Hoy).CuotasVencidas);
+    }
+
+    [Fact]
+    public void ApplyApprovedPayment_MensualidadPorElPrecioDelPlanSobreUnaCuotaMenor_AbonaLoQueSobra()
+    {
+        // La cuota del 31 de octubre vale la liquidación de noviembre (50.000) y se paga por el precio del plan
+        var m = Membresia(1, EstadoMembresia.VENCIDA, new DateTime(2026, 10, 30));
+
+        MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.MENSUALIDAD_TOTAL, 100_000m, OctubreSinCobro, [m], Hoy);
+
+        Assert.Equal(new DateTime(2026, 11, 29), m.FechaFin);
+        Assert.Equal(50_000m, m.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(EstadoMembresia.ACTIVA, m.Estado);
+    }
+
     [Theory]
     [InlineData(TipoPago.COMPETENCIA)]
     [InlineData(TipoPago.OTRO)]
