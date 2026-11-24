@@ -123,6 +123,8 @@ public class SportifyDbContext : DbContext
                   .HasConversion<string>()
                   .HasMaxLength(50);
 
+            entity.Property(m => m.AbonadoPeriodoAbiertoCOP).HasColumnType("decimal(18,2)");
+
             entity.HasOne(m => m.Usuario)
                   .WithMany(u => u.Membresias)
                   .HasForeignKey(m => m.UsuarioId)

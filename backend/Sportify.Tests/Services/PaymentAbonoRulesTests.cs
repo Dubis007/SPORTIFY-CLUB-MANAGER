@@ -22,16 +22,18 @@ public class PaymentAbonoRulesTests
         _service = new PaymentService(_repositoryMock.Object, new Mock<IFileStorageService>().Object);
         _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<Pago>())).ReturnsAsync((Pago p) => p);
         _repositoryMock.Setup(r => r.GetLiquidacionesByUserAsync(UsuarioId)).ReturnsAsync(new List<LiquidacionMensual>());
+        _repositoryMock.Setup(r => r.GetMembershipsByUserAsync(UsuarioId)).ReturnsAsync(new List<Membresia>());
         _repositoryMock.Setup(r => r.UserExistsAsync(UsuarioId)).ReturnsAsync(true);
     }
 
-    private static Membresia BuildMembership(EstadoMembresia estado, DateTime fechaFin) => new()
+    private static Membresia BuildMembership(EstadoMembresia estado, DateTime fechaFin, decimal abonado = 0m) => new()
     {
         Id = MembresiaId,
         UsuarioId = UsuarioId,
         Estado = estado,
         FechaInicio = fechaFin.AddDays(-30),
         FechaFin = fechaFin,
+        AbonadoPeriodoAbiertoCOP = abonado,
         PlanMembresia = new PlanMembresia { Id = 2, Nombre = "Plan Premium", PrecioCOP = 120_000m, DuracionDias = 30 }
     };
 
@@ -50,59 +52,66 @@ public class PaymentAbonoRulesTests
     private void SetupMembershipPayments(params Pago[] pagos) =>
         _repositoryMock.Setup(r => r.GetPaymentsByMembershipAsync(MembresiaId)).ReturnsAsync(pagos.ToList());
 
+    private async Task ApproveAsync(Pago pago, Membresia membresia)
+    {
+        pago.Membresia = membresia;
+        _repositoryMock.Setup(r => r.GetByIdAsync(pago.Id)).ReturnsAsync(pago);
+        await _service.ApproveAsync(pagoId: pago.Id, aprobadorId: 2);
+    }
+
     [Fact]
     public async Task ApproveAsync_AbonoPequenoTrasUnaMensualidadPagada_NoExtiendeLaMembresia()
     {
-        // Caso de la prueba: con la mensualidad del mes ya aprobada, un abono de 1.000 COP sumaba 121.000 >= 120.000
-        // y la membresía ganaba otros 30 días
+        // Caso de la prueba del 23 de noviembre: con la mensualidad del mes ya aprobada, un abono de 1.000 COP
+        // sumaba 121.000 >= 120.000 y la membresía ganaba otros 30 días
         var membresia = BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(20));
         var finAntes = membresia.FechaFin;
-        var mensualidad = new Pago
-        {
-            Id = 1, UsuarioId = UsuarioId, MembresiaId = MembresiaId, TipoPago = TipoPago.MENSUALIDAD_TOTAL,
-            MontoCOP = 120_000m, Estado = EstadoPago.APROBADO, FechaAprobacion = ColombiaClock.Now.AddDays(-10)
-        };
-        var abono = Abono(2, 1_000m, EstadoPago.PENDIENTE);
-        abono.Membresia = membresia;
-        SetupMembershipPayments(mensualidad, abono);
-        _repositoryMock.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(abono);
 
-        var result = await _service.ApproveAsync(pagoId: 2, aprobadorId: 2);
+        await ApproveAsync(Abono(2, 1_000m, EstadoPago.PENDIENTE), membresia);
 
-        Assert.Equal("APROBADO", result.Estado);
         Assert.Equal(finAntes, membresia.FechaFin);
+        Assert.Equal(1_000m, membresia.AbonadoPeriodoAbiertoCOP);
     }
 
     [Fact]
-    public async Task ApproveAsync_AbonosQueCompletanElPeriodo_RenuevanUnaSolaVez()
+    public async Task ApproveAsync_AbonosQueCompletanLaCuota_LaCubrenUnaSolaVez()
     {
         var membresia = BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(5));
         var finAntes = membresia.FechaFin;
-        var primero = Abono(1, 60_000m, EstadoPago.APROBADO, ColombiaClock.Now.AddMinutes(-30));
-        var segundo = Abono(2, 60_000m, EstadoPago.PENDIENTE);
-        segundo.Membresia = membresia;
-        SetupMembershipPayments(primero, segundo);
-        _repositoryMock.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(segundo);
 
-        await _service.ApproveAsync(pagoId: 2, aprobadorId: 2);
+        await ApproveAsync(Abono(1, 60_000m, EstadoPago.PENDIENTE), membresia);
+        Assert.Equal(finAntes, membresia.FechaFin);
+        Assert.Equal(60_000m, membresia.AbonadoPeriodoAbiertoCOP);
+
+        await ApproveAsync(Abono(2, 60_000m, EstadoPago.PENDIENTE), membresia);
         Assert.Equal(finAntes.AddDays(30), membresia.FechaFin);
+        Assert.Equal(0m, membresia.AbonadoPeriodoAbiertoCOP);
 
-        // El siguiente abono abre un periodo nuevo: 1.000 COP no alcanzan para otra renovación
-        var tercero = Abono(3, 1_000m, EstadoPago.PENDIENTE);
-        tercero.Membresia = membresia;
-        SetupMembershipPayments(primero, segundo, tercero);
-        _repositoryMock.Setup(r => r.GetByIdAsync(3)).ReturnsAsync(tercero);
-
-        await _service.ApproveAsync(pagoId: 3, aprobadorId: 2);
+        // El siguiente abono va a la cuota siguiente: 1.000 COP no alcanzan para cubrir otra
+        await ApproveAsync(Abono(3, 1_000m, EstadoPago.PENDIENTE), membresia);
         Assert.Equal(finAntes.AddDays(30), membresia.FechaFin);
+        Assert.Equal(1_000m, membresia.AbonadoPeriodoAbiertoCOP);
     }
 
     [Fact]
-    public async Task CreateAsync_AbonoQueSuperaElSaldoPendienteDelPeriodo_SeRechaza()
+    public async Task ApproveAsync_AbonosSobreMembresiaConTresCuotasVencidas_CubrenLaMasAntiguaYSigueVencida()
     {
-        // Caso de la prueba: un abono de 120.000 COP se aceptó encima de uno ya aprobado
+        var hoy = ColombiaClock.Today;
+        var membresia = BuildMembership(EstadoMembresia.VENCIDA, hoy.AddDays(-75), abonado: 70_000m);
+
+        await ApproveAsync(Abono(5, 50_000m, EstadoPago.PENDIENTE), membresia);
+
+        Assert.Equal(hoy.AddDays(-45), membresia.FechaFin.Date);
+        Assert.Equal(0m, membresia.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(EstadoMembresia.VENCIDA, membresia.Estado);
+    }
+
+    [Fact]
+    public async Task CreateAsync_AbonoQueSuperaElSaldoPendienteDeLaCuota_SeRechaza()
+    {
+        // Caso de la prueba del 23 de noviembre: un abono de 120.000 COP se aceptó encima de uno ya aprobado
         _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId))
-            .ReturnsAsync(BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(20)));
+            .ReturnsAsync(BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(20), abonado: 60_000m));
         SetupMembershipPayments(
             Abono(1, 60_000m, EstadoPago.APROBADO, ColombiaClock.Now.AddMinutes(-30)),
             Abono(2, 30_000m, EstadoPago.PENDIENTE));
@@ -120,8 +129,9 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
-    public async Task CreateAsync_PeriodoCubiertoConAbonos_PermiteAbonarAlPeriodoSiguiente()
+    public async Task CreateAsync_CuotaCubiertaConAbonos_PermiteAbonarALaSiguiente()
     {
+        // Los dos abonos aprobados ya cubrieron una cuota: lo abonado a la cuota abierta volvió a cero
         _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId))
             .ReturnsAsync(BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(20)));
         SetupMembershipPayments(
@@ -136,13 +146,29 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
-    public async Task ManualRegisterAsync_MensualidadSobreMembresiaVencida_ReiniciaLasFechasYLaActiva()
+    public async Task CreateAsync_MembresiaCanceladaSinCuotasVencidas_RechazaElPago()
     {
-        // Caso de la prueba: el pago manual dejaba FechaFin en el pasado y el carnet seguía INACTIVO
-        var membresia = BuildMembership(EstadoMembresia.VENCIDA, ColombiaClock.Now.AddDays(-5));
+        var membresia = BuildMembership(EstadoMembresia.SUSPENDIDA, ColombiaClock.Now.AddDays(10));
+        membresia.FechaCancelacion = ColombiaClock.Now.AddDays(-2);
         _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId)).ReturnsAsync(membresia);
         SetupMembershipPayments();
-        var antes = ColombiaClock.Now;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(UsuarioId,
+            new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.MENSUALIDAD_TOTAL, MontoCOP = 120_000m }));
+
+        Assert.Contains("cancelada", ex.Message);
+        _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ManualRegisterAsync_MensualidadSobreMembresiaConUnaCuotaVencida_LaCubreYLaActiva()
+    {
+        // Antes la membresía se reiniciaba desde hoy; ahora la cuota vencida se cubre desde la fecha en que quedó paga
+        var membresia = BuildMembership(EstadoMembresia.VENCIDA, ColombiaClock.Now.AddDays(-5));
+        var inicioAntes = membresia.FechaInicio;
+        var finAntes = membresia.FechaFin;
+        _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId)).ReturnsAsync(membresia);
+        SetupMembershipPayments();
 
         var result = await _service.ManualRegisterAsync(aprobadorId: 2, new ManualPaymentDto
         {
@@ -154,13 +180,37 @@ public class PaymentAbonoRulesTests
 
         Assert.Equal("APROBADO", result.Estado);
         Assert.Equal(EstadoMembresia.ACTIVA, membresia.Estado);
-        Assert.True(membresia.FechaInicio >= antes.AddSeconds(-1));
-        Assert.True(membresia.FechaFin >= antes.AddDays(30).AddSeconds(-1));
+        Assert.Equal(inicioAntes, membresia.FechaInicio);
+        Assert.Equal(finAntes.AddDays(30), membresia.FechaFin);
         _repositoryMock.Verify(r => r.UpdateMembresiaAsync(membresia), Times.Once);
     }
 
     [Fact]
-    public async Task ManualRegisterAsync_AbonoQueNoCompletaElPeriodo_NoModificaLaMembresia()
+    public async Task ManualRegisterAsync_PagarUnaDeTresCuotasVencidas_DejaDosPendientes()
+    {
+        var hoy = ColombiaClock.Today;
+        var membresia = BuildMembership(EstadoMembresia.VENCIDA, hoy.AddDays(-75));
+        _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId)).ReturnsAsync(membresia);
+        SetupMembershipPayments();
+        var usuario = new Usuario { Id = UsuarioId, Nombre = "Mario", Apellido = "Miembro", Membresias = [membresia] };
+        Assert.Equal(3, PaymentService.BuildOverdueItem(usuario, [], ColombiaClock.Now).MesesEnMora);
+
+        await _service.ManualRegisterAsync(aprobadorId: 2, new ManualPaymentDto
+        {
+            UsuarioId = UsuarioId,
+            MembresiaId = MembresiaId,
+            TipoPago = TipoPago.MENSUALIDAD_TOTAL,
+            MontoCOP = 120_000m
+        });
+
+        var item = PaymentService.BuildOverdueItem(usuario, [], ColombiaClock.Now);
+        Assert.Equal(2, item.MesesEnMora);
+        Assert.Equal(240_000m, item.DeudaAcumuladaCOP);
+        Assert.Equal(EstadoMembresia.VENCIDA, membresia.Estado);
+    }
+
+    [Fact]
+    public async Task ManualRegisterAsync_AbonoQueNoCompletaLaCuota_LoAcumulaSinMoverLaFecha()
     {
         var membresia = BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(10));
         var finAntes = membresia.FechaFin;
@@ -176,26 +226,7 @@ public class PaymentAbonoRulesTests
         });
 
         Assert.Equal(finAntes, membresia.FechaFin);
-        _repositoryMock.Verify(r => r.UpdateMembresiaAsync(It.IsAny<Membresia>()), Times.Never);
-    }
-
-    [Fact]
-    public void ComputeOpenPeriodCredit_UsaLaObligacionDelMesDeCadaAbonoEIgnoraLosDemasPagos()
-    {
-        var pagos = new List<Pago>
-        {
-            Abono(3, 40_000m, EstadoPago.APROBADO, new DateTime(2026, 11, 3)),
-            Abono(1, 70_000m, EstadoPago.APROBADO, new DateTime(2026, 10, 5)),
-            Abono(2, 30_000m, EstadoPago.APROBADO, new DateTime(2026, 10, 20)),
-            Abono(4, 10_000m, EstadoPago.RECHAZADO, new DateTime(2026, 11, 4)),
-            Abono(5, 10_000m, EstadoPago.PENDIENTE),
-            new() { Id = 6, TipoPago = TipoPago.MENSUALIDAD_TOTAL, MontoCOP = 100_000m, Estado = EstadoPago.APROBADO, FechaAprobacion = new DateTime(2026, 10, 1) }
-        };
-
-        // Octubre se liquidó en 100.000 y noviembre (medio mes) en 50.000
-        var credito = PaymentService.ComputeOpenPeriodCredit(pagos, fecha => fecha.Month == 10 ? 100_000m : 50_000m);
-
-        // 70.000 + 30.000 cierran octubre; queda abierto noviembre con 40.000
-        Assert.Equal(40_000m, credito);
+        Assert.Equal(50_000m, membresia.AbonadoPeriodoAbiertoCOP);
+        _repositoryMock.Verify(r => r.UpdateMembresiaAsync(membresia), Times.Once);
     }
 }

@@ -88,8 +88,15 @@ public class MembershipService : IMembershipService
         if (membresia == null)
             throw new KeyNotFoundException("Membresía no encontrada.");
 
+        // Al cancelarla se fija el día en que su mora deja de crecer; si se reactiva, la mora vuelve a correr hasta hoy
+        var now = ColombiaClock.Now;
+        if (dto.Estado == EstadoMembresia.SUSPENDIDA && membresia.Estado != EstadoMembresia.SUSPENDIDA)
+            membresia.FechaCancelacion = now;
+        else if (dto.Estado != EstadoMembresia.SUSPENDIDA)
+            membresia.FechaCancelacion = null;
+
         membresia.Estado = dto.Estado;
-        membresia.ActualizadoEn = ColombiaClock.Now;
+        membresia.ActualizadoEn = now;
 
         await _repository.UpdateAsync(membresia);
         return MapToDto(membresia);
@@ -106,9 +113,12 @@ public class MembershipService : IMembershipService
         if (membresia.Estado != EstadoMembresia.ACTIVA && membresia.Estado != EstadoMembresia.PENDIENTE)
             throw new InvalidOperationException("Solo se pueden cancelar membresías activas o pendientes.");
 
-        // La cancelación voluntaria del miembro NO elimina datos por si regresa
+        // La cancelación voluntaria del miembro NO elimina datos por si regresa. Lo vencido hasta hoy se sigue
+        // cobrando, pero desde esta fecha la mora ya no crece; si vuelve, se le asigna una membresía nueva
+        var now = ColombiaClock.Now;
         membresia.Estado = EstadoMembresia.SUSPENDIDA;
-        membresia.ActualizadoEn = ColombiaClock.Now;
+        membresia.FechaCancelacion = now;
+        membresia.ActualizadoEn = now;
 
         await _repository.UpdateAsync(membresia);
         return MapToDto(membresia);

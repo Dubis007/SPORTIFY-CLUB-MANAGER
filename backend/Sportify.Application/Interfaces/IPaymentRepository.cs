@@ -12,11 +12,12 @@ public interface IPaymentRepository
     Task UpdateAsync(Pago pago);
     Task<Membresia?> GetMembresiaByIdAsync(int membresiaId);
     Task<Competencia?> GetCompetenciaByIdAsync(int competenciaId);
-    Task<LiquidacionMensual?> GetLiquidacionMensualAsync(int usuarioId, int year, int month);
     Task<List<Pago>> GetApprovedPaymentsByUserAsync(int usuarioId);
     /// <summary>Pagos no eliminados de una membresía, en cualquier estado (para el saldo de los abonos).</summary>
     Task<List<Pago>> GetPaymentsByMembershipAsync(int membresiaId);
     Task<List<LiquidacionMensual>> GetLiquidacionesByUserAsync(int usuarioId);
+    /// <summary>Membresías del titular sin seguimiento de cambios (para saber si una fue cancelada o reemplazada).</summary>
+    Task<List<Membresia>> GetMembershipsByUserAsync(int usuarioId);
     Task<bool> UserExistsAsync(int usuarioId);
     Task<Usuario?> GetUserWithFinancialHistoryAsync(int usuarioId);
     Task<List<Usuario>> GetAllMembersWithFinancialHistoryAsync();

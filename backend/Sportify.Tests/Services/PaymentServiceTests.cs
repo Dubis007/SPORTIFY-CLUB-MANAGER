@@ -49,7 +49,16 @@ public class PaymentServiceTests
     [Fact]
     public async Task ApproveAsync_PagoPendienteConMembresia_ApruebaYActivaMembresia()
     {
-        var membresia = new Membresia { Id = 3, Estado = EstadoMembresia.PENDIENTE };
+        var hoy = Sportify.Domain.Time.ColombiaClock.Today;
+        var membresia = new Membresia
+        {
+            Id = 3,
+            UsuarioId = 7,
+            Estado = EstadoMembresia.PENDIENTE,
+            FechaInicio = hoy.AddDays(-20),
+            FechaFin = hoy.AddDays(10),
+            PlanMembresia = new PlanMembresia { Id = 1, Nombre = "Plan Basico", PrecioCOP = 80_000m, DuracionDias = 30 }
+        };
         var pago = new Pago
         {
             Id = 10,
@@ -67,6 +76,7 @@ public class PaymentServiceTests
         Assert.NotNull(result.FechaAprobacion);
         Assert.Equal(1, pago.AprobadoPorId);
         Assert.Equal(EstadoMembresia.ACTIVA, membresia.Estado);
+        Assert.Equal(hoy.AddDays(40), membresia.FechaFin);
         _repositoryMock.Verify(r => r.UpdateAsync(pago), Times.Once);
     }
 
@@ -217,53 +227,141 @@ public class PaymentServiceTests
         Assert.Equal("Uniforme oficial de competencia", created.DescripcionConcepto);
     }
 
+    private static readonly DateTime CorteNoviembre = new(2026, 11, 20);
+
+    private static Membresia MembresiaMensual(int id, EstadoMembresia estado, DateTime fechaFin, decimal precio = 100_000m, int dias = 30) => new()
+    {
+        Id = id,
+        UsuarioId = 4,
+        Estado = estado,
+        FechaInicio = fechaFin.AddDays(-dias),
+        FechaFin = fechaFin,
+        PlanMembresia = new PlanMembresia { Id = 2, Nombre = "Plan Club", PrecioCOP = precio, DuracionDias = dias }
+    };
+
+    private static Pago MensualidadAprobada(int id, DateTime fecha) => new()
+    {
+        Id = id, UsuarioId = 4, MembresiaId = 1, TipoPago = TipoPago.MENSUALIDAD_TOTAL, MontoCOP = 100_000m,
+        Estado = EstadoPago.APROBADO, FechaPago = fecha, FechaAprobacion = fecha
+    };
+
+    private static readonly List<LiquidacionMensual> LiquidacionesOctubreNoviembre =
+    [
+        new() { UsuarioId = 4, Anio = 2026, Mes = 10, MontoLiquidadoCOP = 100_000m },
+        new() { UsuarioId = 4, Anio = 2026, Mes = 11, MontoLiquidadoCOP = 50_000m } // Medio mes
+    ];
+
     [Fact]
     public void BuildOverdueItem_CalculaMoraAcumuladaSinInteresesYRespetaAutorizacion()
     {
+        // Paga hasta el 15 de septiembre: al 20 de noviembre debe tres cuotas (desde el 16 de septiembre, el 16 de
+        // octubre y el 15 de noviembre). Cada una vale la liquidación del mes que ocupa la mayor parte del periodo o la
+        // mensualidad del plan, sin recargos; de la más antigua ya abonó 40.000
+        var membresia = MembresiaMensual(1, EstadoMembresia.VENCIDA, new DateTime(2026, 9, 15));
+        membresia.PlanMembresia.DuracionDias = 0; // Sin duración en el plan se toman 30 días
+        membresia.AbonadoPeriodoAbiertoCOP = 40_000m;
         var user = new Usuario
         {
             Id = 4,
             Nombre = "Mario",
             Apellido = "Deudor",
             AutorizadoEntrenarEnMora = true,
-            Membresias = new List<Membresia>
-            {
+            Membresias = [membresia],
+            Pagos =
+            [
                 new()
                 {
-                    Id = 1,
-                    UsuarioId = 4,
-                    Estado = EstadoMembresia.VENCIDA,
-                    FechaFin = new DateTime(2026, 9, 15),
-                    PlanMembresia = new PlanMembresia { Id = 2, Nombre = "Plan Club", PrecioCOP = 100_000m }
-                }
-            },
-            Pagos = new List<Pago>
-            {
+                    Id = 50, UsuarioId = 4, MembresiaId = 1, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 40_000m,
+                    Estado = EstadoPago.APROBADO, FechaPago = new DateTime(2026, 10, 5)
+                },
                 new()
                 {
-                    Id = 50,
-                    UsuarioId = 4,
-                    MembresiaId = 1,
-                    TipoPago = TipoPago.ABONO_PARCIAL,
-                    MontoCOP = 40_000m,
-                    Estado = EstadoPago.APROBADO,
-                    FechaPago = new DateTime(2026, 10, 5)
+                    Id = 51, UsuarioId = 4, MembresiaId = 1, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 10_000m,
+                    Estado = EstadoPago.PENDIENTE, FechaPago = new DateTime(2026, 11, 18)
                 }
-            }
+            ]
         };
 
-        var liquidaciones = new List<LiquidacionMensual>
-        {
-            new() { UsuarioId = 4, Anio = 2026, Mes = 10, MontoLiquidadoCOP = 100_000m },
-            new() { UsuarioId = 4, Anio = 2026, Mes = 11, MontoLiquidadoCOP = 50_000m } // Medio mes
-        };
+        var item = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, CorteNoviembre);
 
-        var item = PaymentService.BuildOverdueItem(user, liquidaciones, new DateTime(2026, 11, 20));
-
-        Assert.Equal(150_000m, item.TotalLiquidadoSinRecargosCOP);
+        Assert.Equal(3, item.MesesEnMora);
+        Assert.Equal(250_000m, item.TotalLiquidadoSinRecargosCOP);
         Assert.Equal(40_000m, item.TotalAbonadoAprobadoCOP);
-        Assert.Equal(110_000m, item.DeudaAcumuladaCOP);
+        Assert.Equal(210_000m, item.DeudaAcumuladaCOP);
+        Assert.Equal(1, item.MembresiaId);
+        Assert.Equal(100_000m, item.ValorCuotaCOP);
+        Assert.Equal(50_000m, item.SaldoCuotaCOP); // 100.000 - 40.000 aprobados - 10.000 en revisión
         Assert.True(item.AutorizadoEntrenarEnMora);
+        var detalle = Assert.Single(item.Membresias);
+        Assert.Equal(3, detalle.CuotasVencidas);
+        Assert.Equal(10_000m, detalle.AbonosPendientesCOP);
+        Assert.False(detalle.MoraCongelada);
+    }
+
+    [Fact]
+    public void BuildOverdueItem_PagosDeMesesAnteriores_NoEscondenLaCuotaVencida()
+    {
+        // Antes se descontaban todos los pagos aprobados desde siempre: doce mensualidades viejas dejaban la deuda en 0
+        var pagos = Enumerable.Range(0, 12).Select(i => MensualidadAprobada(100 + i, new DateTime(2025, 11, 5).AddMonths(i))).ToList();
+        var user = new Usuario { Id = 4, Membresias = [MembresiaMensual(1, EstadoMembresia.ACTIVA, new DateTime(2026, 10, 31))], Pagos = pagos };
+
+        var item = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, CorteNoviembre);
+
+        Assert.Equal(1, item.MesesEnMora);
+        Assert.Equal(50_000m, item.DeudaAcumuladaCOP);
+    }
+
+    [Fact]
+    public void BuildOverdueItem_LiquidacionYaPagada_NoCuentaComoCuotaVencida()
+    {
+        // Antes cada liquidación registrada contaba como un mes en mora, aunque ya estuviera pagada
+        var user = new Usuario
+        {
+            Id = 4,
+            Membresias = [MembresiaMensual(1, EstadoMembresia.ACTIVA, new DateTime(2026, 10, 31))],
+            Pagos = [MensualidadAprobada(1, new DateTime(2026, 10, 5))]
+        };
+
+        var item = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, CorteNoviembre);
+
+        Assert.Equal(1, item.MesesEnMora);
+        Assert.Equal(50_000m, item.DeudaAcumuladaCOP);
+    }
+
+    [Fact]
+    public void BuildOverdueItem_PlanDe90Dias_CuentaPeriodosDelPlanYNoMesesDe30Dias()
+    {
+        var user = new Usuario
+        {
+            Id = 4,
+            Membresias = [MembresiaMensual(1, EstadoMembresia.ACTIVA, CorteNoviembre.AddDays(-100), precio: 300_000m, dias: 90)]
+        };
+
+        var item = PaymentService.BuildOverdueItem(user, [], CorteNoviembre);
+
+        Assert.Equal(2, item.MesesEnMora);
+        Assert.Equal(600_000m, item.DeudaAcumuladaCOP);
+    }
+
+    [Fact]
+    public void BuildOverdueItem_CanceladaYMembresiaNueva_SumaLaDeudaCongeladaYApuntaALaMasAntigua()
+    {
+        // Canceló el 20 de octubre debiendo la cuota que empezó el 1 de octubre; volvió el 1 de noviembre con otra
+        var cancelada = MembresiaMensual(1, EstadoMembresia.SUSPENDIDA, new DateTime(2026, 9, 30));
+        cancelada.FechaCancelacion = new DateTime(2026, 10, 20);
+        var nueva = MembresiaMensual(2, EstadoMembresia.ACTIVA, new DateTime(2026, 12, 1));
+        nueva.FechaInicio = new DateTime(2026, 11, 1);
+        var user = new Usuario { Id = 4, Membresias = [nueva, cancelada] };
+
+        var item = PaymentService.BuildOverdueItem(user, [], CorteNoviembre);
+
+        Assert.Equal(1, item.MesesEnMora);
+        Assert.Equal(100_000m, item.DeudaAcumuladaCOP);
+        Assert.Equal(1, item.MembresiaId);
+        Assert.Equal("SUSPENDIDA", item.EstadoMembresia);
+        Assert.Collection(item.Membresias,
+            d => { Assert.Equal(1, d.MembresiaId); Assert.True(d.MoraCongelada); Assert.True(d.AdmitePagos); Assert.Equal(new DateTime(2026, 10, 20), d.FechaCorteMora); },
+            d => { Assert.Equal(2, d.MembresiaId); Assert.False(d.MoraCongelada); Assert.Equal(0, d.CuotasVencidas); });
     }
 
     [Fact]

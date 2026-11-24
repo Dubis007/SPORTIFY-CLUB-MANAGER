@@ -123,133 +123,76 @@ public class PaymentService : IPaymentService
                 "No se permite registrar o asociar pagos sobre una membresía perteneciente a otro usuario.");
         }
 
-        var now = ColombiaClock.Now;
-        var liquidacion = await _paymentRepository.GetLiquidacionMensualAsync(usuarioId, now.Year, now.Month);
-        var montoObjetivo = liquidacion?.MontoLiquidadoCOP
-                         ?? membresia.PlanMembresia?.PrecioCOP
-                         ?? 0m;
+        // Sin el plan cargado no hay valores contra los cuales validar el monto (como antes)
+        if (membresia.PlanMembresia is null)
+            return (membresia, null, cleanConcepto);
 
-        if (tipoPago == TipoPago.MENSUALIDAD_TOTAL && montoObjetivo > 0)
+        var deuda = await EvaluateMembershipDebtAsync(membresia);
+
+        if (!deuda.AdmitePagos)
         {
-            var coincideConLiquidacion = liquidacion is not null && montoCOP == liquidacion.MontoLiquidadoCOP;
-            var coincideConPlan = membresia.PlanMembresia is not null && montoCOP == membresia.PlanMembresia.PrecioCOP;
+            throw new InvalidOperationException(
+                "La membresía está cancelada o fue reemplazada y no tiene cuotas pendientes. El pago debe ir a la membresía vigente.");
+        }
 
-            if (!coincideConLiquidacion && !coincideConPlan)
+        // Los pagos cubren la cuota sin pagar más antigua: su valor es la liquidación de asistencias de ese mes o la
+        // mensualidad del plan, sin impuestos ni recargos
+        if (tipoPago == TipoPago.MENSUALIDAD_TOTAL)
+        {
+            if (montoCOP != deuda.ValorCuotaCOP && montoCOP != membresia.PlanMembresia.PrecioCOP)
             {
                 throw new InvalidOperationException(
-                    $"El monto enviado ({montoCOP:N0} COP) no coincide con el precio oficial o liquidación del plan ({montoObjetivo:N0} COP).");
+                    $"El monto enviado ({montoCOP:N0} COP) no coincide con el valor de la cuota pendiente ({deuda.ValorCuotaCOP:N0} COP).");
             }
         }
-        else if (tipoPago == TipoPago.ABONO_PARCIAL && montoObjetivo > 0)
+        else if (tipoPago == TipoPago.ABONO_PARCIAL)
         {
-            if (montoCOP > montoObjetivo)
+            // El tope es lo que falta de esa cuota: se descuentan los abonos ya aprobados y los que esperan revisión
+            if (deuda.SaldoCuotaCOP <= 0)
             {
                 throw new InvalidOperationException(
-                    $"El abono parcial ({montoCOP:N0} COP) no puede superar el valor total de la obligación ({montoObjetivo:N0} COP).");
+                    "La cuota pendiente ya quedó cubierta con abonos aprobados o pendientes de aprobación.");
             }
 
-            // El tope es lo que falta del periodo abierto: se descuentan los abonos ya aprobados de ese periodo
-            // y los que esperan revisión (antes cada abono se comparaba solo contra el total del mes)
-            var pagosMembresia = await _paymentRepository.GetPaymentsByMembershipAsync(membresia.Id) ?? [];
-            var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(membresia.UsuarioId) ?? [];
-            var precioPlan = membresia.PlanMembresia?.PrecioCOP ?? 0m;
-
-            var abonadoPeriodo = ComputeOpenPeriodCredit(
-                pagosMembresia,
-                fecha => ResolveMonthlyObligation(liquidaciones, precioPlan, fecha));
-            var abonosPendientes = pagosMembresia
-                .Where(p => p.TipoPago == TipoPago.ABONO_PARCIAL && p.Estado == EstadoPago.PENDIENTE && p.EliminadoEn == null)
-                .Sum(p => p.MontoCOP);
-            var saldoPendiente = montoObjetivo - abonadoPeriodo - abonosPendientes;
-
-            if (saldoPendiente <= 0)
+            if (montoCOP > deuda.SaldoCuotaCOP)
             {
                 throw new InvalidOperationException(
-                    "El periodo actual ya quedó cubierto con abonos aprobados o pendientes de aprobación.");
-            }
-
-            if (montoCOP > saldoPendiente)
-            {
-                throw new InvalidOperationException(
-                    $"El abono parcial ({montoCOP:N0} COP) supera el saldo pendiente del periodo ({saldoPendiente:N0} COP).");
+                    $"El abono parcial ({montoCOP:N0} COP) supera el saldo pendiente de la cuota ({deuda.SaldoCuotaCOP:N0} COP).");
             }
         }
 
         return (membresia, null, cleanConcepto);
     }
 
-    /// <summary>Obligación de un mes: la liquidación registrada para ese mes o, si no hay, el precio del plan.</summary>
-    private static decimal ResolveMonthlyObligation(IEnumerable<LiquidacionMensual> liquidaciones, decimal precioPlan, DateTime fecha) =>
-        liquidaciones.FirstOrDefault(l => l.Anio == fecha.Year && l.Mes == fecha.Month)?.MontoLiquidadoCOP ?? precioPlan;
-
-    /// <summary>
-    /// Lo abonado al periodo que sigue abierto. Recorre en orden los abonos aprobados de la membresía y, cada vez
-    /// que el acumulado alcanza la obligación del mes en que se aprobó, lo descuenta como un periodo ya pagado.
-    /// </summary>
-    public static decimal ComputeOpenPeriodCredit(IEnumerable<Pago> pagosMembresia, Func<DateTime, decimal> obligacionDelMes)
+    /// <summary>Mora de una membresía con sus pagos, las liquidaciones del titular y sus demás membresías.</summary>
+    private async Task<MembershipDebt> EvaluateMembershipDebtAsync(Membresia membresia)
     {
-        var acumulado = 0m;
-        foreach (var abono in pagosMembresia
-                     .Where(p => p.TipoPago == TipoPago.ABONO_PARCIAL && p.Estado == EstadoPago.APROBADO && p.EliminadoEn == null)
-                     .OrderBy(p => p.FechaAprobacion ?? p.FechaPago)
-                     .ThenBy(p => p.Id))
-        {
-            acumulado += abono.MontoCOP;
-            var objetivo = obligacionDelMes(abono.FechaAprobacion ?? abono.FechaPago);
-            if (objetivo > 0)
-                acumulado %= objetivo;
-        }
+        var pagosMembresia = await _paymentRepository.GetPaymentsByMembershipAsync(membresia.Id) ?? [];
+        var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(membresia.UsuarioId) ?? [];
+        var membresiasDelUsuario = await _paymentRepository.GetMembershipsByUserAsync(membresia.UsuarioId) ?? [];
 
-        return acumulado;
+        return MembershipDebtRules.Evaluate(membresia, membresiasDelUsuario, pagosMembresia, liquidaciones, ColombiaClock.Now);
     }
 
     /// <summary>
-    /// Efecto de un pago aprobado sobre su membresía. MENSUALIDAD_TOTAL renueva un periodo; ABONO_PARCIAL renueva
-    /// solo cuando lo abonado en el periodo abierto alcanza la obligación del mes; COMPETENCIA y OTRO no la tocan.
-    /// Devuelve true si la membresía cambió.
+    /// Efecto de un pago aprobado sobre su membresía. MENSUALIDAD_TOTAL cubre la cuota sin pagar más antigua y
+    /// ABONO_PARCIAL se acumula hasta completarla; COMPETENCIA y OTRO no la tocan. Antes, pagar una membresía vencida
+    /// la reiniciaba desde hoy y borraba las demás cuotas vencidas. Devuelve true si la membresía cambió.
     /// </summary>
     private async Task<bool> ApplyApprovedPaymentToMembershipAsync(Pago pago, Membresia membresia, DateTime now)
     {
-        int periodos;
-        if (pago.TipoPago == TipoPago.MENSUALIDAD_TOTAL)
-        {
-            periodos = 1;
-        }
-        else if (pago.TipoPago == TipoPago.ABONO_PARCIAL)
-        {
-            var precioPlan = membresia.PlanMembresia?.PrecioCOP ?? 0m;
-            var pagosMembresia = await _paymentRepository.GetPaymentsByMembershipAsync(membresia.Id) ?? [];
-            var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(membresia.UsuarioId) ?? [];
-            decimal Obligacion(DateTime fecha) => ResolveMonthlyObligation(liquidaciones, precioPlan, fecha);
-
-            var abonadoAntes = ComputeOpenPeriodCredit(pagosMembresia.Where(p => p.Id != pago.Id), Obligacion);
-            var objetivo = Obligacion(now);
-            periodos = objetivo > 0 ? (int)decimal.Floor((abonadoAntes + pago.MontoCOP) / objetivo) : 0;
-        }
-        else
-        {
-            return false;
-        }
-
-        if (periodos <= 0)
+        if (pago.TipoPago is not (TipoPago.MENSUALIDAD_TOTAL or TipoPago.ABONO_PARCIAL))
             return false;
 
-        var duracionDias = membresia.PlanMembresia?.DuracionDias ?? 0;
-        if (duracionDias > 0)
-        {
-            if (membresia.FechaFin > now)
-            {
-                membresia.FechaFin = membresia.FechaFin.AddDays(duracionDias * periodos);
-            }
-            else
-            {
-                membresia.FechaInicio = now;
-                membresia.FechaFin = now.AddDays(duracionDias * periodos);
-            }
-        }
+        var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(membresia.UsuarioId) ?? [];
+        var membresiasDelUsuario = await _paymentRepository.GetMembershipsByUserAsync(membresia.UsuarioId) ?? [];
 
-        membresia.Estado = EstadoMembresia.ACTIVA;
-        return true;
+        var cambio = MembershipDebtRules.ApplyApprovedPayment(
+            membresia, pago.TipoPago, pago.MontoCOP, liquidaciones, membresiasDelUsuario, now);
+        if (cambio)
+            membresia.ActualizadoEn = now;
+
+        return cambio;
     }
 
     /// <summary>En los pagos manuales el titular lo elige el contador: un id inexistente terminaba en un 500.</summary>
@@ -461,61 +404,34 @@ public class PaymentService : IPaymentService
         return BuildOverdueItem(usuario, liquidaciones, ColombiaClock.Now);
     }
 
+    /// <summary>
+    /// Cartera de un titular. Cada membresía aporta sus cuotas vencidas, cada una por el valor de la mensualidad y sin
+    /// impuestos ni recargos (<see cref="MembershipDebtRules"/>). Antes solo se miraba la última membresía, se
+    /// contaban como vencidas las liquidaciones ya pagadas, todo pago aprobado desde siempre descontaba la deuda y los
+    /// periodos se medían en 30 días aunque el plan durara otra cosa.
+    /// </summary>
     public static OverduePortfolioItemDto BuildOverdueItem(
         Usuario u,
         List<LiquidacionMensual> liquidaciones,
         DateTime nowColombia)
     {
-        var membresia = u.Membresias?
-            .OrderByDescending(m => m.FechaFin)
-            .FirstOrDefault();
+        var membresias = u.Membresias?.ToList() ?? [];
+        var pagos = u.Pagos?.ToList() ?? [];
 
-        var precioPlan = membresia?.PlanMembresia?.PrecioCOP ?? 50_000m;
-        var mesesEnMora = 0;
+        var detalle = membresias
+            .OrderBy(m => m.Id)
+            .Select(m => (Membresia: m, Deuda: MembershipDebtRules.Evaluate(
+                m, membresias, pagos.Where(p => p.MembresiaId == m.Id), liquidaciones, nowColombia)))
+            .ToList();
 
-        if (membresia is not null)
+        // El próximo pago va a la membresía más antigua con cuotas vencidas; si está al día, a la vigente
+        var objetivo = detalle.FirstOrDefault(d => d.Deuda.CuotasVencidas > 0);
+        if (objetivo.Membresia is null)
         {
-            if (membresia.FechaFin < nowColombia.Date || membresia.Estado == EstadoMembresia.VENCIDA)
-            {
-                var diffDays = Math.Max(1, (int)(nowColombia.Date - membresia.FechaFin.Date).TotalDays);
-                mesesEnMora = Math.Max(1, (int)Math.Ceiling(diffDays / 30.0));
-            }
-            else if (ColombiaClock.IsPastMonthlyPaymentCutoff(nowColombia) && membresia.Estado == EstadoMembresia.PENDIENTE)
-            {
-                mesesEnMora = 1;
-            }
-        }
-
-        // Cálculo de deuda acumulada SIN impuestos ni recargos:
-        // Si existen liquidaciones mensuales registradas se suman; de lo contrario se multiplica mesesEnMora * precioPlan
-        decimal totalObligacionSinRecargos;
-        if (liquidaciones.Count > 0)
-        {
-            mesesEnMora = Math.Max(mesesEnMora, liquidaciones.Count);
-            totalObligacionSinRecargos = liquidaciones.Sum(l => l.MontoLiquidadoCOP);
-        }
-        else
-        {
-            totalObligacionSinRecargos = mesesEnMora * precioPlan;
-        }
-
-        var pagosAprobadosMembresia = u.Pagos?
-            .Where(p => p.Estado == EstadoPago.APROBADO
-                && p.EliminadoEn == null
-                && p.TipoPago is TipoPago.MENSUALIDAD_TOTAL or TipoPago.ABONO_PARCIAL)
-            .ToList() ?? new List<Pago>();
-
-        // Para cálculo de saldo sobre periodos en mora / liquidaciones activas
-        var totalAbonado = liquidaciones.Count > 0
-            ? pagosAprobadosMembresia.Sum(p => p.MontoCOP)
-            : pagosAprobadosMembresia
-                .Where(p => membresia == null || p.FechaPago >= membresia.FechaFin)
-                .Sum(p => p.MontoCOP);
-
-        var deudaAcumulada = Math.Max(0m, totalObligacionSinRecargos - totalAbonado);
-        if (deudaAcumulada == 0m && liquidaciones.Count > 0)
-        {
-            mesesEnMora = 0;
+            objetivo = detalle
+                .OrderByDescending(d => d.Deuda.AdmitePagos)
+                .ThenByDescending(d => d.Membresia.FechaFin)
+                .FirstOrDefault();
         }
 
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
@@ -529,14 +445,32 @@ public class PaymentService : IPaymentService
             NumeroDocumento = numDoc,
             Modalidad = modalidad,
             Categoria = u.Categoria,
-            MembresiaId = membresia?.Id,
-            EstadoMembresia = membresia?.Estado.ToString() ?? "SIN_MEMBRESIA",
-            FechaFinMembresia = membresia?.FechaFin,
-            MesesEnMora = mesesEnMora,
-            TotalLiquidadoSinRecargosCOP = totalObligacionSinRecargos,
-            TotalAbonadoAprobadoCOP = totalAbonado,
-            DeudaAcumuladaCOP = deudaAcumulada,
-            AutorizadoEntrenarEnMora = u.AutorizadoEntrenarEnMora
+            MembresiaId = objetivo.Membresia?.Id,
+            EstadoMembresia = objetivo.Membresia?.Estado.ToString() ?? "SIN_MEMBRESIA",
+            FechaFinMembresia = objetivo.Membresia?.FechaFin,
+            MesesEnMora = detalle.Sum(d => d.Deuda.CuotasVencidas),
+            TotalLiquidadoSinRecargosCOP = detalle.Sum(d => d.Deuda.ObligacionesVencidasCOP),
+            TotalAbonadoAprobadoCOP = detalle.Sum(d => d.Deuda.AbonadoAplicadoCOP),
+            DeudaAcumuladaCOP = detalle.Sum(d => d.Deuda.DeudaCOP),
+            AutorizadoEntrenarEnMora = u.AutorizadoEntrenarEnMora,
+            ValorCuotaCOP = objetivo.Deuda?.ValorCuotaCOP ?? 0m,
+            SaldoCuotaCOP = objetivo.Deuda?.SaldoCuotaCOP ?? 0m,
+            Membresias = detalle.Select(d => new OverdueMembershipDetailDto
+            {
+                MembresiaId = d.Membresia.Id,
+                Plan = d.Membresia.PlanMembresia?.Nombre ?? string.Empty,
+                Estado = d.Membresia.Estado.ToString(),
+                FechaFin = d.Membresia.FechaFin,
+                CuotasVencidas = d.Deuda.CuotasVencidas,
+                DeudaCOP = d.Deuda.DeudaCOP,
+                ValorCuotaCOP = d.Deuda.ValorCuotaCOP,
+                AbonadoCuotaCOP = d.Deuda.AbonadoCuotaCOP,
+                AbonosPendientesCOP = d.Deuda.AbonosPendientesCOP,
+                SaldoCuotaCOP = d.Deuda.SaldoCuotaCOP,
+                FechaCorteMora = d.Deuda.FechaCorteMora,
+                MoraCongelada = d.Deuda.MoraCongelada,
+                AdmitePagos = d.Deuda.AdmitePagos
+            }).ToList()
         };
     }
 

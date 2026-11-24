@@ -86,13 +86,6 @@ public class PaymentRepository : IPaymentRepository
             .FirstOrDefaultAsync(c => c.Id == competenciaId && c.EliminadoEn == null);
     }
 
-    public async Task<LiquidacionMensual?> GetLiquidacionMensualAsync(int usuarioId, int year, int month)
-    {
-        return await _context.LiquidacionesMensuales
-            .AsNoTracking()
-            .FirstOrDefaultAsync(l => l.UsuarioId == usuarioId && l.Anio == year && l.Mes == month);
-    }
-
     public async Task<List<Pago>> GetApprovedPaymentsByUserAsync(int usuarioId)
     {
         return await _context.Pagos
@@ -114,6 +107,14 @@ public class PaymentRepository : IPaymentRepository
         return await _context.LiquidacionesMensuales
             .AsNoTracking()
             .Where(l => l.UsuarioId == usuarioId)
+            .ToListAsync();
+    }
+
+    public async Task<List<Membresia>> GetMembershipsByUserAsync(int usuarioId)
+    {
+        return await _context.Membresias
+            .AsNoTracking()
+            .Where(m => m.UsuarioId == usuarioId)
             .ToListAsync();
     }
 

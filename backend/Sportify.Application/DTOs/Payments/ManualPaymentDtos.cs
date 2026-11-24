@@ -85,14 +85,54 @@ public class OverduePortfolioItemDto
     public string NumeroDocumento { get; set; } = string.Empty;
     public string Modalidad { get; set; } = "ESCUELA";
     public string? Categoria { get; set; }
+
+    /// <summary>Membresía a la que va el próximo pago: la más antigua con cuotas vencidas o, si está al día, la vigente.</summary>
     public int? MembresiaId { get; set; }
     public string EstadoMembresia { get; set; } = string.Empty;
     public DateTime? FechaFinMembresia { get; set; }
+
+    /// <summary>Cuotas vencidas sin pagar de todas sus membresías (el contador automático).</summary>
     public int MesesEnMora { get; set; }
+
+    /// <summary>Suma de las cuotas vencidas, cada una por el valor de la mensualidad, sin impuestos ni recargos.</summary>
     public decimal TotalLiquidadoSinRecargosCOP { get; set; }
+
+    /// <summary>Abonos aprobados que se descuentan de la cuota vencida más antigua.</summary>
     public decimal TotalAbonadoAprobadoCOP { get; set; }
     public decimal DeudaAcumuladaCOP { get; set; }
     public bool AutorizadoEntrenarEnMora { get; set; }
+
+    /// <summary>Valor de la próxima cuota a pagar (la mensualidad completa) en <see cref="MembresiaId"/>.</summary>
+    public decimal ValorCuotaCOP { get; set; }
+
+    /// <summary>Lo que falta de esa cuota, descontados los abonos aprobados y los que esperan revisión: el tope de un abono.</summary>
+    public decimal SaldoCuotaCOP { get; set; }
+
+    public List<OverdueMembershipDetailDto> Membresias { get; set; } = [];
+}
+
+/// <summary>Mora de una membresía del titular.</summary>
+public class OverdueMembershipDetailDto
+{
+    public int MembresiaId { get; set; }
+    public string Plan { get; set; } = string.Empty;
+    public string Estado { get; set; } = string.Empty;
+    public DateTime FechaFin { get; set; }
+    public int CuotasVencidas { get; set; }
+    public decimal DeudaCOP { get; set; }
+    public decimal ValorCuotaCOP { get; set; }
+    public decimal AbonadoCuotaCOP { get; set; }
+    public decimal AbonosPendientesCOP { get; set; }
+    public decimal SaldoCuotaCOP { get; set; }
+
+    /// <summary>Día hasta el que corre la mora: hoy, la cancelación o el inicio de la membresía que la reemplazó.</summary>
+    public DateTime FechaCorteMora { get; set; }
+
+    /// <summary>True si la membresía se canceló o la reemplazó otra: su deuda ya no crece.</summary>
+    public bool MoraCongelada { get; set; }
+
+    /// <summary>False si está cancelada o reemplazada y ya no debe nada: no tiene sentido pagarle.</summary>
+    public bool AdmitePagos { get; set; }
 }
 
 public class AuthorizeOverdueTrainingDto

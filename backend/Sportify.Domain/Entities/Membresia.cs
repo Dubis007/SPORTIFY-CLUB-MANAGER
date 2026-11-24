@@ -10,6 +10,13 @@ public class Membresia
     public DateTime FechaInicio { get; set; }
     public DateTime FechaFin { get; set; }
     public EstadoMembresia Estado { get; set; } = EstadoMembresia.PENDIENTE;
+
+    /// <summary>Cuándo quedó SUSPENDIDA (cancelada). Desde ese día su mora deja de crecer.</summary>
+    public DateTime? FechaCancelacion { get; set; }
+
+    /// <summary>Lo abonado a la cuota sin pagar más antigua; cuando alcanza su valor, la cuota queda cubierta.</summary>
+    public decimal AbonadoPeriodoAbiertoCOP { get; set; }
+
     public DateTime CreadoEn { get; set; } = DateTime.UtcNow;
     public DateTime ActualizadoEn { get; set; } = DateTime.UtcNow;
 

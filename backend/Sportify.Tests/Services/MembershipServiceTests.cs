@@ -82,7 +82,36 @@ public class MembershipServiceTests
         });
 
         Assert.Equal("SUSPENDIDA", updated.Estado);
+        Assert.NotNull(entity.FechaCancelacion);
         mockRepo.Verify(r => r.UpdateAsync(entity), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateMembershipStatusAsync_ReactivarUnaCancelada_QuitaLaFechaDeCancelacion()
+    {
+        var entity = BuildMembership(id: 10, usuarioId: 4, EstadoMembresia.SUSPENDIDA);
+        entity.FechaCancelacion = new DateTime(2026, 10, 20);
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(entity);
+
+        var service = new MembershipService(mockRepo.Object);
+        await service.UpdateMembershipStatusAsync(10, new UpdateMembershipStatusDto { Estado = EstadoMembresia.ACTIVA });
+
+        Assert.Null(entity.FechaCancelacion);
+    }
+
+    [Fact]
+    public async Task UpdateMembershipStatusAsync_CanceladaQueSigueCancelada_ConservaLaFechaOriginal()
+    {
+        var entity = BuildMembership(id: 10, usuarioId: 4, EstadoMembresia.SUSPENDIDA);
+        entity.FechaCancelacion = new DateTime(2026, 10, 20);
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(entity);
+
+        var service = new MembershipService(mockRepo.Object);
+        await service.UpdateMembershipStatusAsync(10, new UpdateMembershipStatusDto { Estado = EstadoMembresia.SUSPENDIDA });
+
+        Assert.Equal(new DateTime(2026, 10, 20), entity.FechaCancelacion);
     }
 
     private static Membresia BuildMembership(int id, int usuarioId, EstadoMembresia estado) => new()
@@ -105,10 +134,14 @@ public class MembershipServiceTests
         mockRepo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(entity);
 
         var service = new MembershipService(mockRepo.Object);
+        var antes = Sportify.Domain.Time.ColombiaClock.Now.AddSeconds(-1);
         var result = await service.CancelOwnMembershipAsync(membershipId: 10, userId: 4);
 
         Assert.Equal("SUSPENDIDA", result.Estado);
         Assert.Equal(EstadoMembresia.SUSPENDIDA, entity.Estado);
+        // Desde ese momento su mora deja de crecer
+        Assert.NotNull(entity.FechaCancelacion);
+        Assert.True(entity.FechaCancelacion >= antes);
         mockRepo.Verify(r => r.UpdateAsync(entity), Times.Once);
     }
 

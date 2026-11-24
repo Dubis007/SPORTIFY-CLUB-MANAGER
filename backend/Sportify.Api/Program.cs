@@ -222,14 +222,16 @@ using (var scope = app.Services.CreateScope())
                 alterLockCmd.ExecuteNonQuery();
             }
 
-            static void EnsureColumn(MySql.Data.MySqlClient.MySqlConnection conn, string table, string column, string definition)
+            // Devuelve true si la columna no existía y se acaba de crear
+            static bool EnsureColumn(MySql.Data.MySqlClient.MySqlConnection conn, string table, string column, string definition)
             {
-                if (!ColumnExists(conn, table, column))
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
-                    cmd.ExecuteNonQuery();
-                }
+                if (ColumnExists(conn, table, column))
+                    return false;
+
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
+                cmd.ExecuteNonQuery();
+                return true;
             }
 
             EnsureColumn(schemaConn, "Usuarios", "TipoDocumento", "VARCHAR(10) NOT NULL DEFAULT 'CC'");
@@ -248,6 +250,29 @@ using (var scope = app.Services.CreateScope())
             EnsureColumn(schemaConn, "Pagos", "DescripcionConcepto", "VARCHAR(500) NULL");
             EnsureColumn(schemaConn, "EvaluacionesCompetencia", "ObservacionPredeterminadaId", "INT NULL");
             EnsureColumn(schemaConn, "EvaluacionesCompetencia", "TipoObservacion", "VARCHAR(30) NOT NULL DEFAULT 'PROPIA'");
+
+            // Mora de las membresías: la cancelación congela la deuda y los abonos se acumulan en la cuota más antigua
+            if (EnsureColumn(schemaConn, "Membresias", "FechaCancelacion", "DATETIME NULL"))
+            {
+                using var cancelBackfillCmd = schemaConn.CreateCommand();
+                cancelBackfillCmd.CommandText = "UPDATE Membresias SET FechaCancelacion = ActualizadoEn WHERE Estado = 'SUSPENDIDA';";
+                cancelBackfillCmd.ExecuteNonQuery();
+            }
+
+            if (EnsureColumn(schemaConn, "Membresias", "AbonadoPeriodoAbiertoCOP", "DECIMAL(18,2) NOT NULL DEFAULT 0"))
+            {
+                // Una sola vez: lo abonado que no alcanzó a cubrir una cuota completa, como lo calculaba la versión anterior
+                using var abonoBackfillCmd = schemaConn.CreateCommand();
+                abonoBackfillCmd.CommandText = @"
+                    UPDATE Membresias m
+                    JOIN PlanesMembresia p ON p.Id = m.PlanMembresiaId
+                    SET m.AbonadoPeriodoAbiertoCOP = MOD((
+                        SELECT COALESCE(SUM(pg.MontoCOP), 0) FROM Pagos pg
+                        WHERE pg.MembresiaId = m.Id AND pg.TipoPago = 'ABONO_PARCIAL'
+                          AND pg.Estado = 'APROBADO' AND pg.EliminadoEn IS NULL), p.PrecioCOP)
+                    WHERE p.PrecioCOP > 0;";
+                abonoBackfillCmd.ExecuteNonQuery();
+            }
 
             using var backfillCmd = schemaConn.CreateCommand();
             backfillCmd.CommandText = @"

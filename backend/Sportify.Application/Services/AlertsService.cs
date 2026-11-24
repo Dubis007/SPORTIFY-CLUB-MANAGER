@@ -125,7 +125,8 @@ public class AlertsService : IAlertsService
                     Severidad = "CRITICAL",
                     UsuarioId = mora.UsuarioId,
                     NombreUsuario = mora.NombreCompleto,
-                    Titulo = $"Cartera en Mora ({mora.MesesEnMora} mes(es) vencidos)",
+                    // Se cuentan periodos del plan sin pagar, no meses calendario (un plan trimestral vence cada 90 días)
+                    Titulo = $"Cartera en Mora ({mora.MesesEnMora} cuota(s) vencida(s))",
                     Mensaje = $"{mora.NombreCompleto} acumula una deuda de ${mora.DeudaAcumuladaCOP:N0} COP sin recargos ({estadoEntreno}).",
                     MontoAsociadoCOP = mora.DeudaAcumuladaCOP,
                     EsToastDirecto = role == "MIEMBRO"
