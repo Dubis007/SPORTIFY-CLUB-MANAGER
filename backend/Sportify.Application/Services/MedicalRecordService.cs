@@ -41,6 +41,20 @@ public class MedicalRecordService : IMedicalRecordService
             throw new UnauthorizedAccessException("No tiene autorización para consultar la ficha médica de otro miembro.");
         }
 
+        // El entrenador consulta las fichas de los deportistas, no las del personal del club (ADMIN, CONTADOR...)
+        if (role == "ENTRENADOR")
+        {
+            var titular = await _userRepository.GetByIdAsync(targetUserId);
+            var esDeportista = titular?.UsuarioRoles?.Any(ur =>
+                string.Equals(ur.Rol?.Nombre, "MIEMBRO", StringComparison.OrdinalIgnoreCase)) == true;
+
+            if (!esDeportista)
+            {
+                throw new UnauthorizedAccessException(
+                    "El ENTRENADOR solo puede consultar fichas médicas de deportistas (rol MIEMBRO).");
+            }
+        }
+
         var ficha = await _repository.GetByUsuarioIdAsync(targetUserId);
         if (ficha is null)
             return null;

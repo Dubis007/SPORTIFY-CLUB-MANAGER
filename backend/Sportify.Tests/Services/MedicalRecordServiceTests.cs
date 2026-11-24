@@ -118,8 +118,10 @@ public class MedicalRecordServiceTests
 
         var medicalRepo = new Mock<IMedicalRecordRepository>();
         medicalRepo.Setup(r => r.GetByUsuarioIdAsync(4)).ReturnsAsync(ficha);
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(BuildUserWithRole(4, "MIEMBRO"));
 
-        var service = new MedicalRecordService(medicalRepo.Object, new Mock<IUserRepository>().Object);
+        var service = new MedicalRecordService(medicalRepo.Object, userRepo.Object);
 
         var viewedByCoach = await service.GetByUserIdAsync(targetUserId: 4, requesterUserId: 3, requesterRole: "ENTRENADOR");
         Assert.NotNull(viewedByCoach);
@@ -129,4 +131,34 @@ public class MedicalRecordServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.UpsertAsync(targetUserId: 4, CreateValidDto(), requesterUserId: 3, requesterRole: "ENTRENADOR"));
     }
+
+    [Theory]
+    [InlineData("ADMIN")]
+    [InlineData("CONTADOR")]
+    [InlineData("ENTRENADOR")]
+    public async Task GetByUserIdAsync_ByCoach_RechazaLaFichaDeUnUsuarioDelPersonal(string targetRole)
+    {
+        var medicalRepo = new Mock<IMedicalRecordRepository>();
+        medicalRepo.Setup(r => r.GetByUsuarioIdAsync(1)).ReturnsAsync(new FichaMedica { Id = 9, UsuarioId = 1, Eps = "Sura" });
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(BuildUserWithRole(1, targetRole));
+
+        var service = new MedicalRecordService(medicalRepo.Object, userRepo.Object);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.GetByUserIdAsync(targetUserId: 1, requesterUserId: 3, requesterRole: "ENTRENADOR"));
+        medicalRepo.Verify(r => r.GetByUsuarioIdAsync(It.IsAny<int>()), Times.Never);
+
+        // El ADMIN sí la consulta
+        var byAdmin = await service.GetByUserIdAsync(targetUserId: 1, requesterUserId: 99, requesterRole: "ADMIN");
+        Assert.Equal("Sura", byAdmin!.Eps);
+    }
+
+    private static Usuario BuildUserWithRole(int id, string role) => new()
+    {
+        Id = id,
+        Nombre = "Usuario",
+        Apellido = role,
+        UsuarioRoles = new List<UsuarioRol> { new() { Rol = new Rol { Nombre = role } } }
+    };
 }
