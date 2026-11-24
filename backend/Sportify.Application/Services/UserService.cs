@@ -10,6 +10,8 @@ namespace Sportify.Application.Services;
 /// <summary>Implementación del servicio CRUD de usuarios, modalidades (ESCUELA/CLUB), categorías y documentos CC/TI.</summary>
 public class UserService : IUserService
 {
+    private const string MemberRole = "MIEMBRO";
+
     private readonly IUserRepository _userRepository;
 
     public UserService(IUserRepository userRepository)
@@ -21,10 +23,16 @@ public class UserService : IUserService
     public async Task<IEnumerable<UserDto>> GetAllAsync(
         string? modalidad = null,
         string? categoria = null,
-        int? edad = null)
+        int? edad = null,
+        bool soloMiembros = false)
     {
         var usuarios = await _userRepository.GetAllAsync();
         var dtos = usuarios.Select(MapToDto);
+
+        if (soloMiembros)
+        {
+            dtos = dtos.Where(u => u.Roles.Contains(MemberRole, StringComparer.OrdinalIgnoreCase));
+        }
 
         if (!string.IsNullOrWhiteSpace(modalidad))
         {

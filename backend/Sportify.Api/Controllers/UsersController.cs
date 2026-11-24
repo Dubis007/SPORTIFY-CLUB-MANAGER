@@ -27,7 +27,10 @@ public class UsersController : ControllerBase
         [FromQuery] string? categoria = null,
         [FromQuery] int? edad = null)
     {
-        var users = await _userService.GetAllAsync(modalidad, categoria, edad);
+        // El ADMIN ve a todos; ENTRENADOR y CONTADOR solo trabajan con deportistas, así que no reciben
+        // el correo ni el documento del personal del club
+        var soloMiembros = !(User.IsInRole("ADMIN") || User.IsInRole("Admin"));
+        var users = await _userService.GetAllAsync(modalidad, categoria, edad, soloMiembros);
         return Ok(users);
     }
 

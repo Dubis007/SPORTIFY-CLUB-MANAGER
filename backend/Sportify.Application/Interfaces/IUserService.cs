@@ -5,7 +5,8 @@ namespace Sportify.Application.Interfaces;
 /// <summary>Interfaz del servicio CRUD de usuarios, modalidades (ESCUELA/CLUB), categorías y promoción.</summary>
 public interface IUserService
 {
-    Task<IEnumerable<UserDto>> GetAllAsync(string? modalidad = null, string? categoria = null, int? edad = null);
+    /// <param name="soloMiembros">true para devolver solo deportistas (rol MIEMBRO), sin el personal del club.</param>
+    Task<IEnumerable<UserDto>> GetAllAsync(string? modalidad = null, string? categoria = null, int? edad = null, bool soloMiembros = false);
     Task<UserDto?> GetByIdAsync(int id);
     Task<UserDto> CreateAsync(CreateUserDto dto);
     Task<UserDto> UpdateAsync(int id, UpdateUserDto dto);
