@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AuditLogsPage from './AuditLogsPage';
 import { auditLogService } from '../../services/api/auditLogService';
@@ -60,6 +60,12 @@ describe('AuditLogsPage — Log Global de Acciones por Rol (Exclusivo ADMIN)', (
     expect(await screen.findByText('HARD_DELETE_MEMBERSHIP')).toBeInTheDocument();
     expect(screen.getByText('SENSITIVE_READ')).toBeInTheDocument();
     expect(screen.getByText('Eliminación física definitiva de membresía #14')).toBeInTheDocument();
+
+    // La tabla tiene nombre (caption) y encabezados de columna declarados
+    const table = screen.getByRole('table', { name: 'Bitácora de auditoría' });
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers).toHaveLength(6);
+    headers.forEach((th) => expect(th).toHaveAttribute('scope', 'col'));
 
     fireEvent.change(screen.getByLabelText('Filtrar bitácora por rol'), {
       target: { value: 'ENTRENADOR' },

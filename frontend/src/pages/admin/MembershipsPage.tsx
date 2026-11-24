@@ -192,14 +192,15 @@ export default function MembershipsPage() {
         <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
+              <caption className="sr-only">Membresías de los deportistas</caption>
               <thead>
                 <tr className="bg-slate-950/70 border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="px-5 py-3.5">Deportista</th>
-                  <th className="px-5 py-3.5">Plan</th>
-                  <th className="px-5 py-3.5">Inicio</th>
-                  <th className="px-5 py-3.5">Vencimiento</th>
-                  <th className="px-5 py-3.5 text-center">Estado</th>
-                  <th className="px-5 py-3.5 text-right">Cambiar Estado</th>
+                  <th scope="col" className="px-5 py-3.5">Deportista</th>
+                  <th scope="col" className="px-5 py-3.5">Plan</th>
+                  <th scope="col" className="px-5 py-3.5">Inicio</th>
+                  <th scope="col" className="px-5 py-3.5">Vencimiento</th>
+                  <th scope="col" className="px-5 py-3.5 text-center">Estado</th>
+                  <th scope="col" className="px-5 py-3.5 text-right">Cambiar Estado</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 text-sm">

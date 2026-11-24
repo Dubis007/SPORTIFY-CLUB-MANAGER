@@ -168,13 +168,14 @@ export default function CompetitionsPage() {
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="min-w-full text-left border-collapse">
+              <caption className="sr-only">Competencias y torneos</caption>
               <thead>
                 <tr className="bg-slate-950/70 border-b border-slate-800 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="px-5 py-3.5">Competencia</th>
-                  <th className="px-5 py-3.5">Fecha y Hora</th>
-                  <th className="px-5 py-3.5">Ubicación</th>
-                  <th className="px-5 py-3.5">Estado</th>
-                  <th className="px-5 py-3.5 text-right">Acciones</th>
+                  <th scope="col" className="px-5 py-3.5">Competencia</th>
+                  <th scope="col" className="px-5 py-3.5">Fecha y Hora</th>
+                  <th scope="col" className="px-5 py-3.5">Ubicación</th>
+                  <th scope="col" className="px-5 py-3.5">Estado</th>
+                  <th scope="col" className="px-5 py-3.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 text-sm">

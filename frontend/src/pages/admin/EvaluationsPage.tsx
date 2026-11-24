@@ -194,15 +194,16 @@ export default function EvaluationsPage() {
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="min-w-full text-left border-collapse">
+              <caption className="sr-only">Observaciones y puntajes post-competencia</caption>
               <thead>
                 <tr className="bg-slate-950/70 border-b border-slate-800 text-xs text-slate-400 uppercase tracking-wider">
-                  <th className="px-5 py-3.5 font-semibold">Deportista</th>
-                  <th className="px-5 py-3.5 font-semibold">Competencia</th>
-                  <th className="px-5 py-3.5 font-semibold">Puntaje</th>
-                  <th className="px-5 py-3.5 font-semibold">Desempeño</th>
-                  <th className="px-5 py-3.5 font-semibold">Observación (1 de 2)</th>
-                  <th className="px-5 py-3.5 font-semibold">Fecha</th>
-                  <th className="px-5 py-3.5 font-semibold text-right">Acciones</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Deportista</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Competencia</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Puntaje</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Desempeño</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Observación (1 de 2)</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Fecha</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 text-sm">

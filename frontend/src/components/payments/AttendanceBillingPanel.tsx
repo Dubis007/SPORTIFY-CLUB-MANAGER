@@ -261,15 +261,16 @@ export default function AttendanceBillingPanel() {
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
+            <caption className="sr-only">Liquidación mensual de asistencias por deportista</caption>
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
-                <th className="p-4 font-semibold">Deportista</th>
-                <th className="p-4 font-semibold">Plan Base</th>
-                <th className="p-4 font-semibold text-center">Asistencias Efectivas</th>
-                <th className="p-4 font-semibold">Sugerido (&ge;16 / &le;15)</th>
-                <th className="p-4 font-semibold">Caso Especial (/30*días)</th>
-                <th className="p-4 font-semibold">Liquidación Aplicada</th>
-                <th className="p-4 font-semibold text-right">Acciones</th>
+                <th scope="col" className="p-4 font-semibold">Deportista</th>
+                <th scope="col" className="p-4 font-semibold">Plan Base</th>
+                <th scope="col" className="p-4 font-semibold text-center">Asistencias Efectivas</th>
+                <th scope="col" className="p-4 font-semibold">Sugerido (&ge;16 / &le;15)</th>
+                <th scope="col" className="p-4 font-semibold">Caso Especial (/30*días)</th>
+                <th scope="col" className="p-4 font-semibold">Liquidación Aplicada</th>
+                <th scope="col" className="p-4 font-semibold text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80 text-xs">

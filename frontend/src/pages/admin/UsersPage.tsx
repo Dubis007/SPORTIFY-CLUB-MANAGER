@@ -551,14 +551,15 @@ export default function UsersPage() {
       <div className="bg-slate-900/90 rounded-xl border border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
+            <caption className="sr-only">Usuarios del club</caption>
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
-                <th className="p-4 font-semibold">Nombre y Documento</th>
-                <th className="p-4 font-semibold">Correo</th>
-                <th className="p-4 font-semibold">Modalidad / Categoría</th>
-                <th className="p-4 font-semibold">Rol</th>
-                <th className="p-4 font-semibold text-center">Estado</th>
-                <th className="p-4 font-semibold text-center">Acciones</th>
+                <th scope="col" className="p-4 font-semibold">Nombre y Documento</th>
+                <th scope="col" className="p-4 font-semibold">Correo</th>
+                <th scope="col" className="p-4 font-semibold">Modalidad / Categoría</th>
+                <th scope="col" className="p-4 font-semibold">Rol</th>
+                <th scope="col" className="p-4 font-semibold text-center">Estado</th>
+                <th scope="col" className="p-4 font-semibold text-center">Acciones</th>
               </tr>
             </thead>
             <tbody>

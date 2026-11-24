@@ -62,6 +62,10 @@ describe('AttendanceBillingPanel — Auditoría de Asistencias para Cobros', () 
 
     expect(await screen.findByText('Camilo Patinador')).toBeInTheDocument();
     expect(screen.getByText('15 días')).toBeInTheDocument();
+    expect(
+      screen.getByRole('table', { name: 'Liquidación mensual de asistencias por deportista' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Asistencias Efectivas' })).toHaveAttribute('scope', 'col');
 
     fireEvent.click(screen.getByRole('button', { name: /Caso Especial \/ Ajustar/i }));
 

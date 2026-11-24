@@ -354,14 +354,15 @@ export default function AdminPaymentsPage() {
           <div className="bg-slate-900/90 rounded-xl overflow-hidden border border-slate-800">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
+                <caption className="sr-only">Pagos registrados</caption>
                 <thead>
                   <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
-                    <th className="p-4 font-semibold">ID</th>
-                    <th className="p-4 font-semibold">Usuario</th>
-                    <th className="p-4 font-semibold">Monto</th>
-                    <th className="p-4 font-semibold">Fecha</th>
-                    <th className="p-4 font-semibold text-center">Estado</th>
-                    <th className="p-4 font-semibold text-right">Acciones</th>
+                    <th scope="col" className="p-4 font-semibold">ID</th>
+                    <th scope="col" className="p-4 font-semibold">Usuario</th>
+                    <th scope="col" className="p-4 font-semibold">Monto</th>
+                    <th scope="col" className="p-4 font-semibold">Fecha</th>
+                    <th scope="col" className="p-4 font-semibold text-center">Estado</th>
+                    <th scope="col" className="p-4 font-semibold text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80 text-sm">

@@ -192,14 +192,15 @@ export default function AuditLogsPage() {
       <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
+            <caption className="sr-only">Bitácora de auditoría</caption>
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
-                <th className="p-4 font-semibold">Fecha/Hora (UTC-5)</th>
-                <th className="p-4 font-semibold">Actor y Rol</th>
-                <th className="p-4 font-semibold">Método / Acción</th>
-                <th className="p-4 font-semibold">Entidad y Ruta</th>
-                <th className="p-4 font-semibold">Detalle</th>
-                <th className="p-4 font-semibold text-center">HTTP</th>
+                <th scope="col" className="p-4 font-semibold">Fecha/Hora (UTC-5)</th>
+                <th scope="col" className="p-4 font-semibold">Actor y Rol</th>
+                <th scope="col" className="p-4 font-semibold">Método / Acción</th>
+                <th scope="col" className="p-4 font-semibold">Entidad y Ruta</th>
+                <th scope="col" className="p-4 font-semibold">Detalle</th>
+                <th scope="col" className="p-4 font-semibold text-center">HTTP</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80 text-xs">
