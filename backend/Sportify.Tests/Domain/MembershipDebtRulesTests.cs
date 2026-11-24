@@ -266,6 +266,38 @@ public class MembershipDebtRulesTests
         Assert.Equal(EstadoMembresia.ACTIVA, m.Estado);
     }
 
+    // Caso especial de noviembre con 7 días asistidos: (50.000 / 30) × 7 = 11.666,67
+    private static readonly List<LiquidacionMensual> NoviembreConCentavos =
+    [
+        new() { UsuarioId = 4, Anio = 2026, Mes = 11, MontoLiquidadoCOP = 11_666.67m }
+    ];
+
+    [Fact]
+    public void Evaluate_LiquidacionConCentavos_CobraLaCuotaEnPesosEnteros()
+    {
+        var m = Membresia(1, EstadoMembresia.VENCIDA, new DateTime(2026, 10, 30));
+
+        var deuda = MembershipDebtRules.Evaluate(m, [m], [], NoviembreConCentavos, Hoy);
+
+        // El panel muestra $ 11.667: ese es el monto que se puede pagar y el que el servidor acepta
+        Assert.Equal(1, deuda.CuotasVencidas);
+        Assert.Equal(11_667m, deuda.ValorCuotaCOP);
+        Assert.Equal(11_667m, deuda.DeudaCOP);
+        Assert.Equal(11_667m, deuda.SaldoCuotaCOP);
+    }
+
+    [Fact]
+    public void ApplyApprovedPayment_MensualidadPorLaCuotaRedondeada_LaCubreSinDejarCentavos()
+    {
+        var m = Membresia(1, EstadoMembresia.VENCIDA, new DateTime(2026, 10, 30));
+
+        MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.MENSUALIDAD_TOTAL, 11_667m, NoviembreConCentavos, [m], Hoy);
+
+        Assert.Equal(new DateTime(2026, 11, 29), m.FechaFin);
+        Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(EstadoMembresia.ACTIVA, m.Estado);
+    }
+
     [Theory]
     [InlineData(TipoPago.COMPETENCIA)]
     [InlineData(TipoPago.OTRO)]

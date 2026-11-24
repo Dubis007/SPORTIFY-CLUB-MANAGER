@@ -68,7 +68,7 @@ public static class MembershipDebtRules
     /// ocupa la mayor parte del periodo (el de su punto medio), la de esta membresía o una sin membresía asociada, o
     /// si no hay, la mensualidad del plan. Con el día de inicio, un plan de 30 días que empieza el 1 de octubre tendría
     /// dos cuotas en octubre (la del 1 y la del 31) y cobraría dos veces esa liquidación; por eso un mes que ya le tocó
-    /// a la cuota anterior no se repite.
+    /// a la cuota anterior no se repite. El valor va en pesos enteros: ver <see cref="WholePesos"/>.
     /// </summary>
     public static decimal PeriodObligation(Membresia m, IEnumerable<LiquidacionMensual> liquidaciones, DateTime inicioPeriodo)
     {
@@ -76,15 +76,23 @@ public static class MembershipDebtRules
         var mes = AddDaysClamped(inicioPeriodo.Date, dias / 2);
         var mesCuotaAnterior = AddDaysClamped(inicioPeriodo.Date, dias / 2 - dias);
         if (mes.Year == mesCuotaAnterior.Year && mes.Month == mesCuotaAnterior.Month)
-            return PlanPrice(m);
+            return WholePesos(PlanPrice(m));
 
         var liquidacion = liquidaciones.FirstOrDefault(l =>
             l.Anio == mes.Year
             && l.Mes == mes.Month
             && (l.MembresiaId == null || l.MembresiaId == m.Id));
 
-        return liquidacion?.MontoLiquidadoCOP ?? PlanPrice(m);
+        return WholePesos(liquidacion?.MontoLiquidadoCOP ?? PlanPrice(m));
     }
+
+    /// <summary>
+    /// La cuota se cobra en pesos enteros, como la muestran los paneles. La liquidación del caso especial
+    /// ((precio / 30) × días) queda con centavos, y con ellos el monto exacto no se podía escribir: el contador tecleaba
+    /// los 11.667 que veía y el servidor esperaba 11.666,67. Además el formulario multipart se lee con la cultura del
+    /// servidor (es-CO), donde "11666.67" se toma como 1.166.667.
+    /// </summary>
+    private static decimal WholePesos(decimal valor) => Math.Round(valor, 0, MidpointRounding.AwayFromZero);
 
     /// <summary>Suma días sin salirse del rango de <see cref="DateTime"/> (una fecha sin asignar vale el año 1).</summary>
     private static DateTime AddDaysClamped(DateTime fecha, int dias)
