@@ -1,12 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
-import { evaluationService } from '../services/evaluations/evaluationService';
-import { Evaluation } from '../models';
+import {
+  evaluationService,
+  DEFAULT_PRESET_OBSERVATIONS,
+} from '../services/evaluations/evaluationService';
+import { Evaluation, PresetObservation } from '../models';
 
 const DEFAULT_PAGE_SIZE = 10;
 
 export const useEvaluationsViewModel = () => {
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [options, setOptions] = useState<any[]>([]);
+  const [presetObservations, setPresetObservations] = useState<PresetObservation[]>(
+    DEFAULT_PRESET_OBSERVATIONS
+  );
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,8 +43,14 @@ export const useEvaluationsViewModel = () => {
 
   const fetchOptions = async () => {
     try {
-      const data = await evaluationService.getOptions();
-      setOptions(data);
+      const [optsData, presetsData] = await Promise.all([
+        evaluationService.getOptions(),
+        typeof evaluationService.getPresetObservations === 'function'
+          ? evaluationService.getPresetObservations()
+          : Promise.resolve(DEFAULT_PRESET_OBSERVATIONS),
+      ]);
+      setOptions(optsData ?? []);
+      if (presetsData?.length) setPresetObservations(presetsData);
     } catch (err: any) {
       console.error(err);
     }
@@ -46,8 +58,9 @@ export const useEvaluationsViewModel = () => {
 
   const createEvaluation = async (data: Partial<Evaluation>) => {
     try {
+      setError(null);
       await evaluationService.create(data);
-      fetchEvaluations(); // Refresh fully to get joined data
+      fetchEvaluations();
       return true;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al registrar observación');
@@ -57,6 +70,7 @@ export const useEvaluationsViewModel = () => {
 
   const updateEvaluation = async (id: number, data: Partial<Evaluation>) => {
     try {
+      setError(null);
       await evaluationService.update(id, data);
       fetchEvaluations();
       return true;
@@ -93,6 +107,7 @@ export const useEvaluationsViewModel = () => {
   return {
     evaluations,
     options,
+    presetObservations,
     loading,
     error,
     page,
@@ -104,6 +119,6 @@ export const useEvaluationsViewModel = () => {
     createEvaluation,
     updateEvaluation,
     deleteEvaluation,
-    refresh: fetchEvaluations
+    refresh: fetchEvaluations,
   };
 };

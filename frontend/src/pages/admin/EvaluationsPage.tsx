@@ -7,6 +7,8 @@ import {
   Trash2,
   AlertTriangle,
   X,
+  ListChecks,
+  PenTool,
 } from 'lucide-react';
 import { useEvaluationsViewModel } from '../../viewmodels/useEvaluationsViewModel';
 import { Evaluation } from '../../models';
@@ -20,6 +22,7 @@ export default function EvaluationsPage() {
   const {
     evaluations,
     options,
+    presetObservations,
     loading,
     error,
     page,
@@ -36,26 +39,46 @@ export default function EvaluationsPage() {
   const [saving, setSaving] = useState(false);
   const [editingEvaluation, setEditingEvaluation] = useState<Evaluation | null>(null);
 
+  // Regla Excluyente 1 de 2 (XOR): PREDETERMINADA (1 de las 10 oficiales) O PROPIA (texto libre)
+  const [observationMode, setObservationMode] = useState<'PREDETERMINADA' | 'PROPIA'>(
+    'PREDETERMINADA'
+  );
+
   const [formData, setFormData] = useState({
     inscripcionId: '',
     puntaje: '',
     desempeno: 'Bueno',
-    comentarios: '',
+    observacionPredeterminadaId: '1',
+    observacionPropia: '',
   });
 
   const handleAddNew = () => {
     setEditingEvaluation(null);
-    setFormData({ inscripcionId: '', puntaje: '8.0', desempeno: 'Bueno', comentarios: '' });
+    setObservationMode('PREDETERMINADA');
+    setFormData({
+      inscripcionId: '',
+      puntaje: '8.0',
+      desempeno: 'Bueno',
+      observacionPredeterminadaId: '1',
+      observacionPropia: '',
+    });
     setShowModal(true);
   };
 
   const handleEdit = (evaluation: Evaluation) => {
     setEditingEvaluation(evaluation);
+    const isPreset =
+      evaluation.tipoObservacion === 'PREDETERMINADA' ||
+      (evaluation.observacionPredeterminadaId && evaluation.observacionPredeterminadaId > 0);
+    setObservationMode(isPreset ? 'PREDETERMINADA' : 'PROPIA');
     setFormData({
       inscripcionId: evaluation.inscripcionId.toString(),
       puntaje: evaluation.puntaje?.toString() || '0',
       desempeno: evaluation.desempeno || 'Bueno',
-      comentarios: evaluation.comentarios || '',
+      observacionPredeterminadaId: evaluation.observacionPredeterminadaId
+        ? String(evaluation.observacionPredeterminadaId)
+        : '1',
+      observacionPropia: isPreset ? '' : evaluation.comentarios || '',
     });
     setShowModal(true);
   };
@@ -77,12 +100,35 @@ export default function EvaluationsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (observationMode === 'PREDETERMINADA') {
+      const presetId = parseInt(formData.observacionPredeterminadaId, 10);
+      if (!presetId || presetId < 1 || presetId > 10) {
+        toast.error('Selecciona una de las 10 observaciones predeterminadas de patinaje.');
+        return;
+      }
+    } else {
+      if (!formData.observacionPropia.trim()) {
+        toast.error(
+          'Debes redactar la observación propia o elegir una de las 10 predeterminadas (regla 1 de 2).'
+        );
+        return;
+      }
+    }
+
     setSaving(true);
-    const payload = {
+    const payload: Partial<Evaluation> = {
       inscripcionId: parseInt(formData.inscripcionId, 10),
       puntaje: parseFloat(formData.puntaje) || 0,
       desempeno: formData.desempeno,
-      comentarios: formData.comentarios,
+      observacionPredeterminadaId:
+        observationMode === 'PREDETERMINADA'
+          ? parseInt(formData.observacionPredeterminadaId, 10)
+          : null,
+      observacionPropia:
+        observationMode === 'PROPIA' ? formData.observacionPropia.trim() : null,
+      comentarios:
+        observationMode === 'PROPIA' ? formData.observacionPropia.trim() : undefined,
     };
 
     const success = editingEvaluation
@@ -114,13 +160,13 @@ export default function EvaluationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-slate-800 pb-4 gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-widest text-blue-400">
-            Seguimiento Técnico
+            Seguimiento Técnico Post-Competencia · Regla Excluyente 1 de 2
           </span>
           <h1 className="text-2xl font-bold text-slate-100 mt-0.5 flex items-center gap-2">
-            <Star size={22} className="text-amber-400" /> Observaciones y Puntajes
+            <Star size={22} className="text-amber-400" /> Observaciones y Puntajes Post-Competencia
           </h1>
           <p className="text-slate-400 text-xs mt-1">
-            Evalúa el rendimiento de los deportistas en sus competencias confirmadas.
+            Evalúa el rendimiento tras cada competencia eligiendo 1 de las 10 observaciones oficiales de patinaje O redactando una observación propia (nunca ambas a la vez).
           </p>
         </div>
         <button
@@ -154,7 +200,7 @@ export default function EvaluationsPage() {
                   <th className="px-5 py-3.5 font-semibold">Competencia</th>
                   <th className="px-5 py-3.5 font-semibold">Puntaje</th>
                   <th className="px-5 py-3.5 font-semibold">Desempeño</th>
-                  <th className="px-5 py-3.5 font-semibold">Observaciones</th>
+                  <th className="px-5 py-3.5 font-semibold">Observación (1 de 2)</th>
                   <th className="px-5 py-3.5 font-semibold">Fecha</th>
                   <th className="px-5 py-3.5 font-semibold text-right">Acciones</th>
                 </tr>
@@ -191,8 +237,25 @@ export default function EvaluationsPage() {
                           {e.desempeno || 'N/A'}
                         </span>
                       </td>
-                      <td className="px-5 py-4 text-xs text-slate-300 max-w-xs truncate">
-                        {e.comentarios ? escapeSafeText(e.comentarios) : <span className="text-slate-500">Sin comentarios</span>}
+                      <td className="px-5 py-4 text-xs text-slate-300 max-w-sm">
+                        <div className="mb-1">
+                          {e.observacionPredeterminadaId ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">
+                              <ListChecks size={10} /> Catálogo #{e.observacionPredeterminadaId}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                              <PenTool size={10} /> Observación Propia
+                            </span>
+                          )}
+                        </div>
+                        <div className="line-clamp-2">
+                          {e.comentarios ? (
+                            escapeSafeText(e.comentarios)
+                          ) : (
+                            <span className="text-slate-500">Sin comentarios</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-4 text-xs text-slate-400 whitespace-nowrap">
                         {new Date(e.evaluadoEn).toLocaleDateString('es-CO')}
@@ -238,7 +301,7 @@ export default function EvaluationsPage() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
               <h3 className="text-lg font-bold text-slate-100">
-                {editingEvaluation ? 'Editar Observación' : 'Nueva Observación Técnica'}
+                {editingEvaluation ? 'Editar Observación Post-Competencia' : 'Nueva Observación Post-Competencia'}
               </h3>
               <button
                 type="button"
@@ -249,12 +312,16 @@ export default function EvaluationsPage() {
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label
+                  htmlFor="evaluation-inscripcion-select"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                >
                   Participación / Deportista
                 </label>
                 <select
+                  id="evaluation-inscripcion-select"
                   required
                   disabled={!!editingEvaluation}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500 disabled:opacity-60"
@@ -312,17 +379,86 @@ export default function EvaluationsPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
-                  Comentarios Opcionales
-                </label>
-                <textarea
-                  rows={3}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500 resize-none"
-                  placeholder="Aspectos destacados o recomendaciones para el deportista..."
-                  value={formData.comentarios}
-                  onChange={(e) => setFormData({ ...formData, comentarios: e.target.value })}
-                />
+              {/* Regla Excluyente 1 de 2 (XOR): Predeterminada (1..10) O Propia */}
+              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-blue-300">
+                    Regla Excluyente 1 de 2 (Elige una opción) *
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setObservationMode('PREDETERMINADA')}
+                    className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors ${
+                      observationMode === 'PREDETERMINADA'
+                        ? 'bg-blue-600 text-white border-blue-500'
+                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                    }`}
+                  >
+                    <ListChecks size={14} /> 1. Catálogo (10 Oficiales)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setObservationMode('PROPIA')}
+                    className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors ${
+                      observationMode === 'PROPIA'
+                        ? 'bg-emerald-600 text-white border-emerald-500'
+                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                    }`}
+                  >
+                    <PenTool size={14} /> 2. Redactar Propia
+                  </button>
+                </div>
+
+                {observationMode === 'PREDETERMINADA' ? (
+                  <div>
+                    <label
+                      htmlFor="preset-observation-select"
+                      className="block text-xs font-semibold text-slate-300 mb-1"
+                    >
+                      Observación Predeterminada de Patinaje (1 a 10)
+                    </label>
+                    <select
+                      id="preset-observation-select"
+                      value={formData.observacionPredeterminadaId}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          observacionPredeterminadaId: e.target.value,
+                        })
+                      }
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 outline-none focus:border-blue-500"
+                    >
+                      {presetObservations.map((preset) => (
+                        <option key={preset.id} value={String(preset.id)}>
+                          #{preset.id} — {preset.texto}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="custom-observation-textarea"
+                      className="block text-xs font-semibold text-slate-300 mb-1"
+                    >
+                      Observación Técnica Propia *
+                    </label>
+                    <textarea
+                      id="custom-observation-textarea"
+                      rows={3}
+                      required
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-blue-500 resize-none"
+                      placeholder="Redacta tu observación técnica personalizada post-competencia..."
+                      value={formData.observacionPropia}
+                      onChange={(e) =>
+                        setFormData({ ...formData, observacionPropia: e.target.value })
+                      }
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
