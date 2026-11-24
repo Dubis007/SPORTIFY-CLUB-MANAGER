@@ -140,13 +140,116 @@ public class PaymentService : IPaymentService
                     $"El monto enviado ({montoCOP:N0} COP) no coincide con el precio oficial o liquidación del plan ({montoObjetivo:N0} COP).");
             }
         }
-        else if (tipoPago == TipoPago.ABONO_PARCIAL && montoObjetivo > 0 && montoCOP > montoObjetivo)
+        else if (tipoPago == TipoPago.ABONO_PARCIAL && montoObjetivo > 0)
         {
-            throw new InvalidOperationException(
-                $"El abono parcial ({montoCOP:N0} COP) no puede superar el valor total de la obligación ({montoObjetivo:N0} COP).");
+            if (montoCOP > montoObjetivo)
+            {
+                throw new InvalidOperationException(
+                    $"El abono parcial ({montoCOP:N0} COP) no puede superar el valor total de la obligación ({montoObjetivo:N0} COP).");
+            }
+
+            // El tope es lo que falta del periodo abierto: se descuentan los abonos ya aprobados de ese periodo
+            // y los que esperan revisión (antes cada abono se comparaba solo contra el total del mes)
+            var pagosMembresia = await _paymentRepository.GetPaymentsByMembershipAsync(membresia.Id) ?? [];
+            var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(membresia.UsuarioId) ?? [];
+            var precioPlan = membresia.PlanMembresia?.PrecioCOP ?? 0m;
+
+            var abonadoPeriodo = ComputeOpenPeriodCredit(
+                pagosMembresia,
+                fecha => ResolveMonthlyObligation(liquidaciones, precioPlan, fecha));
+            var abonosPendientes = pagosMembresia
+                .Where(p => p.TipoPago == TipoPago.ABONO_PARCIAL && p.Estado == EstadoPago.PENDIENTE && p.EliminadoEn == null)
+                .Sum(p => p.MontoCOP);
+            var saldoPendiente = montoObjetivo - abonadoPeriodo - abonosPendientes;
+
+            if (saldoPendiente <= 0)
+            {
+                throw new InvalidOperationException(
+                    "El periodo actual ya quedó cubierto con abonos aprobados o pendientes de aprobación.");
+            }
+
+            if (montoCOP > saldoPendiente)
+            {
+                throw new InvalidOperationException(
+                    $"El abono parcial ({montoCOP:N0} COP) supera el saldo pendiente del periodo ({saldoPendiente:N0} COP).");
+            }
         }
 
         return (membresia, null, cleanConcepto);
+    }
+
+    /// <summary>Obligación de un mes: la liquidación registrada para ese mes o, si no hay, el precio del plan.</summary>
+    private static decimal ResolveMonthlyObligation(IEnumerable<LiquidacionMensual> liquidaciones, decimal precioPlan, DateTime fecha) =>
+        liquidaciones.FirstOrDefault(l => l.Anio == fecha.Year && l.Mes == fecha.Month)?.MontoLiquidadoCOP ?? precioPlan;
+
+    /// <summary>
+    /// Lo abonado al periodo que sigue abierto. Recorre en orden los abonos aprobados de la membresía y, cada vez
+    /// que el acumulado alcanza la obligación del mes en que se aprobó, lo descuenta como un periodo ya pagado.
+    /// </summary>
+    public static decimal ComputeOpenPeriodCredit(IEnumerable<Pago> pagosMembresia, Func<DateTime, decimal> obligacionDelMes)
+    {
+        var acumulado = 0m;
+        foreach (var abono in pagosMembresia
+                     .Where(p => p.TipoPago == TipoPago.ABONO_PARCIAL && p.Estado == EstadoPago.APROBADO && p.EliminadoEn == null)
+                     .OrderBy(p => p.FechaAprobacion ?? p.FechaPago)
+                     .ThenBy(p => p.Id))
+        {
+            acumulado += abono.MontoCOP;
+            var objetivo = obligacionDelMes(abono.FechaAprobacion ?? abono.FechaPago);
+            if (objetivo > 0)
+                acumulado %= objetivo;
+        }
+
+        return acumulado;
+    }
+
+    /// <summary>
+    /// Efecto de un pago aprobado sobre su membresía. MENSUALIDAD_TOTAL renueva un periodo; ABONO_PARCIAL renueva
+    /// solo cuando lo abonado en el periodo abierto alcanza la obligación del mes; COMPETENCIA y OTRO no la tocan.
+    /// Devuelve true si la membresía cambió.
+    /// </summary>
+    private async Task<bool> ApplyApprovedPaymentToMembershipAsync(Pago pago, Membresia membresia, DateTime now)
+    {
+        int periodos;
+        if (pago.TipoPago == TipoPago.MENSUALIDAD_TOTAL)
+        {
+            periodos = 1;
+        }
+        else if (pago.TipoPago == TipoPago.ABONO_PARCIAL)
+        {
+            var precioPlan = membresia.PlanMembresia?.PrecioCOP ?? 0m;
+            var pagosMembresia = await _paymentRepository.GetPaymentsByMembershipAsync(membresia.Id) ?? [];
+            var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(membresia.UsuarioId) ?? [];
+            decimal Obligacion(DateTime fecha) => ResolveMonthlyObligation(liquidaciones, precioPlan, fecha);
+
+            var abonadoAntes = ComputeOpenPeriodCredit(pagosMembresia.Where(p => p.Id != pago.Id), Obligacion);
+            var objetivo = Obligacion(now);
+            periodos = objetivo > 0 ? (int)decimal.Floor((abonadoAntes + pago.MontoCOP) / objetivo) : 0;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (periodos <= 0)
+            return false;
+
+        var duracionDias = membresia.PlanMembresia?.DuracionDias ?? 0;
+        if (duracionDias > 0)
+        {
+            if (membresia.FechaFin > now)
+            {
+                membresia.FechaFin = membresia.FechaFin.AddDays(duracionDias * periodos);
+            }
+            else
+            {
+                membresia.FechaInicio = now;
+                membresia.FechaFin = now.AddDays(duracionDias * periodos);
+            }
+        }
+
+        membresia.Estado = EstadoMembresia.ACTIVA;
+        return true;
     }
 
     public async Task<PaymentDto> ManualRegisterAsync(int aprobadorId, ManualPaymentDto dto)
@@ -176,9 +279,10 @@ public class PaymentService : IPaymentService
 
         await _paymentRepository.CreateAsync(pago);
 
-        if (membresia != null && dto.TipoPago == TipoPago.MENSUALIDAD_TOTAL && membresia.Estado != EstadoMembresia.ACTIVA)
+        // El pago manual nace aprobado y tiene el mismo efecto que aprobar uno enviado por el deportista. Antes solo
+        // cambiaba el estado a ACTIVA: con la membresía vencida, FechaFin seguía en el pasado y el carnet quedaba INACTIVO
+        if (membresia is not null && await ApplyApprovedPaymentToMembershipAsync(pago, membresia, now))
         {
-            membresia.Estado = EstadoMembresia.ACTIVA;
             await _paymentRepository.UpdateMembresiaAsync(membresia);
         }
 
@@ -276,39 +380,11 @@ public class PaymentService : IPaymentService
         pago.FechaAprobacion = now;
         pago.AprobadoPorId = aprobadorId;
 
+        // Antes se sumaban todos los pagos aprobados de la membresía desde siempre: una vez cubierto el primer
+        // mes, cualquier abono (incluso de 1.000 COP) volvía a extenderla un periodo completo
         if (pago.MembresiaId.HasValue && pago.Membresia is not null)
         {
-            var activateMembership = true;
-
-            if (pago.TipoPago == TipoPago.ABONO_PARCIAL && pago.Membresia.PlanMembresia is not null)
-            {
-                var approvedPayments = await _paymentRepository.GetApprovedPaymentsByUserAsync(pago.UsuarioId);
-                var totalAbonosMembresia = approvedPayments
-                    .Where(p => p.MembresiaId == pago.MembresiaId && p.Id != pago.Id)
-                    .Sum(p => p.MontoCOP) + pago.MontoCOP;
-
-                var liquidacion = await _paymentRepository.GetLiquidacionMensualAsync(pago.UsuarioId, now.Year, now.Month);
-                var objetivo = liquidacion?.MontoLiquidadoCOP ?? pago.Membresia.PlanMembresia.PrecioCOP;
-
-                activateMembership = totalAbonosMembresia >= objetivo;
-            }
-
-            if (activateMembership)
-            {
-                if (pago.Membresia.PlanMembresia is not null)
-                {
-                    if (pago.Membresia.FechaFin > now)
-                    {
-                        pago.Membresia.FechaFin = pago.Membresia.FechaFin.AddDays(pago.Membresia.PlanMembresia.DuracionDias);
-                    }
-                    else
-                    {
-                        pago.Membresia.FechaInicio = now;
-                        pago.Membresia.FechaFin = now.AddDays(pago.Membresia.PlanMembresia.DuracionDias);
-                    }
-                }
-                pago.Membresia.Estado = EstadoMembresia.ACTIVA;
-            }
+            await ApplyApprovedPaymentToMembershipAsync(pago, pago.Membresia, now);
         }
 
         await _paymentRepository.UpdateAsync(pago);

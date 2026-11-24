@@ -101,6 +101,14 @@ public class PaymentRepository : IPaymentRepository
             .ToListAsync();
     }
 
+    public async Task<List<Pago>> GetPaymentsByMembershipAsync(int membresiaId)
+    {
+        return await _context.Pagos
+            .AsNoTracking()
+            .Where(p => p.MembresiaId == membresiaId)
+            .ToListAsync();
+    }
+
     public async Task<List<LiquidacionMensual>> GetLiquidacionesByUserAsync(int usuarioId)
     {
         return await _context.LiquidacionesMensuales
