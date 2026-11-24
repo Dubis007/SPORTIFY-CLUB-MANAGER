@@ -90,13 +90,13 @@ export default function LocationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-slate-800 pb-4 gap-4">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-widest text-blue-400">
-            Infraestructura Física
+            Modalidades Oficiales (ESCUELA Id=1 · CLUB Id=2)
           </span>
           <h1 className="text-2xl font-bold text-slate-100 mt-0.5 flex items-center gap-2">
-            <Building2 size={22} className="text-blue-400" /> Sedes e Instalaciones
+            <Building2 size={22} className="text-blue-400" /> Modalidades y Sedes (Escuela / Club)
           </h1>
           <p className="text-slate-400 text-xs mt-1">
-            Administra los escenarios deportivos y sedes operativas del club.
+            ESCUELA (Principiante, Intermedio, Avanzado) y CLUB por edades (Preclub &lt;7, Menores 7-10, Transición 11-13, Prejuvenil 14, Juvenil 15-17 y Mayores 18+).
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
