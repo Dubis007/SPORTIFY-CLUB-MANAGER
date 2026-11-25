@@ -4,10 +4,21 @@ import { containsXssPayload, sanitizeInputText } from '../utils/xssSanitizer';
 const XSS_MESSAGE = 'No se permiten etiquetas HTML ni vectores de script (XSS)';
 const isValidDate = (val: string) => !isNaN(Date.parse(val));
 
-const safeString = (minLen: number, minMessage: string) =>
+/** El fin va después del inicio: el aviso se muestra en el campo del fin. */
+const END_AFTER_START = {
+  message: 'Debe ser posterior al inicio',
+  path: ['fechaFin'],
+  // Se comprueba aunque falte otro campo: si no, el aviso aparecería después de corregir los demás
+  when: () => true,
+};
+const endsAfterStart = (inicio?: string, fin?: string) =>
+  !inicio || !fin || !isValidDate(inicio) || !isValidDate(fin) || Date.parse(fin) > Date.parse(inicio);
+
+const safeString = (minLen: number, minMessage: string, maxLen = 200) =>
   z
     .string()
     .min(minLen, minMessage)
+    .max(maxLen, `No puede superar los ${maxLen} caracteres`)
     .refine((val) => !containsXssPayload(val), XSS_MESSAGE)
     .transform((val) => sanitizeInputText(val));
 
@@ -46,7 +57,7 @@ export const competitionSchema = z.object({
 });
 
 export const trainingSchema = z.object({
-  titulo: safeString(3, 'El título es obligatorio'),
+  titulo: safeString(3, 'El título es obligatorio', 150),
   descripcion: optionalSafeString(),
   categoria: optionalSafeString(),
   // Los selectores entregan el identificador como texto; vacío significa que no se eligió nada
@@ -62,6 +73,8 @@ export const trainingSchema = z.object({
   fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
   capacidadMaxima: z
     .number({ error: 'Indica el cupo con un número' })
+    .int('Indica el cupo con un número entero')
     .min(1, 'La capacidad mínima es 1')
+    .max(500, 'La capacidad máxima es 500')
     .default(20),
-});
+}).refine((t) => endsAfterStart(t?.fechaHora, t?.fechaFin), END_AFTER_START);

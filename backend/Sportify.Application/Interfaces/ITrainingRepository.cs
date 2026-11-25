@@ -19,6 +19,7 @@ public interface ITrainingRepository
     Task<List<Asistencia>> GetAsistenciasByEntrenamientoIdAsync(int entrenamientoId);
     Task<List<Asistencia>> GetAsistenciasByMonthAsync(int year, int month);
     Task<List<Usuario>> GetActiveMembersAsync();
+    Task<bool> IsActiveMemberAsync(int usuarioId);
     Task<Asistencia?> GetAsistenciaAsync(int entrenamientoId, int usuarioId);
     Task AddAsistenciaAsync(Asistencia asistencia);
     Task SaveChangesAsync();

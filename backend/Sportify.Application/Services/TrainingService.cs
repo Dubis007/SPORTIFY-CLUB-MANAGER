@@ -93,12 +93,10 @@ public class TrainingService : ITrainingService
 
     public async Task<TrainingDto> CreateAsync(SaveTrainingDto dto, int? actingCoachId = null)
     {
+        ClubDateRules.EnsureSchedule(dto.FechaHora, dto.FechaFin);
+        var categoria = ValidateCategory(dto.Categoria);
         var sede = await RequireActiveSedeAsync(dto.SedeId);
         var entrenador = await RequireActiveCoachAsync(actingCoachId ?? dto.EntrenadorId);
-
-        var categoria = !string.IsNullOrWhiteSpace(dto.Categoria)
-            ? dto.Categoria.Trim().ToUpperInvariant()
-            : null;
 
         var entity = new Entrenamiento
         {
@@ -123,6 +121,9 @@ public class TrainingService : ITrainingService
         var existing = await _repository.GetByIdActiveAsync(id);
         if (existing == null) return null;
 
+        ClubDateRules.EnsureSchedule(dto.FechaHora, dto.FechaFin);
+        var categoria = ValidateCategory(dto.Categoria);
+
         var nuevaSede = dto.SedeId != existing.SedeId
             ? await RequireActiveSedeAsync(dto.SedeId)
             : null;
@@ -135,11 +136,10 @@ public class TrainingService : ITrainingService
         existing.Descripcion = XssSanitizer.ValidateAndSanitizeOptional(dto.Descripcion, nameof(dto.Descripcion)) ?? string.Empty;
         existing.FechaHora = dto.FechaHora;
         existing.FechaFin = dto.FechaFin;
-        existing.CapacidadMaxima = dto.CapacidadMaxima;
-        if (!string.IsNullOrWhiteSpace(dto.Categoria))
-        {
-            existing.Categoria = dto.Categoria.Trim().ToUpperInvariant();
-        }
+        if (dto.CapacidadMaxima > 0)
+            existing.CapacidadMaxima = dto.CapacidadMaxima;
+        if (dto.Categoria is not null)
+            existing.Categoria = categoria;
         if (nuevaSede != null) existing.SedeId = nuevaSede.Id;
         if (nuevoEntrenador != null) existing.EntrenadorId = nuevoEntrenador.Id;
 
@@ -324,6 +324,9 @@ public class TrainingService : ITrainingService
         if (string.Equals(training.Estado, "CERRADO", StringComparison.OrdinalIgnoreCase))
             return (false, "El entrenamiento está cerrado y no admite cambios de asistencia.");
 
+        if (!await _repository.IsActiveMemberAsync(usuarioId))
+            return (false, "La asistencia solo se registra a deportistas activos.");
+
         var cleanObservaciones = XssSanitizer.ValidateAndSanitizeOptional(observaciones, nameof(observaciones));
         var asistioEfectivo = estado is EstadoAsistencia.PRESENTE or EstadoAsistencia.TARDE;
         var existingAttendance = await _repository.GetAsistenciaAsync(id, usuarioId);
@@ -351,6 +354,19 @@ public class TrainingService : ITrainingService
         }
 
         return (true, string.Empty);
+    }
+
+    /// <summary>Nula cuando la sesión es para todas las categorías.</summary>
+    private static string? ValidateCategory(string? categoria)
+    {
+        if (string.IsNullOrWhiteSpace(categoria))
+            return null;
+
+        var normalizada = categoria.Trim().ToUpperInvariant();
+        if (!SportifyCategoryRules.AllCategories.Contains(normalizada))
+            throw new ArgumentException($"La categoría '{categoria}' no existe.");
+
+        return normalizada;
     }
 
     private static HashSet<string> ParseCategoryFilter(string? rawCategories)

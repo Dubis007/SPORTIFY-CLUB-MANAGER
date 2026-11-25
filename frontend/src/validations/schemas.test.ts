@@ -97,6 +97,36 @@ describe('Validación de entradas y prevención XSS (competitionSchema, training
     expect(elegido.data).toMatchObject({ sedeId: 2, entrenadorId: 7, capacidadMaxima: 20 });
   });
 
+  it('el fin de una sesión va después del inicio, y el aviso sale junto a los de los demás campos', () => {
+    const base = { titulo: 'Funcional', sedeId: '1', entrenadorId: '3', fechaHora: '2026-11-15T10:00' };
+    const avisos = (datos: object) =>
+      (trainingSchema.safeParse({ ...base, ...datos }).error?.issues ?? []).map((i) => [i.path[0], i.message]);
+
+    expect(avisos({ fechaFin: '2026-11-15T12:00' })).toEqual([]);
+    expect(avisos({ fechaFin: '2026-11-15T10:00' })).toEqual([['fechaFin', 'Debe ser posterior al inicio']]);
+    expect(avisos({ fechaFin: '2026-11-15T09:00', sedeId: '' })).toEqual([
+      ['sedeId', 'Selecciona una sede'],
+      ['fechaFin', 'Debe ser posterior al inicio'],
+    ]);
+    // Con una fecha vacía solo se pide esa fecha
+    expect(avisos({ fechaFin: '' })).toEqual([['fechaFin', 'Fecha inválida']]);
+  });
+
+  it('limita el título y el cupo igual que el servidor', () => {
+    const base = {
+      sedeId: '1',
+      entrenadorId: '3',
+      fechaHora: '2026-11-15T10:00',
+      fechaFin: '2026-11-15T12:00',
+    };
+    const valida = (datos: object) => trainingSchema.safeParse({ ...base, titulo: 'Funcional', ...datos }).success;
+
+    expect(valida({ titulo: 't'.repeat(150), capacidadMaxima: 500 })).toBe(true);
+    expect(valida({ titulo: 't'.repeat(151) })).toBe(false);
+    expect(valida({ capacidadMaxima: 501 })).toBe(false);
+    expect(valida({ capacidadMaxima: 10.5 })).toBe(false);
+  });
+
   it('escapa y limpia texto dinámico para renderizado seguro en React', () => {
     expect(sanitizeInputText('Torneo <b>Sub-17</b> <script>alert(1)</script>')).toBe(
       'Torneo Sub-17'

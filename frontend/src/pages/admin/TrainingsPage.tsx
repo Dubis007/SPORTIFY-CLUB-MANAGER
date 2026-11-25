@@ -1338,6 +1338,7 @@ export default function TrainingsPage() {
                             }}
                             placeholder="Comentario opcional (ej. excusa médica, llegó 10 min tarde)..."
                             aria-label={`Texto de comentario para ${fullName}`}
+                            maxLength={300}
                             className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-blue-500"
                           />
                           {!isClosed && (

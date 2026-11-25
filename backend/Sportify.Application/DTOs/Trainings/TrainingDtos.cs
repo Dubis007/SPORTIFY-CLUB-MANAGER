@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Sportify.Domain.Enums;
 
 namespace Sportify.Application.DTOs.Trainings;
@@ -27,12 +28,22 @@ public class SaveTrainingDto
 {
     public int SedeId { get; set; }
     public int EntrenadorId { get; set; }
+
+    /// <summary>Al editar: nula conserva la que tiene; vacía deja la sesión para todas.</summary>
     public string? Categoria { get; set; }
+
+    [Required(ErrorMessage = "El título es obligatorio")]
+    [MaxLength(150, ErrorMessage = "El título no puede superar los 150 caracteres")]
     public string Titulo { get; set; } = string.Empty;
+
     public string Descripcion { get; set; } = string.Empty;
     public DateTime FechaHora { get; set; }
     public DateTime FechaFin { get; set; }
+
+    /// <summary>0 deja el cupo por defecto al crear y el que tenía al editar.</summary>
+    [Range(0, 500, ErrorMessage = "El cupo debe estar entre 1 y 500 deportistas")]
     public int CapacidadMaxima { get; set; }
+
     public string Estado { get; set; } = "PENDIENTE";
 }
 
@@ -68,6 +79,9 @@ public class MarkAttendanceDto
 {
     public int UsuarioId { get; set; }
     public EstadoAsistencia Estado { get; set; } = EstadoAsistencia.PRESENTE;
+
+    // Se guarda cifrada en 1000 caracteres: una más larga se recortaba y ya no se podía leer
+    [MaxLength(300, ErrorMessage = "El comentario no puede superar los 300 caracteres")]
     public string? Observaciones { get; set; }
 }
 

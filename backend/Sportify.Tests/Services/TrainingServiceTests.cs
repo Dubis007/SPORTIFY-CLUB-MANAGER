@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using Moq;
 using Sportify.Application.DTOs.Trainings;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Infrastructure.Security;
 
 namespace Sportify.Tests.Services;
 
@@ -43,6 +45,7 @@ public class TrainingServiceTests
         Asistencia? captured = null;
         var mockRepo = new Mock<ITrainingRepository>();
         mockRepo.Setup(r => r.GetByIdAsync(10)).ReturnsAsync(new Entrenamiento { Id = 10, Estado = "PENDIENTE" });
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
         mockRepo.Setup(r => r.GetAsistenciaAsync(10, 4)).ReturnsAsync((Asistencia?)null);
         mockRepo.Setup(r => r.AddAsistenciaAsync(It.IsAny<Asistencia>()))
             .Callback<Asistencia>(a => captured = a)
@@ -73,6 +76,7 @@ public class TrainingServiceTests
 
         var mockRepo = new Mock<ITrainingRepository>();
         mockRepo.Setup(r => r.GetByIdAsync(10)).ReturnsAsync(new Entrenamiento { Id = 10, Estado = "PENDIENTE" });
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
         mockRepo.Setup(r => r.GetAsistenciaAsync(10, 4)).ReturnsAsync(existing);
 
         var service = new TrainingService(mockRepo.Object);
@@ -96,6 +100,98 @@ public class TrainingServiceTests
 
         Assert.False(isSuccess);
         Assert.Contains("cerrado", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task MarkAttendanceAsync_QuienNoEsDeportistaActivo_SeRechaza()
+    {
+        var mockRepo = new Mock<ITrainingRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(10)).ReturnsAsync(new Entrenamiento { Id = 10, Estado = "PENDIENTE" });
+
+        var (isSuccess, error) = await new TrainingService(mockRepo.Object)
+            .MarkAttendanceAsync(10, 3, EstadoAsistencia.PRESENTE, null);
+
+        Assert.False(isSuccess);
+        Assert.Contains("deportistas activos", error);
+        mockRepo.Verify(r => r.AddAsistenciaAsync(It.IsAny<Asistencia>()), Times.Never);
+    }
+
+    private static SaveTrainingDto Sesion(string inicio, string fin, string? categoria = null, int cupo = 15) => new()
+    {
+        SedeId = 1,
+        EntrenadorId = 3,
+        Titulo = "Técnica de curvas",
+        FechaHora = DateTime.Parse(inicio),
+        FechaFin = DateTime.Parse(fin),
+        Categoria = categoria,
+        CapacidadMaxima = cupo
+    };
+
+    [Theory]
+    [InlineData("2026-11-02 18:00", "2026-11-02 16:00", null, "posterior a la de inicio")]
+    [InlineData("2026-11-02 16:00", "2026-11-02 16:00", null, "posterior a la de inicio")]
+    [InlineData("0001-01-01 00:00", "2026-11-02 16:00", null, "fecha de inicio debe estar entre")]
+    [InlineData("2026-11-02 16:00", "2926-11-02 18:00", null, "fecha de fin debe estar entre")]
+    [InlineData("2026-11-02 16:00", "2026-11-02 18:00", "CADETES", "'CADETES' no existe")]
+    public async Task SesionConDatosInvalidos_NoSeCreaNiSeEdita(string inicio, string fin, string? categoria, string motivo)
+    {
+        var existente = SesionExistente();
+        var mockRepo = RepoConSedesYEntrenadores();
+        mockRepo.Setup(r => r.GetByIdActiveAsync(existente.Id)).ReturnsAsync(existente);
+        var service = new TrainingService(mockRepo.Object);
+
+        var alCrear = await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(Sesion(inicio, fin, categoria)));
+        var alEditar = await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.UpdateAsync(existente.Id, Sesion(inicio, fin, categoria)));
+
+        Assert.Contains(motivo, alCrear.Message);
+        Assert.Equal(alCrear.Message, alEditar.Message);
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<Entrenamiento>()), Times.Never);
+        mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Entrenamiento>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(null, "JUVENIL")]
+    [InlineData("", null)]
+    [InlineData("menores", "MENORES")]
+    public async Task UpdateAsync_LaCategoriaVaciaDejaLaSesionParaTodas(string? enviada, string? esperada)
+    {
+        var existente = SesionExistente();
+        existente.Categoria = "JUVENIL";
+        existente.CapacidadMaxima = 25;
+        var mockRepo = RepoConSedesYEntrenadores();
+        mockRepo.Setup(r => r.GetByIdActiveAsync(existente.Id)).ReturnsAsync(existente);
+
+        await new TrainingService(mockRepo.Object)
+            .UpdateAsync(existente.Id, Sesion("2026-11-02 16:00", "2026-11-02 18:00", enviada, cupo: 0));
+
+        Assert.Equal(esperada, existente.Categoria);
+        Assert.Equal(25, existente.CapacidadMaxima); // 0 no borra el cupo
+    }
+
+    [Fact]
+    public void DatosDeLaSesionYDelComentario_TienenLimites()
+    {
+        static bool Valido(object dto) => Validator.TryValidateObject(dto, new ValidationContext(dto), null, true);
+        var sesion = Sesion("2026-11-02 16:00", "2026-11-02 18:00");
+
+        Assert.True(Valido(sesion));
+        foreach (var titulo in new[] { "", new string('t', 151) })
+        {
+            sesion.Titulo = titulo;
+            Assert.False(Valido(sesion));
+        }
+        sesion.Titulo = "Técnica";
+        foreach (var cupo in new[] { -5, 501 })
+        {
+            sesion.CapacidadMaxima = cupo;
+            Assert.False(Valido(sesion));
+        }
+
+        Assert.True(Valido(new MarkAttendanceDto { UsuarioId = 4, Observaciones = new string('ñ', 300) }));
+        Assert.False(Valido(new MarkAttendanceDto { UsuarioId = 4, Observaciones = new string('ñ', 301) }));
+        // El más largo permitido cabe cifrado en la columna (1000)
+        Assert.True(AesSensitiveDataProtector.EncryptStatic(new string('ñ', 300)).Length <= 1000);
     }
 
     [Fact]

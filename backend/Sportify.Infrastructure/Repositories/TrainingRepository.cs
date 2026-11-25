@@ -120,6 +120,12 @@ public class TrainingRepository : ITrainingRepository
             .ToListAsync();
     }
 
+    public async Task<bool> IsActiveMemberAsync(int usuarioId)
+    {
+        return await _context.Usuarios
+            .AnyAsync(u => u.Id == usuarioId && u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"));
+    }
+
     public async Task<Asistencia?> GetAsistenciaAsync(int entrenamientoId, int usuarioId)
     {
         return await _context.Asistencias
