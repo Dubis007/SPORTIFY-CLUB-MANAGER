@@ -66,6 +66,7 @@ describe('AttendanceBillingPanel — Auditoría de Asistencias para Cobros', () 
       screen.getByRole('table', { name: 'Liquidación mensual de asistencias por deportista' })
     ).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Asistencias Efectivas' })).toHaveAttribute('scope', 'col');
+    expect(screen.getByRole('rowheader', { name: /^Camilo Patinador/ })).toHaveAttribute('scope', 'row');
 
     fireEvent.click(screen.getByRole('button', { name: /Caso Especial \/ Ajustar/i }));
 

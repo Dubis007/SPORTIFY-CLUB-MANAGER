@@ -288,13 +288,13 @@ export default function AttendanceBillingPanel() {
               ) : (
                 items.map((item) => (
                   <tr key={item.usuarioId} className="hover:bg-slate-800/40 transition-colors">
-                    <td className="p-4">
+                    <th scope="row" className="p-4 text-left font-normal">
                       <div className="font-bold text-slate-100 text-sm">{item.nombreCompleto}</div>
                       <div className="text-[11px] text-slate-400 mt-0.5">
                         {item.tipoDocumento} {item.numeroDocumento} · {item.modalidad}{' '}
                         {item.categoria ? `(${item.categoria})` : ''}
                       </div>
-                    </td>
+                    </th>
                     <td className="p-4">
                       <div className="font-semibold text-slate-200">{item.planNombre}</div>
                       <div className="text-slate-400">{formatCurrency(item.precioBasePlanCOP)}</div>
