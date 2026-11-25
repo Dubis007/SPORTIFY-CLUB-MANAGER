@@ -84,6 +84,12 @@ export default function AdminPaymentsPage() {
     }
   };
 
+  // Cada rechazo empieza sin motivo: el de uno cancelado no debe quedar escrito para otro deportista
+  const openReject = (payment: Payment) => {
+    setComentario('');
+    setRejectingPayment(payment);
+  };
+
   const handleReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectingPayment || comentario.trim().length < 10) {
@@ -95,7 +101,6 @@ export default function AdminPaymentsPage() {
     if (success) {
       toast.success(`Pago #${rejectingPayment.id} rechazado.`);
       setRejectingPayment(null);
-      setComentario('');
     }
   };
 
@@ -409,7 +414,7 @@ export default function AdminPaymentsPage() {
                               <button
                                 type="button"
                                 aria-label={`Rechazar pago #${payment.id} de ${payment.nombreUsuario}`}
-                                onClick={() => setRejectingPayment(payment)}
+                                onClick={() => openReject(payment)}
                                 className="px-3 py-1 bg-rose-600 text-white hover:bg-rose-500 rounded-lg text-xs font-semibold"
                               >
                                 Rechazar

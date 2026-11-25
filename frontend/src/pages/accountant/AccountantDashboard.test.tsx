@@ -88,6 +88,25 @@ describe('AccountantDashboard · pagos', () => {
   });
 });
 
+describe('AccountantDashboard · rechazo', () => {
+  it('el motivo de un rechazo cancelado no queda escrito para el siguiente', () => {
+    viewModel.payments = [21, 22].map((id) => ({
+      id, nombreUsuario: `Deportista ${id}`, tipoPago: 'ABONO_PARCIAL', montoCOP: 20000, estado: 'PENDIENTE', fechaPago: '2026-11-20T08:00:00',
+    }));
+    renderAt('/accountant/dashboard?tab=pagos');
+    const motivo = () => screen.getByLabelText('Causal de rechazo del comprobante');
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Rechazar/ })[0]);
+    fireEvent.change(motivo(), { target: { value: 'No corresponde a la fecha' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Rechazar/ })[1]);
+
+    expect(screen.getByRole('dialog', { name: /Rechazar Pago #22/ })).toBeInTheDocument();
+    expect(motivo()).toHaveValue('');
+    viewModel.payments = [];
+  });
+});
+
 describe('AccountantDashboard · totales', () => {
   it('salen de todos los pagos, no de la página que está a la vista', async () => {
     viewModel.summary = { pendientes: 2, totalAprobadoCOP: 1037000, totalPendienteCOP: 63000 };

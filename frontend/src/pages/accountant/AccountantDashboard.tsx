@@ -147,6 +147,12 @@ export default function AccountantDashboard() {
     }
   };
 
+  // Cada rechazo empieza sin motivo: el de uno cancelado no debe quedar escrito para otro deportista
+  const openReject = (payment: Payment) => {
+    setComentario('');
+    setRejectingPayment(payment);
+  };
+
   const handleReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectingPayment || comentario.trim().length < 10) {
@@ -158,7 +164,6 @@ export default function AccountantDashboard() {
     if (success) {
       toast.success(`Pago #${rejectingPayment.id} rechazado.`);
       setRejectingPayment(null);
-      setComentario('');
     }
   };
 
@@ -483,7 +488,7 @@ export default function AccountantDashboard() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setRejectingPayment(payment)}
+                                onClick={() => openReject(payment)}
                                 className="px-3 py-1 bg-rose-600/90 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold transition-colors"
                               >
                                 Rechazar
