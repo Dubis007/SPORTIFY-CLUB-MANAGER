@@ -476,6 +476,7 @@ export default function EvaluationsPage() {
                       id="custom-observation-textarea"
                       rows={3}
                       required
+                      maxLength={1000}
                       className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-blue-500 resize-none"
                       placeholder="Redacta tu observación técnica personalizada post-competencia..."
                       value={formData.observacionPropia}

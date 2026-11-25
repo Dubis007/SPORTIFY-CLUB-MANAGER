@@ -1,9 +1,12 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Moq;
 using Sportify.Application.DTOs.Common;
 using Sportify.Application.DTOs.Evaluations;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Enums;
 
 namespace Sportify.Tests.Services;
 
@@ -12,7 +15,7 @@ public class EvaluationServiceTests
     [Fact]
     public async Task CreateAsync_UniqueInscripcion_PersistsEvaluationWithCurrentCoachId()
     {
-        var mockRepo = new Mock<IEvaluationRepository>();
+        var mockRepo = RepoConInscripcion(EstadoInscripcion.CONFIRMADA);
         mockRepo.Setup(r => r.ExistsByInscripcionIdAsync(21)).ReturnsAsync(false);
 
         var service = new EvaluationService(mockRepo.Object);
@@ -32,10 +35,60 @@ public class EvaluationServiceTests
         Assert.Equal(9.2m, dto.Puntaje);
     }
 
+    private static Mock<IEvaluationRepository> RepoConInscripcion(EstadoInscripcion? estado)
+    {
+        var mockRepo = new Mock<IEvaluationRepository>();
+        if (estado is not null)
+        {
+            mockRepo.Setup(r => r.GetInscripcionAsync(It.IsAny<int>()))
+                .ReturnsAsync(new InscripcionCompetencia { Id = 21, UsuarioId = 4, Estado = estado.Value });
+        }
+
+        return mockRepo;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(EstadoInscripcion.PENDIENTE)]
+    [InlineData(EstadoInscripcion.CANCELADA)]
+    public async Task CreateAsync_SinInscripcionConfirmada_NoSeEvalua(EstadoInscripcion? estado)
+    {
+        var mockRepo = RepoConInscripcion(estado);
+
+        var (isSuccess, error, _) = await new EvaluationService(mockRepo.Object).CreateAsync(
+            new SaveEvaluationDto { InscripcionId = 21, Puntaje = 9m, ObservacionPropia = "Muy bien" }, currentUserId: 3);
+
+        Assert.False(isSuccess);
+        Assert.Contains("confirmó su participación", error);
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<EvaluacionCompetencia>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("0", null, true)]
+    [InlineData("10", 1, true)]
+    [InlineData("8.5", 1000, true)]
+    [InlineData("10.1", null, false)]
+    [InlineData("150", null, false)]
+    [InlineData("-1", null, false)]
+    [InlineData("5", 0, false)]
+    [InlineData("5", -3, false)]
+    public void ElPuntajeVaDe0A10YLaPosicionDesde1(string puntaje, int? posicion, bool valido)
+    {
+        var dto = new SaveEvaluationDto
+        {
+            InscripcionId = 21,
+            Puntaje = decimal.Parse(puntaje, CultureInfo.InvariantCulture),
+            Posicion = posicion,
+            ObservacionPropia = "Muy bien"
+        };
+
+        Assert.Equal(valido, Validator.TryValidateObject(dto, new ValidationContext(dto), null, true));
+    }
+
     [Fact]
     public async Task CreateAsync_ExistingEvaluationForInscripcion_RejectsDuplicate()
     {
-        var mockRepo = new Mock<IEvaluationRepository>();
+        var mockRepo = RepoConInscripcion(EstadoInscripcion.CONFIRMADA);
         mockRepo.Setup(r => r.ExistsByInscripcionIdAsync(21)).ReturnsAsync(true);
 
         var service = new EvaluationService(mockRepo.Object);
@@ -83,7 +136,7 @@ public class EvaluationServiceTests
     [Fact]
     public async Task CreateAsync_PresetObservation1Of2_AssignsOfficialSkatingTextAndBlocksBothOrNeither()
     {
-        var mockRepo = new Mock<IEvaluationRepository>();
+        var mockRepo = RepoConInscripcion(EstadoInscripcion.PAGO);
         mockRepo.Setup(r => r.ExistsByInscripcionIdAsync(It.IsAny<int>())).ReturnsAsync(false);
 
         var service = new EvaluationService(mockRepo.Object);

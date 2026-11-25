@@ -60,6 +60,11 @@ public class EvaluationRepository : IEvaluationRepository
         return await _context.EvaluacionesCompetencia.AnyAsync(e => e.InscripcionId == inscripcionId);
     }
 
+    public Task<InscripcionCompetencia?> GetInscripcionAsync(int inscripcionId) =>
+        _context.InscripcionesCompetencia
+            .AsNoTracking()
+            .FirstOrDefaultAsync(i => i.Id == inscripcionId);
+
     public async Task<EvaluacionCompetencia?> GetByIdAsync(int id)
     {
         return await _context.EvaluacionesCompetencia.FindAsync(id);

@@ -3,6 +3,7 @@ using Sportify.Application.DTOs.Evaluations;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Enums;
 using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
@@ -116,6 +117,11 @@ public class EvaluationService : IEvaluationService
 
     public async Task<(bool IsSuccess, string ErrorMessage, EvaluationDto? Evaluation)> CreateAsync(SaveEvaluationDto dto, int currentUserId)
     {
+        // Las mismas que ofrece el formulario: quien no confirmó no compitió
+        var inscripcion = await _repository.GetInscripcionAsync(dto.InscripcionId);
+        if (inscripcion is not { Estado: EstadoInscripcion.CONFIRMADA or EstadoInscripcion.PAGO })
+            return (false, "Solo se evalúa a quien confirmó su participación en la competencia.", null);
+
         var exists = await _repository.ExistsByInscripcionIdAsync(dto.InscripcionId);
         if (exists)
             return (false, "Esta inscripción ya tiene una evaluación.", null);
