@@ -127,23 +127,7 @@ public class PaymentsController : ControllerBase
             return ValidationProblem(statusCode: StatusCodes.Status400BadRequest, modelStateDictionary: ModelState);
         }
 
-        try
-        {
-            var result = await _paymentService.ManualWithReceiptAsync(dto);
-            return Ok(result);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Forbid(ex.Message);
-        }
+        return Ok(await _paymentService.ManualWithReceiptAsync(dto));
     }
 
     [HttpPatch("{id:int}/approve")]

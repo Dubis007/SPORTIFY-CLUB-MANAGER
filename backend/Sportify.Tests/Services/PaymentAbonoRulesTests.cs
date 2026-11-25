@@ -184,6 +184,20 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
+    public async Task CreateAsync_AbonoConCentavos_SeRechaza()
+    {
+        _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId))
+            .ReturnsAsync(BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(20)));
+        SetupMembershipPayments();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(UsuarioId,
+            new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 50_000.50m }));
+
+        Assert.Equal("El abono debe ser un valor en pesos, sin centavos.", ex.Message);
+        _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
+    }
+
+    [Fact]
     public async Task CreateAsync_CuotaCubiertaConAbonos_PermiteAbonarALaSiguiente()
     {
         // Los dos abonos aprobados ya cubrieron una cuota: lo abonado a la cuota abierta volvió a cero

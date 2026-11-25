@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Sportify.Api.Controllers;
 using Sportify.Application.DTOs.Payments;
+using Sportify.Application.Exceptions;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Enums;
 
@@ -89,6 +90,18 @@ public class PaymentReceiptUploadControllerTests
         var problem = Assert.IsType<ValidationProblemDetails>(bad.Value);
         Assert.Contains(nameof(ManualPaymentWithReceiptDto.UsuarioId), problem.Errors.Keys);
         service.Verify(s => s.ManualWithReceiptAsync(It.IsAny<ManualPaymentWithReceiptDto>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task LosRechazosDelServicioLosRespondeElManejadorGlobal()
+    {
+        // Antes el controlador respondía Forbid(mensaje), que toma el mensaje como un esquema de autenticación: 500
+        var service = new Mock<IPaymentService>();
+        service.Setup(s => s.ManualWithReceiptAsync(It.IsAny<ManualPaymentWithReceiptDto>()))
+            .ThrowsAsync(new ForbiddenAccessException("Esa membresía es de otro deportista."));
+        var controller = BuildController(service, userIdFromToken: 4, role: "MIEMBRO");
+
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() => controller.ManualWithReceipt(BuildDto(usuarioId: 4)));
     }
 
     [Fact]

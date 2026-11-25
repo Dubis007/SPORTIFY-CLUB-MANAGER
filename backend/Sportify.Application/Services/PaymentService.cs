@@ -152,6 +152,10 @@ public class PaymentService : IPaymentService
         }
         else if (tipoPago == TipoPago.ABONO_PARCIAL)
         {
+            // Las cuotas y el saldo a favor están en pesos enteros
+            if (montoCOP != decimal.Truncate(montoCOP))
+                throw new InvalidOperationException("El abono debe ser un valor en pesos, sin centavos.");
+
             // El tope es lo que falta de esa cuota después de los abonos aprobados. Los que esperan revisión no descuentan:
             // si al aprobarlos se pasan del valor, lo que sobra queda como saldo a favor
             if (deuda.SaldoCuotaCOP <= 0)

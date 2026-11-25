@@ -85,7 +85,11 @@ builder.Services.AddInfrastructure(builder.Configuration, encryptionMasterKey);
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 builder.Services.AddApplication();
 
-builder.Services.AddControllers(options => options.Filters.Add<Sportify.Api.Filters.XssInputValidationFilter>())
+builder.Services.AddControllers(options =>
+    {
+        options.Filters.Add<Sportify.Api.Filters.XssInputValidationFilter>();
+        options.ModelBinderProviders.Insert(0, new Sportify.Api.ModelBinding.InvariantDecimalModelBinderProvider());
+    })
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());

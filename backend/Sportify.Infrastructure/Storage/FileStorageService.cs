@@ -45,15 +45,18 @@ public class FileStorageService : IFileStorageService
         // Generar nombre unico
         var uniqueFileName = $"{Guid.NewGuid()}{originalExtension}";
 
-        // Directorio destino
         var targetDirectory = Path.Combine(basePath, folder);
-        if (!Directory.Exists(targetDirectory))
+        try
+        {
             Directory.CreateDirectory(targetDirectory);
-
-        // Guardar archivo
-        var fullPath = Path.Combine(targetDirectory, uniqueFileName);
-        using var stream = new FileStream(fullPath, FileMode.Create);
-        await file.CopyToAsync(stream);
+            using var stream = new FileStream(Path.Combine(targetDirectory, uniqueFileName), FileMode.Create);
+            await file.CopyToAsync(stream);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            // La carpeta no tiene permisos de escritura: es un fallo del servidor, no de la sesión de quien sube el archivo
+            throw new IOException("El servidor no pudo guardar el archivo.", ex);
+        }
 
         return uniqueFileName;
     }
