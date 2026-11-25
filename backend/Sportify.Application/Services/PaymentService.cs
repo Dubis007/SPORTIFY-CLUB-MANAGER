@@ -28,14 +28,14 @@ public class PaymentService : IPaymentService
     }
 
     /// <inheritdoc/>
-    public async Task<PagedResult<PaymentDto>> GetPagedAsync(PaginationParams pagination)
+    public async Task<PagedResult<PaymentDto>> GetPagedAsync(PaymentFilterDto filter)
     {
-        var (pagos, total) = await _paymentRepository.GetPagedAsync(pagination.Skip, pagination.PageSize);
+        var (pagos, total) = await _paymentRepository.GetPagedAsync(filter);
         return new PagedResult<PaymentDto>
         {
             Items = pagos.Select(MapToDto).ToList(),
-            Page = pagination.Page,
-            PageSize = pagination.PageSize,
+            Page = filter.Page,
+            PageSize = filter.PageSize,
             TotalCount = total
         };
     }

@@ -6,7 +6,7 @@ namespace Sportify.Application.Interfaces;
 /// <summary>Interfaz del servicio de gestión de pagos, abonos, competencias y cartera en mora.</summary>
 public interface IPaymentService
 {
-    Task<PagedResult<PaymentDto>> GetPagedAsync(PaginationParams pagination);
+    Task<PagedResult<PaymentDto>> GetPagedAsync(PaymentFilterDto filter);
     Task<PaymentSummaryDto> GetSummaryAsync();
     Task<PaymentOptionsDto> GetOptionsAsync();
     Task<PaymentDto> CreateAsync(int usuarioId, CreatePaymentDto dto);

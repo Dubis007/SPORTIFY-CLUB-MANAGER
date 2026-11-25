@@ -4,37 +4,14 @@ import { profileService } from '../services/profile/profileService';
 import { Payment, PaymentSummary } from '../models';
 import { serverReason } from '../utils/apiError';
 import { CHANGE_PASSWORD_FAILED, PasswordChange } from '../utils/password';
-
-const DEFAULT_PAGE_SIZE = 10;
+import { usePaymentList } from './usePaymentList';
 
 export const useAccountantViewModel = () => {
-  const [payments, setPayments] = useState<Payment[]>([]);
+  const list = usePaymentList();
+  const { page, setPage, setError, fetchPayments, replacePayment } = list;
   const [summary, setSummary] = useState<PaymentSummary>({ pendientes: 0, totalAprobadoCOP: 0 });
   const [options, setOptions] = useState<PaymentOptionsDto>({ members: [], memberships: [] });
   const [profile, setProfile] = useState<any>(null);
-
-  const [page, setPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
-  const [totalCount, setTotalCount] = useState<number>(0);
-  const [totalPages, setTotalPages] = useState<number>(0);
-
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchPayments = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await paymentService.getAll(page, pageSize);
-      setPayments(result.items);
-      setTotalCount(result.totalCount);
-      setTotalPages(result.totalPages);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al obtener pagos');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize]);
 
   const fetchSummary = useCallback(async () => {
     try {
@@ -42,7 +19,7 @@ export const useAccountantViewModel = () => {
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al obtener el resumen de pagos');
     }
-  }, []);
+  }, [setError]);
 
   const fetchInitialData = useCallback(async () => {
     try {
@@ -55,13 +32,13 @@ export const useAccountantViewModel = () => {
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al obtener datos');
     }
-  }, []);
+  }, [setError]);
 
   /** Devuelve el pago ya aprobado (trae lo que sobró como saldo a favor), o null si el servidor lo rechazó. */
   const approvePayment = async (id: number): Promise<Payment | null> => {
     try {
       const updated = await paymentService.approve(id);
-      setPayments(prev => prev.map(p => p.id === id ? updated : p));
+      replacePayment(updated);
       fetchSummary();
       return updated;
     } catch (err: any) {
@@ -73,7 +50,7 @@ export const useAccountantViewModel = () => {
   const rejectPayment = async (id: number, comentario: string) => {
     try {
       const updated = await paymentService.reject(id, { comentarioRechazo: comentario });
-      setPayments(prev => prev.map(p => p.id === id ? updated : p));
+      replacePayment(updated);
       fetchSummary();
       return true;
     } catch (err: any) {
@@ -100,11 +77,6 @@ export const useAccountantViewModel = () => {
       setError(err.response?.data?.message || 'Error al registrar pago');
       return null;
     }
-  };
-
-  const changePageSize = (size: number) => {
-    setPageSize(size);
-    setPage(1);
   };
 
   const downloadReport = async () => {
@@ -157,23 +129,11 @@ export const useAccountantViewModel = () => {
     fetchSummary();
   }, [fetchInitialData, fetchSummary]);
 
-  useEffect(() => {
-    fetchPayments();
-  }, [fetchPayments]);
-
   return {
-    payments,
+    ...list,
     summary,
     profile,
     options,
-    loading,
-    error,
-    page,
-    pageSize,
-    totalCount,
-    totalPages,
-    setPage,
-    changePageSize,
     approvePayment,
     rejectPayment,
     registerManualPayment,

@@ -12,14 +12,10 @@ import {
   CreditCard,
   Eye,
   FileText,
-  Search,
   Calculator,
   ShieldAlert,
 } from 'lucide-react';
-import {
-  useAdminPaymentsViewModel,
-  PaymentStatusFilter,
-} from '../../viewmodels/useAdminPaymentsViewModel';
+import { useAdminPaymentsViewModel } from '../../viewmodels/useAdminPaymentsViewModel';
 import { Competition, Payment, TipoPago } from '../../models';
 import { describePayment } from '../../utils/paymentLabels';
 import { competitionService } from '../../services/competitions/competitionService';
@@ -28,20 +24,19 @@ import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
 import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
 import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
+import PaymentFiltersBar from '../../components/payments/PaymentFiltersBar';
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 
 export default function AdminPaymentsPage() {
   const captionId = useId();
   const {
     payments,
-    filteredPayments,
     summary,
     options,
-    statusFilter,
-    setStatusFilter,
-    searchTerm,
-    setSearchTerm,
+    filters,
+    applyFilters,
     loading,
+    loaded,
     error,
     page,
     pageSize,
@@ -215,7 +210,7 @@ export default function AdminPaymentsPage() {
       minimumFractionDigits: 0,
     }).format(amount);
 
-  if (loading && payments.length === 0) {
+  if (loading && !loaded) {
     return (
       <div className="space-y-6 animate-pulse" data-testid="admin-payments-skeleton">
         <div className="h-12 bg-slate-800/80 rounded-xl w-1/3" />
@@ -325,37 +320,7 @@ export default function AdminPaymentsPage() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-slate-900/70 p-3.5 rounded-xl border border-slate-800">
-            <div className="relative flex-1">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <input
-                type="text"
-                aria-label="Buscar por usuario o ID de pago"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar por usuario o ID de pago..."
-                className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-100 placeholder-slate-400 outline-none focus:border-blue-500"
-              />
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {(['TODOS', 'PENDIENTE', 'APROBADO', 'RECHAZADO'] as PaymentStatusFilter[]).map(
-                (st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                      statusFilter === st
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-950 text-slate-300 border border-slate-800 hover:bg-slate-800'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                )
-              )}
-            </div>
-          </div>
+          <PaymentFiltersBar filters={filters} totalCount={totalCount} loading={loading} onApply={applyFilters} />
 
           <div className="bg-slate-900/90 rounded-xl overflow-hidden border border-slate-800">
             <TableRegion captionId={captionId}>
@@ -372,14 +337,14 @@ export default function AdminPaymentsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80 text-sm">
-                  {filteredPayments.length === 0 ? (
+                  {payments.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-slate-400">
-                        No hay pagos registrados para los filtros seleccionados.
+                        No hay pagos con estos filtros.
                       </td>
                     </tr>
                   ) : (
-                    filteredPayments.map((payment) => (
+                    payments.map((payment) => (
                       <tr key={payment.id} className="hover:bg-slate-800/40">
                         <td className="p-4 font-mono text-xs text-slate-400">#{payment.id}</td>
                         <td className="p-4 font-medium text-slate-100">

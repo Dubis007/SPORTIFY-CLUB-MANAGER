@@ -16,9 +16,42 @@ public class PaymentRepository : IPaymentRepository
         _context = context;
     }
 
-    public async Task<(IReadOnlyList<Pago> Items, int Total)> GetPagedAsync(int skip, int take)
+    /// <summary>Pagos que cumplen los filtros del listado.</summary>
+    public static IQueryable<Pago> ApplyFilter(IQueryable<Pago> query, PaymentFilterDto filter)
     {
-        var query = _context.Pagos.AsNoTracking();
+        if (filter.Estado.HasValue)
+            query = query.Where(p => p.Estado == filter.Estado.Value);
+
+        if (!string.IsNullOrWhiteSpace(filter.Buscar))
+        {
+            var texto = filter.Buscar.Trim();
+            // "12" o "#12" también es el número del pago
+            var numero = int.TryParse(texto.TrimStart('#'), out var id) ? id : 0;
+            query = query.Where(p =>
+                p.Id == numero
+                || (p.Usuario.Nombre + " " + p.Usuario.Apellido).Contains(texto)
+                || p.Usuario.NumeroDocumento.Contains(texto));
+        }
+
+        if (filter.Desde.HasValue)
+        {
+            var desde = filter.Desde.Value.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(p => p.FechaPago >= desde);
+        }
+
+        // El día final va completo
+        if (filter.Hasta.HasValue && filter.Hasta.Value < DateOnly.MaxValue)
+        {
+            var siguiente = filter.Hasta.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            query = query.Where(p => p.FechaPago < siguiente);
+        }
+
+        return query;
+    }
+
+    public async Task<(IReadOnlyList<Pago> Items, int Total)> GetPagedAsync(PaymentFilterDto filter)
+    {
+        var query = ApplyFilter(_context.Pagos.AsNoTracking(), filter);
 
         var total = await query.CountAsync();
 
@@ -31,8 +64,8 @@ public class PaymentRepository : IPaymentRepository
                 .ThenInclude(m => m!.PlanMembresia)
             .OrderByDescending(p => p.FechaPago)
             .ThenByDescending(p => p.Id)
-            .Skip(skip)
-            .Take(take)
+            .Skip(filter.Skip)
+            .Take(filter.PageSize)
             .ToListAsync();
 
         return (items, total);

@@ -22,9 +22,9 @@ public class PaymentsController : ControllerBase
     [HttpGet]
     [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PagedResult<PaymentDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] PaginationParams pagination)
+    public async Task<IActionResult> GetAll([FromQuery] PaymentFilterDto filter)
     {
-        var payments = await _paymentService.GetPagedAsync(pagination);
+        var payments = await _paymentService.GetPagedAsync(filter);
         return Ok(payments);
     }
 

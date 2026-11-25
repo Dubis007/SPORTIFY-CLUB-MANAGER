@@ -74,22 +74,46 @@ describe('useAdminPaymentsViewModel', () => {
     expect(result.current.options.memberships[0].usuarioId).toBe(4);
   });
 
-  it('filtra pagos por estado y término de búsqueda', async () => {
+  it('los filtros van al servidor, desde la primera página', async () => {
+    const { result } = renderHook(() => useAdminPaymentsViewModel());
+    await waitFor(() => expect(result.current.payments).toHaveLength(2));
+    act(() => result.current.setPage(2));
+    await waitFor(() => expect(paymentService.getAll).toHaveBeenLastCalledWith(2, 10, {}));
+
+    act(() => result.current.applyFilters({ estado: 'PENDIENTE', buscar: 'laura' }));
+
+    await waitFor(() =>
+      expect(paymentService.getAll).toHaveBeenLastCalledWith(1, 10, { estado: 'PENDIENTE', buscar: 'laura' })
+    );
+  });
+
+  it('si la respuesta de un filtro anterior llega tarde, no reemplaza a la del último', async () => {
     const { result } = renderHook(() => useAdminPaymentsViewModel());
     await waitFor(() => expect(result.current.payments).toHaveLength(2));
 
-    act(() => {
-      result.current.setStatusFilter('PENDIENTE');
-    });
-    expect(result.current.filteredPayments).toHaveLength(1);
-    expect(result.current.filteredPayments[0].id).toBe(101);
+    const page = (items: Payment[]) => ({ items, page: 1, pageSize: 10, totalCount: items.length, totalPages: 1 });
+    let late: (value: ReturnType<typeof page>) => void = () => {};
+    vi.mocked(paymentService.getAll)
+      .mockImplementationOnce(() => new Promise((resolve) => (late = resolve)))
+      .mockResolvedValueOnce(page([samplePayments[1]]));
+    act(() => result.current.applyFilters({ estado: 'PENDIENTE' }));
+    act(() => result.current.applyFilters({ estado: 'APROBADO' }));
+    await waitFor(() => expect(result.current.payments).toHaveLength(1));
+    await act(async () => late(page([samplePayments[0], samplePayments[0]])));
 
-    act(() => {
-      result.current.setStatusFilter('TODOS');
-      result.current.setSearchTerm('laura');
-    });
-    expect(result.current.filteredPayments).toHaveLength(1);
-    expect(result.current.filteredPayments[0].id).toBe(102);
+    expect(result.current.payments.map((p) => p.id)).toEqual([102]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('cuando la última página se queda sin pagos, vuelve a la anterior', async () => {
+    const { result } = renderHook(() => useAdminPaymentsViewModel());
+    await waitFor(() => expect(result.current.payments).toHaveLength(2));
+    vi.mocked(paymentService.getAll).mockResolvedValueOnce({ items: [], page: 2, pageSize: 10, totalCount: 10, totalPages: 1 });
+
+    act(() => result.current.setPage(2));
+
+    await waitFor(() => expect(result.current.page).toBe(1));
+    await waitFor(() => expect(result.current.payments).toHaveLength(2));
   });
 
   it('aprueba y rechaza pagos actualizando la lista y el resumen', async () => {

@@ -46,6 +46,15 @@ export interface PaymentOptionsDto {
   memberships: PaymentMembershipOption[];
 }
 
+/** Filtros del listado: los aplica el servidor, a todas las páginas. */
+export interface PaymentFilters {
+  estado?: Payment['estado'];
+  /** Nombre o documento del deportista, o el número del pago. */
+  buscar?: string;
+  desde?: string;
+  hasta?: string;
+}
+
 export interface CreatePaymentPayload {
   membresiaId?: number;
   competenciaId?: number;
@@ -70,9 +79,9 @@ export interface MemberPaymentReport {
 }
 
 export const paymentService = {
-  getAll: async (page: number, pageSize: number): Promise<PagedResult<Payment>> => {
+  getAll: async (page: number, pageSize: number, filters: PaymentFilters = {}): Promise<PagedResult<Payment>> => {
     const response = await apiClient.get<PagedResult<Payment>>('/api/payments', {
-      params: { page, pageSize },
+      params: { page, pageSize, ...filters },
     });
     return response.data;
   },

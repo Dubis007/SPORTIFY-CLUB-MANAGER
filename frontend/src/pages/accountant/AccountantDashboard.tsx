@@ -35,6 +35,7 @@ import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
 import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
 import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
+import PaymentFiltersBar from '../../components/payments/PaymentFiltersBar';
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 import ChangePasswordForm from '../../components/profile/ChangePasswordForm';
@@ -62,7 +63,10 @@ export default function AccountantDashboard() {
     profile,
     options,
     loading,
+    loaded,
     error,
+    filters,
+    applyFilters,
     page,
     pageSize,
     totalCount,
@@ -89,7 +93,6 @@ export default function AccountantDashboard() {
   const [rejectingPayment, setRejectingPayment] = useState<Payment | null>(null);
   const [comentario, setComentario] = useState('');
   const { openDocument, viewerProps } = useDocumentViewer();
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDIENTE' | 'APROBADO' | 'RECHAZADO'>('ALL');
   const [ms2Report, setMs2Report] = useState<AnalyticalAggregateResponse | null>(null);
 
   const {
@@ -270,12 +273,7 @@ export default function AccountantDashboard() {
       minimumFractionDigits: 0,
     }).format(amount);
 
-  const filteredPayments =
-    statusFilter === 'ALL'
-      ? payments
-      : payments.filter((p) => p.estado === statusFilter);
-
-  if (loading && payments.length === 0) {
+  if (loading && !loaded) {
     return (
       <div className="space-y-4">
         <div className="h-20 bg-slate-900 border border-slate-800 rounded-xl animate-pulse" />
@@ -384,24 +382,8 @@ export default function AccountantDashboard() {
             </div>
           </div>
 
-          {/* Filtros rápidos */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {(['ALL', 'PENDIENTE', 'APROBADO', 'RECHAZADO'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    statusFilter === st
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
-                  }`}
-                >
-                  {st === 'ALL' ? 'Todos' : st}
-                </button>
-              ))}
-            </div>
+          <PaymentFiltersBar filters={filters} totalCount={totalCount} loading={loading} onApply={applyFilters} />
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={() => setTab('manual')}
@@ -427,14 +409,14 @@ export default function AccountantDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80 text-sm">
-                  {filteredPayments.length === 0 ? (
+                  {payments.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="p-10 text-center text-slate-400">
-                        No se encontraron transacciones para el filtro seleccionado.
+                        No hay pagos con estos filtros.
                       </td>
                     </tr>
                   ) : (
-                    filteredPayments.map((payment) => (
+                    payments.map((payment) => (
                       <tr
                         key={payment.id}
                         className="hover:bg-slate-800/40 transition-colors"

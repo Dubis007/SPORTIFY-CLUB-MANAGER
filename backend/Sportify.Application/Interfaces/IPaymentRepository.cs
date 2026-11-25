@@ -5,7 +5,7 @@ namespace Sportify.Application.Interfaces;
 
 public interface IPaymentRepository
 {
-    Task<(IReadOnlyList<Pago> Items, int Total)> GetPagedAsync(int skip, int take);
+    Task<(IReadOnlyList<Pago> Items, int Total)> GetPagedAsync(PaymentFilterDto filter);
     Task<PaymentSummaryDto> GetSummaryAsync();
     Task<Pago?> GetByIdAsync(int id);
     Task<Pago> CreateAsync(Pago pago);
