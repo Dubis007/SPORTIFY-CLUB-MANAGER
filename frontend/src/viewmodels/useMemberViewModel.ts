@@ -35,8 +35,8 @@ export const useMemberViewModel = () => {
     setBalanceError(result.failed ? BALANCE_ERROR_MESSAGE : null);
   };
 
-  const fetchAllData = async () => {
-    setLoading(true);
+  /** Sin volver a mostrar el portal en carga, que después de cada acción perdía la posición y el foco. */
+  const refresh = async () => {
     setError(null);
     try {
       const [prof, pay, act, saldo] = await Promise.all([
@@ -51,9 +51,20 @@ export const useMemberViewModel = () => {
       applyBalance(saldo);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al cargar datos del miembro.');
-    } finally {
-      setLoading(false);
     }
+  };
+
+  /** Devuelve null si el servidor aceptó la acción o el motivo del rechazo. Recarga en ambos casos: si falló porque ya se
+   *  había hecho en otro dispositivo, la pantalla queda al día. */
+  const runAndRefresh = async (action: () => Promise<unknown>, fallback: string): Promise<string | null> => {
+    let reason: string | null = null;
+    try {
+      await action();
+    } catch (err: unknown) {
+      reason = serverReason(err) ?? fallback;
+    }
+    await refresh();
+    return reason;
   };
 
   /** Devuelve null si el servidor la cambió o el motivo del rechazo, que se muestra en el mismo formulario. */
@@ -66,16 +77,11 @@ export const useMemberViewModel = () => {
     }
   };
 
-  const updateBirthDate = async (fechaNacimiento: string | null) => {
-    try {
-      await memberService.updateBirthDate(fechaNacimiento);
-      await fetchAllData();
-      return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'No se pudo actualizar la fecha de nacimiento.');
-      return false;
-    }
-  };
+  const updateBirthDate = (fechaNacimiento: string | null) =>
+    runAndRefresh(
+      () => memberService.updateBirthDate(fechaNacimiento),
+      'No se pudo actualizar la fecha de nacimiento. Revisa tu conexión e intenta de nuevo.'
+    );
 
   // Después de un pago cambian el historial y el saldo; se recargan sin volver a mostrar todo el portal en carga
   const refreshPayments = async () => {
@@ -126,37 +132,21 @@ export const useMemberViewModel = () => {
   };
 
   // Convocatoria a torneo: el personal convoca y el deportista decide. Aceptar la confirma; rechazar la cancela.
-  const respondToInvitation = async (inscripcionId: number, accept: boolean) => {
-    setError(null);
-    try {
-      if (accept) {
-        await memberService.acceptInvitation(inscripcionId);
-      } else {
-        await memberService.declineInvitation(inscripcionId);
-      }
-      await fetchAllData();
-      return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'No se pudo registrar tu respuesta a la convocatoria.');
-      return false;
-    }
-  };
+  const respondToInvitation = (inscripcionId: number, accept: boolean) =>
+    runAndRefresh(
+      () => (accept ? memberService.acceptInvitation(inscripcionId) : memberService.declineInvitation(inscripcionId)),
+      'No se pudo registrar tu respuesta. Revisa tu conexión e intenta de nuevo.'
+    );
 
   // Baja voluntaria: solo se informa éxito cuando el servidor confirmó el cambio de estado.
-  const cancelMembership = async (membresiaId: number) => {
-    setError(null);
-    try {
-      await memberService.cancelMembership(membresiaId);
-      await fetchAllData();
-      return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'No se pudo cancelar la membresía. Intenta de nuevo.');
-      return false;
-    }
-  };
+  const cancelMembership = (membresiaId: number) =>
+    runAndRefresh(
+      () => memberService.cancelMembership(membresiaId),
+      'No se pudo cancelar la membresía. Revisa tu conexión e intenta de nuevo.'
+    );
 
   useEffect(() => {
-    fetchAllData();
+    refresh().finally(() => setLoading(false));
   }, []);
 
   return {
@@ -175,6 +165,6 @@ export const useMemberViewModel = () => {
     getReceiptPreview,
     respondToInvitation,
     cancelMembership,
-    refresh: fetchAllData
+    refresh
   };
 };

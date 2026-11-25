@@ -287,12 +287,12 @@ describe('useMemberViewModel — portal del deportista', () => {
       payments: [],
     });
 
-    let ok = false;
+    let reason: string | null = 'sin respuesta';
     await act(async () => {
-      ok = await result.current.cancelMembership(1);
+      reason = await result.current.cancelMembership(1);
     });
 
-    expect(ok).toBe(true);
+    expect(reason).toBeNull();
     expect(memberService.cancelMembership).toHaveBeenCalledWith(1);
     expect(result.current.paymentsData.memberships[0].estado).toBe('SUSPENDIDA');
     expect(result.current.error).toBeNull();
@@ -306,14 +306,13 @@ describe('useMemberViewModel — portal del deportista', () => {
     const { result } = renderHook(() => useMemberViewModel());
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    let ok = true;
+    let reason: string | null = null;
     await act(async () => {
-      ok = await result.current.cancelMembership(1);
+      reason = await result.current.cancelMembership(1);
     });
 
-    expect(ok).toBe(false);
+    expect(reason).toBe('Solo se pueden cancelar membresías activas o pendientes.');
     expect(result.current.paymentsData.memberships[0].estado).toBe('ACTIVA');
-    expect(result.current.error).toBe('Solo se pueden cancelar membresías activas o pendientes.');
   });
 
   it('acepta una convocatoria propia y refresca las actividades', async () => {
@@ -328,12 +327,16 @@ describe('useMemberViewModel — portal del deportista', () => {
       competitions: [{ ...pendingInvitation, estadoInscripcion: 'CONFIRMADA' }],
     });
 
-    let ok = false;
+    let reason: string | null = 'sin respuesta';
+    const loadings: boolean[] = [];
     await act(async () => {
-      ok = await result.current.respondToInvitation(7, true);
+      reason = await result.current.respondToInvitation(7, true);
+      loadings.push(result.current.loading);
     });
 
-    expect(ok).toBe(true);
+    expect(reason).toBeNull();
+    // Sin volver a la pantalla de carga: ahí se perdían la posición y el foco
+    expect(loadings).toEqual([false]);
     expect(memberService.acceptInvitation).toHaveBeenCalledWith(7);
     expect(memberService.declineInvitation).not.toHaveBeenCalled();
     expect(result.current.activitiesData.competitions[0].estadoInscripcion).toBe('CONFIRMADA');
@@ -345,12 +348,12 @@ describe('useMemberViewModel — portal del deportista', () => {
     const { result } = renderHook(() => useMemberViewModel());
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    let ok = false;
+    let reason: string | null = 'sin respuesta';
     await act(async () => {
-      ok = await result.current.respondToInvitation(7, false);
+      reason = await result.current.respondToInvitation(7, false);
     });
 
-    expect(ok).toBe(true);
+    expect(reason).toBeNull();
     expect(memberService.declineInvitation).toHaveBeenCalledWith(7);
     expect(memberService.acceptInvitation).not.toHaveBeenCalled();
   });
@@ -366,13 +369,31 @@ describe('useMemberViewModel — portal del deportista', () => {
     const { result } = renderHook(() => useMemberViewModel());
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    let ok = true;
+    let reason: string | null = null;
     await act(async () => {
-      ok = await result.current.respondToInvitation(7, true);
+      reason = await result.current.respondToInvitation(7, true);
     });
 
-    expect(ok).toBe(false);
-    expect(result.current.error).toBe('Para aceptar la convocatoria necesitas una membresía activa (RN-03).');
+    expect(reason).toBe('Para aceptar la convocatoria necesitas una membresía activa (RN-03).');
     expect(result.current.activitiesData.competitions[0].estadoInscripcion).toBe('PENDIENTE');
+  });
+
+  it('si ya la había respondido en otro dispositivo, la lista queda al día', async () => {
+    vi.mocked(memberService.declineInvitation).mockRejectedValue({
+      response: { status: 400, data: { message: 'La convocatoria ya fue respondida y no admite cambios.' } },
+    });
+    const { result } = renderHook(() => useMemberViewModel());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    vi.mocked(memberService.getActivities).mockResolvedValue({
+      upcomingTrainings: [],
+      attendances: [],
+      competitions: [{ ...pendingInvitation, estadoInscripcion: 'CONFIRMADA' }],
+    });
+
+    await act(async () => {
+      await result.current.respondToInvitation(7, false);
+    });
+
+    expect(result.current.activitiesData.competitions[0].estadoInscripcion).toBe('CONFIRMADA');
   });
 });

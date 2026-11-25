@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -24,6 +24,9 @@ import {
   FileCheck,
 } from 'lucide-react';
 import { useMemberViewModel } from '../../viewmodels/useMemberViewModel';
+import { useRunOnce } from '../../viewmodels/useRunOnce';
+import FieldError from '../../components/common/FieldError';
+import FormError from '../../components/common/FormError';
 import { escapeSafeText } from '../../utils/xssSanitizer';
 import { formatCOP } from '../../utils/currency';
 import { describePayment } from '../../utils/paymentLabels';
@@ -68,7 +71,12 @@ export default function MemberDashboard() {
   const [docType, setDocType] = useState<'CC' | 'TI'>('CC');
   const [docNumber, setDocNumber] = useState('');
   const [savingDoc, setSavingDoc] = useState(false);
+  const [docError, setDocError] = useState('');
   const [savingBirthDate, setSavingBirthDate] = useState(false);
+  const [birthDateError, setBirthDateError] = useState('');
+  const { saving: responding, runOnce } = useRunOnce();
+  const [invitationError, setInvitationError] = useState<string | null>(null);
+  const invitationsHeading = useRef<HTMLHeadingElement>(null);
 
   const handleViewReceipt = async (pagoId: number) => {
     const file = await getReceiptPreview(pagoId);
@@ -92,14 +100,28 @@ export default function MemberDashboard() {
   const pendingInvitations = competitions.filter((c) => c.estadoInscripcion === 'PENDIENTE');
   const myCompetitions = competitions.filter((c) => c.estadoInscripcion !== 'PENDIENTE');
 
-  const handleAcceptInvitation = async (invitation: any) => {
-    const ok = await respondToInvitation(invitation.inscripcionId, true);
-    if (ok) {
-      toast.success(`Convocatoria aceptada: quedaste inscrito en ${invitation.nombre}.`);
-    } else {
-      toast.error('No se pudo aceptar la convocatoria.');
-    }
-  };
+  // La convocatoria respondida sale de la lista y con ella el botón que tenía el foco
+  const pendingCount = pendingInvitations.length;
+  const previousPendingCount = useRef(0);
+  useEffect(() => {
+    if (pendingCount < previousPendingCount.current) invitationsHeading.current?.focus();
+    previousPendingCount.current = pendingCount;
+  }, [pendingCount]);
+
+  const respond = (invitation: any, accept: boolean) =>
+    runOnce(async () => {
+      setInvitationError(null);
+      const motivo = await respondToInvitation(invitation.inscripcionId, accept);
+      if (motivo) {
+        setInvitationError(`${invitation.nombre}: ${motivo}`);
+      } else {
+        toast.success(
+          accept
+            ? `Convocatoria aceptada: quedaste inscrito en ${invitation.nombre}.`
+            : 'Convocatoria rechazada.'
+        );
+      }
+    });
 
   const handleDeclineInvitation = (invitation: any) => {
     requestConfirm({
@@ -109,12 +131,7 @@ export default function MemberDashboard() {
       cancelLabel: 'Volver',
       variant: 'warning',
       onConfirm: async () => {
-        const ok = await respondToInvitation(invitation.inscripcionId, false);
-        if (ok) {
-          toast.success('Convocatoria rechazada.');
-        } else {
-          toast.error('No se pudo rechazar la convocatoria.');
-        }
+        await respond(invitation, false);
       },
     });
   };
@@ -139,6 +156,7 @@ export default function MemberDashboard() {
       case 'ACTIVA':
       case 'APROBADO':
       case 'CONFIRMADA':
+      case 'PAGO':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
             <Check size={12} /> {estado}
@@ -216,8 +234,8 @@ export default function MemberDashboard() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
-          <AlertTriangle size={18} className="mr-2" /> {error}
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
+          <AlertTriangle size={18} className="mr-2 shrink-0" aria-hidden="true" /> {error}
         </div>
       )}
 
@@ -301,12 +319,9 @@ export default function MemberDashboard() {
                                 cancelLabel: 'Conservar membresía',
                                 variant: 'warning',
                                 onConfirm: async () => {
-                                  const ok = await cancelMembership(m.id);
-                                  if (ok) {
-                                    toast.success('Membresía cancelada correctamente.');
-                                  } else {
-                                    toast.error('No se pudo cancelar la membresía.');
-                                  }
+                                  const motivo = await cancelMembership(m.id);
+                                  if (motivo) toast.error(motivo);
+                                  else toast.success('Membresía cancelada correctamente.');
                                 },
                               })
                             }
@@ -389,13 +404,22 @@ export default function MemberDashboard() {
             data-testid="member-pending-invitations"
           >
             <div className="p-4 border-b border-slate-800 bg-slate-950/50">
-              <h2 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                <MailCheck size={17} className="text-amber-400" /> Convocatorias Pendientes
+              <h2
+                ref={invitationsHeading}
+                tabIndex={-1}
+                className="font-bold text-slate-100 text-sm flex items-center gap-2"
+              >
+                <MailCheck size={17} className="text-amber-400" aria-hidden="true" /> Convocatorias Pendientes
               </h2>
               <p className="text-xs text-slate-400 mt-1">
                 Tu entrenador o la administración te convocan a los torneos. Quedas inscrito solo cuando aceptas.
               </p>
             </div>
+            {invitationError && (
+              <div className="px-4 pt-4">
+                <FormError message={invitationError} />
+              </div>
+            )}
             {pendingInvitations.length === 0 ? (
               <p className="p-6 text-center text-slate-400 text-sm">
                 No tienes convocatorias pendientes por responder.
@@ -416,17 +440,19 @@ export default function MemberDashboard() {
                     <div className="flex gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleAcceptInvitation(c)}
+                        onClick={() => void respond(c, true)}
+                        aria-disabled={responding}
                         aria-label={`Aceptar convocatoria a ${c.nombre}`}
-                        className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                        className="px-3 py-2 bg-blue-600 hover:bg-blue-500 aria-disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <Check size={14} aria-hidden="true" /> Aceptar
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDeclineInvitation(c)}
+                        onClick={() => !responding && handleDeclineInvitation(c)}
+                        aria-disabled={responding}
                         aria-label={`Rechazar convocatoria a ${c.nombre}`}
-                        className="px-3 py-2 bg-slate-800 hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-800/60 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                        className="px-3 py-2 bg-slate-800 aria-disabled:opacity-50 hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-800/60 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <X size={14} aria-hidden="true" /> Rechazar
                       </button>
@@ -608,6 +634,7 @@ export default function MemberDashboard() {
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (!docNumber.trim()) return;
+                      setDocError('');
                       setSavingDoc(true);
                       try {
                         await profileService.updateDocument(docType, docNumber.trim());
@@ -615,7 +642,7 @@ export default function MemberDashboard() {
                         setDocNumber('');
                         await refresh();
                       } catch (err: any) {
-                        toast.error(
+                        setDocError(
                           err?.response?.data?.message || 'No se pudo actualizar el documento.'
                         );
                       } finally {
@@ -642,7 +669,8 @@ export default function MemberDashboard() {
                       type="text"
                       required
                       placeholder="Nuevo número CC o TI..."
-                      aria-describedby="member-doc-number-hint"
+                      aria-invalid={!!docError}
+                      aria-describedby={`member-doc-number-hint${docError ? ' member-doc-number-error' : ''}`}
                       {...documentNumberInputProps()}
                       value={docNumber}
                       onChange={(e) => setDocNumber(e.target.value)}
@@ -658,6 +686,9 @@ export default function MemberDashboard() {
                     <p id="member-doc-number-hint" className="basis-full text-[11px] text-slate-400">
                       {DOCUMENT_NUMBER_HINT}
                     </p>
+                    <div aria-live="polite" className="basis-full">
+                      <FieldError id="member-doc-number-error" message={docError} />
+                    </div>
                   </form>
                 </div>
 
@@ -666,10 +697,12 @@ export default function MemberDashboard() {
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const fecha = new FormData(e.currentTarget).get('fechaNacimiento');
+                    setBirthDateError('');
                     setSavingBirthDate(true);
-                    const ok = await updateBirthDate(fecha ? String(fecha) : null);
+                    const motivo = await updateBirthDate(fecha ? String(fecha) : null);
                     setSavingBirthDate(false);
-                    if (ok) toast.success('Fecha de cumpleaños actualizada en el calendario.');
+                    if (motivo) setBirthDateError(motivo);
+                    else toast.success('Fecha de cumpleaños actualizada en el calendario.');
                   }}
                   className="pt-2 border-t border-slate-800"
                 >
@@ -685,6 +718,8 @@ export default function MemberDashboard() {
                       name="fechaNacimiento"
                       type="date"
                       {...birthDateInputProps()}
+                      aria-invalid={!!birthDateError}
+                      aria-describedby={birthDateError ? 'member-birthdate-error' : undefined}
                       defaultValue={profile?.fechaNacimiento ? profile.fechaNacimiento.slice(0, 10) : ''}
                       className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-blue-500"
                     />
@@ -695,6 +730,9 @@ export default function MemberDashboard() {
                     >
                       {savingBirthDate ? 'Guardando...' : 'Guardar Fecha'}
                     </button>
+                  </div>
+                  <div aria-live="polite">
+                    <FieldError id="member-birthdate-error" message={birthDateError} />
                   </div>
                 </form>
               </div>

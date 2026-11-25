@@ -385,10 +385,9 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Solo se pueden cancelar membresías activas o pendientes.')).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith('Solo se pueden cancelar membresías activas o pendientes.');
     });
     expect(toast.success).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalled();
   });
 
   it('guarda la fecha de cumpleaños solo al pulsar el botón', async () => {
@@ -434,6 +433,35 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Convocatoria aceptada: quedaste inscrito en Copa Regional.');
     });
+  });
+
+  it('dice por qué no se pudo aceptar, en la página y no en un aviso que desaparece', async () => {
+    vi.mocked(memberService.acceptInvitation).mockRejectedValue({
+      response: { status: 400, data: { message: 'Para aceptar la convocatoria necesitas una membresía activa (RN-03).' } },
+    });
+    renderAt('actividades');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aceptar convocatoria a Copa Regional' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Copa Regional: Para aceptar la convocatoria necesitas una membresía activa (RN-03).'
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Aceptar convocatoria a Copa Regional' })).toBeInTheDocument();
+  });
+
+  it('con doble pulsación la acepta una vez y el foco pasa al título de la lista', async () => {
+    vi.mocked(memberService.acceptInvitation).mockResolvedValue({ id: 7, estado: 'CONFIRMADA' });
+    renderAt('actividades');
+    const accept = await screen.findByRole('button', { name: 'Aceptar convocatoria a Copa Regional' });
+    vi.mocked(memberService.getActivities).mockResolvedValue({ upcomingTrainings: [], attendances: [], competitions: [] });
+
+    fireEvent.click(accept);
+    fireEvent.click(accept);
+
+    expect(await screen.findByText('No tienes convocatorias pendientes por responder.')).toBeInTheDocument();
+    expect(memberService.acceptInvitation).toHaveBeenCalledOnce();
+    expect(screen.getByRole('heading', { name: 'Convocatorias Pendientes' })).toHaveFocus();
   });
 
   it('pide confirmación antes de rechazar una convocatoria', async () => {

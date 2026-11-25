@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { paymentService, type PaymentFilters } from '../services/api/paymentService';
 import type { Payment } from '../models';
 import { serverReason } from '../utils/apiError';
+import { useRunOnce } from './useRunOnce';
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -17,8 +18,8 @@ export const usePaymentList = () => {
   /** Solo la primera carga reemplaza la pantalla: al filtrar se conserva el formulario con lo escrito y el foco. */
   const [loaded, setLoaded] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState<boolean>(false);
-  const busy = useRef(false);
+  // Cada ingreso manual nace aprobado: dos envíos serían dos ingresos
+  const { saving, runOnce } = useRunOnce();
   const lastRequest = useRef(0);
 
   const fetchPayments = useCallback(async () => {
@@ -56,19 +57,6 @@ export const usePaymentList = () => {
   const changePageSize = (size: number) => {
     setPageSize(size);
     setPage(1);
-  };
-
-  /** Un doble clic envía dos veces antes de que el botón se desactive, y cada ingreso manual nace aprobado. */
-  const runOnce = async <T,>(action: () => Promise<T>): Promise<T | null> => {
-    if (busy.current) return null;
-    busy.current = true;
-    setSaving(true);
-    try {
-      return await action();
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
   };
 
   /** El pago revisado se queda a la vista con su estado nuevo aunque ya no cumpla el filtro. */
