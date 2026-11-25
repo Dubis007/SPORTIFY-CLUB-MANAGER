@@ -1,8 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 using Moq;
 using Sportify.Application.DTOs.Locations;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Security;
 
 namespace Sportify.Tests.Services;
 
@@ -32,6 +34,59 @@ public class LocationServiceTests
         Assert.Equal(3, created.Id);
         Assert.Equal("Complejo Deportivo Occidente", created.Nombre);
         Assert.True(created.Activo);
+    }
+
+    private static SaveLocationDto SedeValida() => new()
+    {
+        Nombre = "Complejo Deportivo Occidente",
+        Ciudad = "Bogotá",
+        Direccion = "Av. Boyacá #72-10",
+        Telefono = "3001234567"
+    };
+
+    [Fact]
+    public void DatosDeLaSede_TienenLimites()
+    {
+        static bool Valido(SaveLocationDto dto) => Validator.TryValidateObject(dto, new ValidationContext(dto), null, true);
+        static SaveLocationDto Con(Action<SaveLocationDto> cambio)
+        {
+            var dto = SedeValida();
+            cambio(dto);
+            return dto;
+        }
+
+        Assert.True(Valido(SedeValida()));
+        Assert.True(Valido(Con(d => d.Telefono = null)));
+        Assert.False(Valido(Con(d => d.Nombre = "")));
+        Assert.False(Valido(Con(d => d.Nombre = new string('n', 151))));
+        Assert.False(Valido(Con(d => d.Direccion = "")));
+        Assert.False(Valido(Con(d => d.Direccion = new string('d', 151))));
+        Assert.False(Valido(Con(d => d.Ciudad = "")));
+        Assert.False(Valido(Con(d => d.Ciudad = new string('c', 101))));
+        Assert.False(Valido(Con(d => d.Telefono = new string('3', 31))));
+
+        // La dirección más larga cabe cifrada en la columna (500)
+        Assert.True(AesSensitiveDataProtector.EncryptStatic(new string('ñ', 150)).Length <= 500);
+    }
+
+    [Fact]
+    public async Task LosTextosDeLaSede_SeLimpianYSeRechazanLosScripts()
+    {
+        var sede = new Sede { Id = 2 };
+        var mockRepo = new Mock<ILocationRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(sede);
+        var service = new LocationService(mockRepo.Object);
+
+        var dto = SedeValida();
+        dto.Nombre = "  Sede <b>Norte</b> ";
+        dto.Telefono = "   ";
+        await service.UpdateAsync(2, dto);
+        Assert.Equal("Sede Norte", sede.Nombre);
+        Assert.Null(sede.Telefono);
+
+        dto.Direccion = "<script>alert(1)</script>";
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(dto));
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<Sede>()), Times.Never);
     }
 
     [Fact]

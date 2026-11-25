@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Sportify.Application.DTOs.Locations;
 
 public class LocationDto
@@ -15,9 +17,21 @@ public class LocationDto
 
 public class SaveLocationDto
 {
+    [Required(ErrorMessage = "El nombre de la sede es obligatorio")]
+    [MaxLength(150, ErrorMessage = "El nombre no puede superar los 150 caracteres")]
     public string Nombre { get; set; } = string.Empty;
+
+    // La dirección y el teléfono se guardan cifrados en 500 caracteres: unos más largos se recortaban y ya no se podían leer
+    [Required(ErrorMessage = "La dirección es obligatoria")]
+    [MaxLength(150, ErrorMessage = "La dirección no puede superar los 150 caracteres")]
     public string Direccion { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "La ciudad es obligatoria")]
+    [MaxLength(100, ErrorMessage = "La ciudad no puede superar los 100 caracteres")]
     public string Ciudad { get; set; } = string.Empty;
+
+    [MaxLength(30, ErrorMessage = "El teléfono no puede superar los 30 caracteres")]
     public string? Telefono { get; set; }
+
     public bool Activo { get; set; } = true;
 }

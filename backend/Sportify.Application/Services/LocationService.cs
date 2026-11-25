@@ -1,5 +1,6 @@
 using Sportify.Application.DTOs.Locations;
 using Sportify.Application.Interfaces;
+using Sportify.Application.Security;
 using Sportify.Domain.Entities;
 
 namespace Sportify.Application.Services;
@@ -20,15 +21,8 @@ public class LocationService : ILocationService
 
     public async Task<LocationDto> CreateAsync(SaveLocationDto dto)
     {
-        var sede = new Sede
-        {
-            Nombre = dto.Nombre,
-            Direccion = dto.Direccion,
-            Ciudad = dto.Ciudad,
-            Telefono = dto.Telefono,
-            Activo = dto.Activo,
-            CreadoEn = DateTime.UtcNow
-        };
+        var sede = new Sede { CreadoEn = DateTime.UtcNow };
+        Apply(sede, dto);
 
         var saved = await _repository.AddAsync(sede);
         return MapToDto(saved);
@@ -39,11 +33,7 @@ public class LocationService : ILocationService
         var sede = await _repository.GetByIdAsync(id);
         if (sede == null) return null;
 
-        sede.Nombre = dto.Nombre;
-        sede.Direccion = dto.Direccion;
-        sede.Ciudad = dto.Ciudad;
-        sede.Telefono = dto.Telefono;
-        sede.Activo = dto.Activo;
+        Apply(sede, dto);
 
         await _repository.UpdateAsync(sede);
         return MapToDto(sede);
@@ -57,6 +47,15 @@ public class LocationService : ILocationService
         sede.Activo = false;
         await _repository.UpdateAsync(sede);
         return true;
+    }
+
+    private static void Apply(Sede sede, SaveLocationDto dto)
+    {
+        sede.Nombre = XssSanitizer.ValidateAndSanitize(dto.Nombre, nameof(dto.Nombre));
+        sede.Direccion = XssSanitizer.ValidateAndSanitize(dto.Direccion, nameof(dto.Direccion));
+        sede.Ciudad = XssSanitizer.ValidateAndSanitize(dto.Ciudad, nameof(dto.Ciudad));
+        sede.Telefono = XssSanitizer.ValidateAndSanitizeOptional(dto.Telefono, nameof(dto.Telefono));
+        sede.Activo = dto.Activo;
     }
 
     private static LocationDto MapToDto(Sede s) => new()
