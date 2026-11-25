@@ -64,12 +64,41 @@ public class AuthServiceTests
 
         var service = new AuthService(mockUsers.Object, mockJwt.Object);
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.LoginAsync(new LoginDto
-            {
-                Correo = "inactivo@sportify.com",
-                Contrasena = "Sportify2026!"
-            }));
+        async Task<string> Entrar(string correo, string clave) =>
+            (await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                service.LoginAsync(new LoginDto { Correo = correo, Contrasena = clave }))).Message;
+
+        Assert.Contains("desactivada", await Entrar("inactivo@sportify.com", "Sportify2026!"));
+
+        // Sin la contraseña se responde igual que a un correo sin cuenta
+        Assert.Equal(
+            await Entrar("nadie@sportify.com", "OtraClave2026!"),
+            await Entrar("inactivo@sportify.com", "OtraClave2026!"));
+        mockJwt.Verify(j => j.GenerateToken(It.IsAny<Usuario>(), It.IsAny<string>(), It.IsAny<DateTime>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task LoginAsync_CorreoSinCuenta_TardaLoMismoQueUnaContrasenaMala()
+    {
+        var user = new Usuario { Id = 4, Correo = "miembro@sportify.com", ContrasenaHash = BCrypt.Net.BCrypt.HashPassword("Sportify2026!"), Activo = true };
+        var mockUsers = new Mock<IUserRepository>();
+        mockUsers.Setup(r => r.GetByEmailAsync("miembro@sportify.com")).ReturnsAsync(user);
+        var service = new AuthService(mockUsers.Object, Mock.Of<IJwtTokenService>());
+
+        async Task<TimeSpan> Medir(string correo)
+        {
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                service.LoginAsync(new LoginDto { Correo = correo, Contrasena = "OtraClave2026!" }));
+            return reloj.Elapsed;
+        }
+
+        await Medir("nadie@sportify.com"); // La primera incluye preparar el hash
+        var conCuenta = await Medir("miembro@sportify.com");
+        var sinCuenta = await Medir("nadie@sportify.com");
+
+        // Margen amplio: antes era veinte veces más rápido
+        Assert.True(sinCuenta > conCuenta / 4, $"sin cuenta {sinCuenta.TotalMilliseconds} ms, con cuenta {conCuenta.TotalMilliseconds} ms");
     }
 
     [Fact]

@@ -15,6 +15,9 @@ public class AuthService : IAuthService
     /// <summary>Tiempo máximo de una sesión que se va renovando. Después hay que volver a escribir la contraseña.</summary>
     public const int MaxSessionHours = 12;
 
+    /// <summary>De una contraseña que nadie usa: comprobarla tarda lo mismo que la de una cuenta.</summary>
+    private static readonly string UnknownAccountHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString());
+
     private readonly IUserRepository _userRepository;
     private readonly IJwtTokenService _jwtTokenService;
 
@@ -30,10 +33,11 @@ public class AuthService : IAuthService
         var usuario = await _userRepository.GetByEmailAsync(dto.Correo);
 
         if (usuario is null)
+        {
+            // Sin esto la respuesta llegaba 100 ms antes y se podía saber qué correos tienen cuenta
+            BCrypt.Net.BCrypt.Verify(dto.Contrasena, UnknownAccountHash);
             throw new UnauthorizedAccessException("Credenciales inválidas");
-
-        if (!usuario.Activo)
-            throw new UnauthorizedAccessException("La cuenta se encuentra desactivada");
+        }
 
         var now = DateTime.UtcNow;
 
@@ -66,6 +70,10 @@ public class AuthService : IAuthService
             await _userRepository.UpdateAsync(usuario);
             throw new UnauthorizedAccessException("Credenciales inválidas");
         }
+
+        // Solo se le dice a quien sabe la contraseña
+        if (!usuario.Activo)
+            throw new UnauthorizedAccessException("La cuenta se encuentra desactivada");
 
         // Restablecer contador tras inicio de sesión exitoso
         if (usuario.IntentosFallidos > 0 || usuario.BloqueadoHasta.HasValue)
