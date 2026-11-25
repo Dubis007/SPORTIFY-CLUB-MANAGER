@@ -58,14 +58,19 @@ export default function RegistrationsPage() {
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
-  const handleDelete = (id: number) => {
+  const athleteOf = (r: Registration) => r.usuarioNombre || `Deportista #${r.usuarioId}`;
+  const competitionOf = (r: Registration) => r.competenciaNombre || `Competencia #${r.competenciaId}`;
+
+  const handleDelete = (r: Registration) => {
     requestConfirm({
       title: 'Eliminar inscripción',
-      description: '¿Deseas retirar esta inscripción de la competencia seleccionada?',
+      description: `¿Deseas retirar a ${athleteOf(r)} de ${competitionOf(r)}?${
+        r.tieneEvaluacion ? ' También se elimina su observación técnica, y no se puede recuperar.' : ''
+      }`,
       confirmLabel: 'Sí, eliminar',
       variant: 'danger',
       onConfirm: async () => {
-        const ok = await deleteRegistration(id);
+        const ok = await deleteRegistration(r.id);
         if (ok !== false) toast.success('Inscripción eliminada.');
       },
     });
@@ -173,11 +178,11 @@ export default function RegistrationsPage() {
                     <tr key={r.id} className="hover:bg-slate-800/40 transition-colors">
                       <td className="px-5 py-4">
                         <div className="font-semibold text-slate-100">
-                          {r.usuarioNombre || `Deportista #${r.usuarioId}`}
+                          {athleteOf(r)}
                         </div>
                       </td>
                       <td className="px-5 py-4 text-slate-300 font-medium">
-                        {r.competenciaNombre || `Competencia #${r.competenciaId}`}
+                        {competitionOf(r)}
                       </td>
                       <td className="px-5 py-4 text-xs text-slate-400">
                         {new Date(r.fechaInscripcion).toLocaleDateString('es-CO')}
@@ -197,14 +202,16 @@ export default function RegistrationsPage() {
                           onClick={() => handleEdit(r)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
                           title="Cambiar estado"
+                          aria-label={`Estado de la inscripción de ${athleteOf(r)} a ${competitionOf(r)}`}
                         >
                           <Edit2 size={13} /> Estado
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(r.id)}
+                          onClick={() => handleDelete(r)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-colors"
                           title="Eliminar inscripción"
+                          aria-label={`Eliminar inscripción de ${athleteOf(r)} a ${competitionOf(r)}`}
                         >
                           <Trash2 size={13} />
                         </button>

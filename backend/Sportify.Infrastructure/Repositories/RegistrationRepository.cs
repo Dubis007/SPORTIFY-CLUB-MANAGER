@@ -30,7 +30,8 @@ public class RegistrationRepository : IRegistrationRepository
                 Estado = i.Estado,
                 FechaInscripcion = i.FechaInscripcion,
                 UsuarioNombre = i.Usuario.Nombre + " " + i.Usuario.Apellido,
-                CompetenciaNombre = i.Competencia.Nombre
+                CompetenciaNombre = i.Competencia.Nombre,
+                TieneEvaluacion = i.Evaluacion != null
             })
             .ToListAsync();
     }

@@ -12,6 +12,9 @@ public class RegistrationDto
     public DateTime FechaInscripcion { get; set; }
     public string? UsuarioNombre { get; set; }
     public string? CompetenciaNombre { get; set; }
+
+    /// <summary>Al eliminar la inscripción también se elimina su observación técnica: la pantalla lo advierte.</summary>
+    public bool TieneEvaluacion { get; set; }
 }
 
 public class SaveRegistrationDto

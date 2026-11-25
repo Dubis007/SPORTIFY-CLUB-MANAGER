@@ -85,14 +85,14 @@ export default function CompetitionsPage() {
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (comp: Competition) => {
     requestConfirm({
       title: 'Eliminar competencia',
-      description: '¿Deseas eliminar esta competencia del calendario oficial del club?',
+      description: `¿Deseas eliminar ${comp.nombre} del calendario oficial del club? Sus inscripciones y observaciones dejan de verse.`,
       confirmLabel: 'Sí, eliminar',
       variant: 'danger',
       onConfirm: async () => {
-        const ok = await deleteCompetition(id);
+        const ok = await deleteCompetition(comp.id);
         if (ok !== false) toast.success('Competencia eliminada.');
       },
     });
@@ -252,12 +252,13 @@ export default function CompetitionsPage() {
                             onClick={() => handleEdit(comp)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
                             title="Editar competencia"
+                            aria-label={`Editar competencia ${comp.nombre}`}
                           >
                             <Edit2 size={13} /> Editar
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(comp.id)}
+                            onClick={() => handleDelete(comp)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-colors"
                             aria-label={`Eliminar competencia ${comp.nombre}`}
                             title="Eliminar competencia"

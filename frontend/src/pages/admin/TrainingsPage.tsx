@@ -363,14 +363,16 @@ export default function TrainingsPage() {
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (training: Training) => {
     requestConfirm({
       title: 'Eliminar entrenamiento',
-      description: '¿Deseas eliminar esta sesión de entrenamiento programada?',
+      description: `¿Deseas eliminar la sesión ${training.titulo} del ${new Date(training.fechaHora).toLocaleDateString(
+        'es-CO'
+      )}? Si ya tenía asistencia, deja de contar en la liquidación.`,
       confirmLabel: 'Sí, eliminar',
       variant: 'danger',
       onConfirm: async () => {
-        const ok = await deleteTraining(id);
+        const ok = await deleteTraining(training.id);
         if (ok) toast.success('Sesión eliminada.');
       },
     });
@@ -428,8 +430,7 @@ export default function TrainingsPage() {
   const handleCloseTraining = (training: Training) => {
     requestConfirm({
       title: 'Cerrar sesión de entrenamiento',
-      description:
-        'Una vez cerrada la sesión, el registro de asistencia quedará bloqueado para edición.',
+      description: `Una vez cerrada la sesión ${training.titulo}, el registro de asistencia quedará bloqueado para edición.`,
       confirmLabel: 'Cerrar sesión',
       variant: 'warning',
       onConfirm: async () => {
@@ -755,6 +756,7 @@ export default function TrainingsPage() {
                             <button
                               type="button"
                               onClick={() => openAttendance(t)}
+                              aria-label={`Asistencia de la sesión ${t.titulo}`}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors"
                             >
                               <ClipboardCheck size={14} /> Asistencia
@@ -781,7 +783,7 @@ export default function TrainingsPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDelete(t.id)}
+                              onClick={() => handleDelete(t)}
                               className="p-2 text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 rounded-lg transition-colors"
                               title="Eliminar sesión"
                               aria-label={`Eliminar sesión ${t.titulo}`}

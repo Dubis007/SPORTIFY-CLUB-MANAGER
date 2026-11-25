@@ -92,14 +92,18 @@ export default function EvaluationsPage() {
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
-  const handleDelete = (id: number) => {
+  const athleteOf = (e: Evaluation) => e.usuarioNombre || `la inscripción #${e.inscripcionId}`;
+
+  const handleDelete = (evaluation: Evaluation) => {
     requestConfirm({
       title: 'Eliminar observación técnica',
-      description: '¿Deseas eliminar definitivamente este registro de evaluación deportiva?',
+      description: `¿Deseas eliminar definitivamente la observación de ${athleteOf(evaluation)}${
+        evaluation.competenciaNombre ? ` en ${evaluation.competenciaNombre}` : ''
+      }?`,
       confirmLabel: 'Sí, eliminar',
       variant: 'danger',
       onConfirm: async () => {
-        const ok = await deleteEvaluation(id);
+        const ok = await deleteEvaluation(evaluation.id);
         if (ok !== false) toast.success('Observación eliminada.');
       },
     });
@@ -274,14 +278,15 @@ export default function EvaluationsPage() {
                           onClick={() => handleEdit(e)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
                           title="Editar observación"
+                          aria-label={`Editar observación de ${athleteOf(e)}`}
                         >
                           <Edit2 size={13} /> Editar
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(e.id)}
+                          onClick={() => handleDelete(e)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition-colors"
-                          aria-label={`Eliminar observación de ${e.usuarioNombre || `la inscripción #${e.inscripcionId}`}`}
+                          aria-label={`Eliminar observación de ${athleteOf(e)}`}
                           title="Eliminar observación"
                         >
                           <Trash2 size={13} />

@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePlansViewModel } from '../../viewmodels/usePlansViewModel';
+import type { PlanDto } from '../../services/api/planService';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
@@ -71,15 +72,14 @@ export default function PlansPage() {
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (plan: PlanDto) => {
     requestConfirm({
       title: 'Desactivar plan de membresía',
-      description:
-        '¿Deseas desactivar este plan? Los deportistas que ya lo tienen activo conservarán su vigencia actual.',
+      description: `¿Deseas desactivar ${plan.nombre}? Los deportistas que ya lo tienen activo conservarán su vigencia actual.`,
       confirmLabel: 'Desactivar plan',
       variant: 'warning',
       onConfirm: async () => {
-        const ok = await deletePlan(id);
+        const ok = await deletePlan(plan.id);
         if (ok !== false) toast.success('Plan desactivado.');
       },
     });
@@ -174,6 +174,7 @@ export default function PlansPage() {
                 <button
                   type="button"
                   onClick={() => openEditModal(plan)}
+                  aria-label={`Editar ${plan.nombre}`}
                   className="flex-1 inline-flex justify-center items-center gap-1.5 py-2 text-xs text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl font-semibold transition-colors"
                 >
                   <Edit2 size={14} /> Editar
@@ -181,7 +182,8 @@ export default function PlansPage() {
                 {plan.activo && (
                   <button
                     type="button"
-                    onClick={() => handleDelete(plan.id)}
+                    onClick={() => handleDelete(plan)}
+                    aria-label={`Desactivar ${plan.nombre}`}
                     className="flex-1 inline-flex justify-center items-center gap-1.5 py-2 text-xs text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 rounded-xl font-semibold transition-colors"
                   >
                     <Trash2 size={14} /> Desactivar

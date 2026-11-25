@@ -182,14 +182,15 @@ export default function UsersPage() {
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
-  const handleStatusToggle = (id: number, currentStatus: boolean) => {
+  const handleStatusToggle = (user: User) => {
+    const currentStatus = user.activo;
     requestConfirm({
       title: currentStatus ? 'Desactivar usuario' : 'Reactivar usuario',
-      description: `¿Deseas ${currentStatus ? 'desactivar' : 'activar'} el acceso de esta cuenta en el club?`,
+      description: `¿Deseas ${currentStatus ? 'desactivar' : 'activar'} el acceso de ${user.nombre} ${user.apellido} al club?`,
       confirmLabel: currentStatus ? 'Desactivar' : 'Activar',
       variant: currentStatus ? 'warning' : 'primary',
       onConfirm: async () => {
-        const success = await toggleUserStatus(id, currentStatus);
+        const success = await toggleUserStatus(user.id, currentStatus);
         if (success) {
           toast.success(currentStatus ? 'Cuenta desactivada.' : 'Cuenta activada.');
         }
@@ -820,7 +821,7 @@ export default function UsersPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleStatusToggle(user.id, user.activo)}
+                                onClick={() => handleStatusToggle(user)}
                                 className={`p-2 rounded-lg transition-colors ${
                                   user.activo
                                     ? 'text-rose-400 hover:bg-rose-500/15'

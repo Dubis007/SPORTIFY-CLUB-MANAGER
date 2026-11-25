@@ -80,6 +80,25 @@ describe('RegistrationsPage — convocatoria de deportistas a torneos', () => {
     });
   });
 
+  it('al eliminar dice a quién retira y advierte si se pierde su observación', async () => {
+    const registration = { competenciaId: 9, competenciaNombre: 'Copa Regional', estado: 'CONFIRMADA', fechaInscripcion: '2026-11-11T10:00:00' };
+    vi.mocked(registrationService.getAll).mockResolvedValue([
+      { ...registration, id: 1, usuarioId: 4, usuarioNombre: 'Mario Miembro', tieneEvaluacion: true },
+      { ...registration, id: 2, usuarioId: 5, usuarioNombre: 'Laura Prueba', tieneEvaluacion: false },
+    ]);
+    render(<RegistrationsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar inscripción de Mario Miembro a Copa Regional' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      '¿Deseas retirar a Mario Miembro de Copa Regional? También se elimina su observación técnica'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar inscripción de Laura Prueba a Copa Regional' }));
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('observación');
+    expect(registrationService.delete).not.toHaveBeenCalled();
+  });
+
   it('permite al personal corregir el estado de una inscripción existente', async () => {
     render(<RegistrationsPage />);
     await screen.findByText('Mario Miembro');

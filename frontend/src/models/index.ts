@@ -336,6 +336,7 @@ export interface Registration {
   estado: string; // PENDIENTE | CONFIRMADA | PAGO | CANCELADA
   usuarioNombre?: string;
   competenciaNombre?: string;
+  tieneEvaluacion?: boolean;
 }
 
 export interface PresetObservation {

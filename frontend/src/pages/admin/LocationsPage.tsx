@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLocationsViewModel } from '../../viewmodels/useLocationsViewModel';
+import type { LocationDto } from '../../services/api/locationService';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
@@ -77,14 +78,14 @@ export default function LocationsPage() {
 
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (location: LocationDto) => {
     requestConfirm({
       title: 'Desactivar sede deportiva',
-      description: '¿Deseas desactivar operativamente esta sede del club?',
+      description: `¿Deseas desactivar operativamente la sede ${location.nombre}?`,
       confirmLabel: 'Desactivar sede',
       variant: 'warning',
       onConfirm: async () => {
-        const ok = await deleteLocation(id);
+        const ok = await deleteLocation(location.id);
         if (ok !== false) toast.success('Sede desactivada.');
       },
     });
@@ -190,6 +191,7 @@ export default function LocationsPage() {
                 <button
                   type="button"
                   onClick={() => openEditModal(loc)}
+                  aria-label={`Editar sede ${loc.nombre}`}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"
                 >
                   <Edit2 size={13} /> Editar
@@ -197,7 +199,8 @@ export default function LocationsPage() {
                 {loc.activo && (
                   <button
                     type="button"
-                    onClick={() => handleDelete(loc.id)}
+                    onClick={() => handleDelete(loc)}
+                    aria-label={`Desactivar sede ${loc.nombre}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 rounded-lg transition-colors"
                   >
                     <Trash2 size={13} /> Desactivar
