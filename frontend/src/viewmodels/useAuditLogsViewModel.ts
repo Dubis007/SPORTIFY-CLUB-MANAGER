@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { auditLogService } from '../services/api/auditLogService';
 import { AuditLogItem } from '../models';
 
@@ -18,7 +18,10 @@ export const useAuditLogsViewModel = () => {
   const [totalCount, setTotalCount] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(0);
 
+  const lastRequest = useRef(0);
+
   const fetchLogs = useCallback(async () => {
+    const request = ++lastRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -31,13 +34,16 @@ export const useAuditLogsViewModel = () => {
         page,
         pageSize,
       });
+      // Al escribir un filtro, la respuesta de una letra puede llegar después que la de la siguiente
+      if (request !== lastRequest.current) return;
       setLogs(result.items ?? []);
       setTotalCount(result.totalCount ?? 0);
       setTotalPages(result.totalPages ?? 1);
     } catch (err: any) {
+      if (request !== lastRequest.current) return;
       setError(err.response?.data?.message || 'No fue posible cargar el log global de auditoría.');
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
   }, [rolFilter, accionFilter, entidadFilter, desdeFilter, hastaFilter, page, pageSize]);
 

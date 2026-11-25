@@ -22,6 +22,9 @@ public sealed class GlobalAuditMiddleware
     /// <summary>Rol del usuario que acaba de iniciar sesión.</summary>
     public const string LoginRoleItemKey = "Audit:LoginRole";
 
+    /// <summary>Acción que la ruta sola no dice, como si un cambio de estado activó o desactivó la cuenta.</summary>
+    public const string ActionItemKey = "Audit:Action";
+
     // Largos de las columnas de AuditLogs: un valor más largo haría fallar el INSERT y se perdería el registro
     private const int MaxUserLength = 200;
     private const int MaxPathLength = 300;
@@ -95,6 +98,8 @@ public sealed class GlobalAuditMiddleware
 
             email = Truncate(email, MaxUserLength);
             var (accion, entidad, entidadId) = ClassifyOperation(method, path, statusCode);
+            if (context.Items.TryGetValue(ActionItemKey, out var explicitAction) && explicitAction is string actionName)
+                accion = actionName;
 
             await auditLogService.RecordAsync(new CreateAuditLogDto
             {

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Rules;
@@ -141,6 +142,7 @@ public class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SetStatus(int id, [FromBody] bool activo)
     {
+        HttpContext.Items[GlobalAuditMiddleware.ActionItemKey] = activo ? "ACTIVATE" : "DEACTIVATE";
         await _userService.SetStatusAsync(id, activo);
         return NoContent();
     }

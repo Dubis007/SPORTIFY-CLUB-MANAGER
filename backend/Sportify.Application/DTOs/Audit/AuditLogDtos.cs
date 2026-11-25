@@ -26,8 +26,8 @@ public class AuditLogFilterDto : PaginationParams
     public int? UsuarioId { get; set; }
     public string? Accion { get; set; }
     public string? Entidad { get; set; }
-    public DateTime? Desde { get; set; }
-    public DateTime? Hasta { get; set; }
+    public DateOnly? Desde { get; set; }
+    public DateOnly? Hasta { get; set; }
 }
 
 public class CreateAuditLogDto

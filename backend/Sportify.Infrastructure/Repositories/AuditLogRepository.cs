@@ -23,8 +23,22 @@ public class AuditLogRepository : IAuditLogRepository
 
     public async Task<(IReadOnlyList<AuditLog> Items, int Total)> GetPagedAsync(AuditLogFilterDto filter)
     {
-        var query = _context.AuditLogs.AsNoTracking().AsQueryable();
+        var query = ApplyFilter(_context.AuditLogs.AsNoTracking(), filter);
 
+        var total = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(a => a.FechaHoraColombia)
+            .ThenByDescending(a => a.Id)
+            .Skip(filter.Skip)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (items, total);
+    }
+
+    public static IQueryable<AuditLog> ApplyFilter(IQueryable<AuditLog> query, AuditLogFilterDto filter)
+    {
         if (!string.IsNullOrWhiteSpace(filter.Rol))
         {
             var rol = filter.Rol.Trim().ToUpperInvariant();
@@ -39,7 +53,7 @@ public class AuditLogRepository : IAuditLogRepository
         if (!string.IsNullOrWhiteSpace(filter.Accion))
         {
             var accion = filter.Accion.Trim().ToUpperInvariant();
-            query = query.Where(a => a.Accion == accion);
+            query = query.Where(a => a.Accion.Contains(accion));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Entidad))
@@ -50,23 +64,17 @@ public class AuditLogRepository : IAuditLogRepository
 
         if (filter.Desde.HasValue)
         {
-            query = query.Where(a => a.FechaHoraColombia >= filter.Desde.Value);
+            var desde = filter.Desde.Value.ToDateTime(TimeOnly.MinValue);
+            query = query.Where(a => a.FechaHoraColombia >= desde);
         }
 
-        if (filter.Hasta.HasValue)
+        // El día final va completo: antes "hasta hoy" dejaba por fuera todo lo de hoy
+        if (filter.Hasta.HasValue && filter.Hasta.Value < DateOnly.MaxValue)
         {
-            query = query.Where(a => a.FechaHoraColombia <= filter.Hasta.Value);
+            var siguiente = filter.Hasta.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            query = query.Where(a => a.FechaHoraColombia < siguiente);
         }
 
-        var total = await query.CountAsync();
-
-        var items = await query
-            .OrderByDescending(a => a.FechaHoraColombia)
-            .ThenByDescending(a => a.Id)
-            .Skip(filter.Skip)
-            .Take(filter.PageSize)
-            .ToListAsync();
-
-        return (items, total);
+        return query;
     }
 }

@@ -56,6 +56,25 @@ public class GlobalAuditMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_DistingueLaActivacionDeLaDesactivacion()
+    {
+        var (audit, saved) = BuildAudit();
+        var middleware = new GlobalAuditMiddleware(ctx =>
+        {
+            ctx.Items[GlobalAuditMiddleware.ActionItemKey] = "DEACTIVATE";
+            ctx.Response.StatusCode = StatusCodes.Status204NoContent;
+            return Task.CompletedTask;
+        }, NullLogger<GlobalAuditMiddleware>.Instance);
+
+        await middleware.InvokeAsync(BuildContext("PATCH", "/api/users/12/status"), audit.Object);
+
+        var log = Assert.Single(saved);
+        Assert.Equal("DEACTIVATE", log.Accion);
+        Assert.Equal("users", log.Entidad);
+        Assert.Equal("12", log.EntidadId);
+    }
+
+    [Fact]
     public async Task InvokeAsync_LoginExitoso_GuardaQuienInicioSesion()
     {
         var (audit, saved) = BuildAudit();

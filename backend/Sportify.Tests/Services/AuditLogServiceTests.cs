@@ -7,6 +7,7 @@ using Sportify.Application.DTOs.Audit;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Repositories;
 
 namespace Sportify.Tests.Services;
 
@@ -57,6 +58,25 @@ public class AuditLogServiceTests
         bool expected)
     {
         Assert.Equal(expected, GlobalAuditMiddleware.ShouldAudit(method, path));
+    }
+
+    [Fact]
+    public void Filtro_ElDiaFinalVaCompletoYLaAccionSeBuscaPorUnaParte()
+    {
+        AuditLog[] logs =
+        [
+            new() { Id = 1, Accion = "LOGIN", FechaHoraColombia = new DateTime(2026, 11, 24, 23, 59, 59) },
+            new() { Id = 2, Accion = "LOGIN_FAILED", FechaHoraColombia = new DateTime(2026, 11, 25, 0, 0, 0) },
+            new() { Id = 3, Accion = "DEACTIVATE", FechaHoraColombia = new DateTime(2026, 11, 25, 23, 59, 59) },
+            new() { Id = 4, Accion = "LOGIN", FechaHoraColombia = new DateTime(2026, 11, 26, 0, 0, 0) },
+        ];
+        int[] Filtrar(AuditLogFilterDto filtro) =>
+            AuditLogRepository.ApplyFilter(logs.AsQueryable(), filtro).Select(l => l.Id).ToArray();
+
+        var hoy = new DateOnly(2026, 11, 25);
+        Assert.Equal([2, 3], Filtrar(new AuditLogFilterDto { Desde = hoy, Hasta = hoy }));
+        Assert.Equal([1, 2, 4], Filtrar(new AuditLogFilterDto { Accion = " login " }));
+        Assert.Equal([1, 2, 3, 4], Filtrar(new AuditLogFilterDto { Hasta = DateOnly.MaxValue }));
     }
 
     [Fact]

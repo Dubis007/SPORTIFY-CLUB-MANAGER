@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AuditLogsPage from './AuditLogsPage';
 import { auditLogService } from '../../services/api/auditLogService';
@@ -76,5 +76,31 @@ describe('AuditLogsPage — Log Global de Acciones por Rol (Exclusivo ADMIN)', (
         expect.objectContaining({ rol: 'ENTRENADOR', page: 1 })
       );
     });
+  });
+
+  it('una respuesta atrasada no reemplaza la del último filtro', async () => {
+    render(<AuditLogsPage />);
+    await screen.findByText('HARD_DELETE_MEMBERSHIP');
+
+    const pagina = (accion: string) => ({
+      items: [{ id: 9, rol: 'ADMIN', accion, entidad: 'users', metodoHttp: 'PATCH', ruta: '/api/users/9/status', codigoEstado: 204, detalle: '', usuarioNombre: '', usuarioCorreo: '', fechaHoraColombia: '2026-11-25T08:00:00' }],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+    });
+    let responderPrimera: (value: ReturnType<typeof pagina>) => void = () => {};
+    vi.mocked(auditLogService.getPaged)
+      .mockImplementationOnce(() => new Promise((resolve) => { responderPrimera = resolve; }))
+      .mockResolvedValueOnce(pagina('DEACTIVATE'));
+
+    const accion = screen.getByLabelText('Acción');
+    fireEvent.change(accion, { target: { value: 'D' } });
+    fireEvent.change(accion, { target: { value: 'DE' } });
+    expect(await screen.findByText('DEACTIVATE')).toBeInTheDocument();
+
+    await act(async () => responderPrimera(pagina('DELETE_VIEJO')));
+    expect(screen.queryByText('DELETE_VIEJO')).not.toBeInTheDocument();
+    expect(screen.getByText('DEACTIVATE')).toBeInTheDocument();
   });
 });
