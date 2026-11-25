@@ -152,6 +152,30 @@ describe('useAdminPaymentsViewModel', () => {
     });
   });
 
+  it('con doble clic se registra un solo ingreso', async () => {
+    let finish: (payment: Payment) => void = () => {};
+    vi.mocked(paymentService.registerManual).mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    const { result } = renderHook(() => useAdminPaymentsViewModel());
+    await waitFor(() => expect(result.current.payments).toHaveLength(2));
+    const income = { usuarioId: 4, tipoPago: 'OTRO', descripcionConcepto: 'Uniforme', montoCOP: 35000 };
+
+    let first: Promise<Payment | null> = Promise.resolve(null);
+    let second: Promise<Payment | null> = Promise.resolve(null);
+    act(() => {
+      first = result.current.registerManualPayment(income);
+      second = result.current.registerManualPayment(income);
+    });
+    expect(result.current.saving).toBe(true);
+    expect(await second).toBeNull();
+    await act(async () => {
+      finish(samplePayments[0]);
+      await first;
+    });
+
+    expect(paymentService.registerManual).toHaveBeenCalledOnce();
+    expect(result.current.saving).toBe(false);
+  });
+
   it('abre el comprobante descargándolo con sesión y devuelve null si el servidor no lo entrega', async () => {
     vi.mocked(paymentService.getReceiptFile).mockResolvedValueOnce({
       url: 'blob:http://localhost/recibo-101',

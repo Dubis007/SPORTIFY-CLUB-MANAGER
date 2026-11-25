@@ -37,6 +37,7 @@ export default function AdminPaymentsPage() {
     applyFilters,
     loading,
     loaded,
+    saving,
     error,
     page,
     pageSize,
@@ -406,6 +407,7 @@ export default function AdminPaymentsPage() {
                               <button
                                 type="button"
                                 aria-label={`Aprobar pago #${payment.id} de ${payment.nombreUsuario}`}
+                                disabled={saving}
                                 onClick={() => handleApprove(payment.id)}
                                 className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold"
                               >
@@ -581,9 +583,10 @@ export default function AdminPaymentsPage() {
             </div>
             <button
               type="submit"
-              className="bg-blue-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm w-full hover:bg-blue-500"
+              disabled={saving}
+              className="bg-blue-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm w-full hover:bg-blue-500 disabled:opacity-50"
             >
-              Registrar Pago en Sistema
+              {saving ? 'Registrando...' : 'Registrar Pago en Sistema'}
             </button>
           </form>
         </div>
@@ -626,9 +629,10 @@ export default function AdminPaymentsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-500"
+                  disabled={saving}
+                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-500 disabled:opacity-50"
                 >
-                  Confirmar Rechazo
+                  {saving ? 'Rechazando...' : 'Confirmar Rechazo'}
                 </button>
               </div>
             </form>

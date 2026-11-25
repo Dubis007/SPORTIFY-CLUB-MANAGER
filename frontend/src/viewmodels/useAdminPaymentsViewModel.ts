@@ -5,7 +5,7 @@ import { usePaymentList } from './usePaymentList';
 
 export const useAdminPaymentsViewModel = () => {
   const list = usePaymentList();
-  const { page, setPage, setError, fetchPayments, replacePayment } = list;
+  const { page, setPage, setError, fetchPayments, replacePayment, runOnce } = list;
   const [summary, setSummary] = useState<PaymentSummary>({ pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 });
   const [options, setOptions] = useState<PaymentOptionsDto>({ members: [], memberships: [] });
 
@@ -27,49 +27,54 @@ export const useAdminPaymentsViewModel = () => {
   }, [setError]);
 
   /** Devuelve el pago ya aprobado (trae lo que sobró como saldo a favor), o null si el servidor lo rechazó. */
-  const approvePayment = async (id: number): Promise<Payment | null> => {
-    try {
-      const updated = await paymentService.approve(id);
-      replacePayment(updated);
-      await fetchSummary();
-      return updated;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al aprobar pago');
-      return null;
-    }
-  };
+  const approvePayment = (id: number): Promise<Payment | null> =>
+    runOnce(async () => {
+      try {
+        const updated = await paymentService.approve(id);
+        replacePayment(updated);
+        await fetchSummary();
+        return updated;
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Error al aprobar pago');
+        return null;
+      }
+    });
 
   const rejectPayment = async (id: number, comentario: string): Promise<boolean> => {
-    try {
-      const updated = await paymentService.reject(id, { comentarioRechazo: comentario });
-      replacePayment(updated);
-      await fetchSummary();
-      return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al rechazar pago');
-      return false;
-    }
+    const rejected = await runOnce(async () => {
+      try {
+        const updated = await paymentService.reject(id, { comentarioRechazo: comentario });
+        replacePayment(updated);
+        await fetchSummary();
+        return true;
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Error al rechazar pago');
+        return false;
+      }
+    });
+    return rejected ?? false;
   };
 
-  const registerManualPayment = async (data: {
+  const registerManualPayment = (data: {
     usuarioId: number;
     membresiaId?: number;
     competenciaId?: number;
     tipoPago?: string;
     descripcionConcepto?: string;
     montoCOP: number;
-  }): Promise<Payment | null> => {
-    try {
-      const created = await paymentService.registerManual(data);
-      if (page === 1) await fetchPayments();
-      else setPage(1);
-      await fetchSummary();
-      return created;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al registrar pago');
-      return null;
-    }
-  };
+  }): Promise<Payment | null> =>
+    runOnce(async () => {
+      try {
+        const created = await paymentService.registerManual(data);
+        if (page === 1) await fetchPayments();
+        else setPage(1);
+        await fetchSummary();
+        return created;
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Error al registrar pago');
+        return null;
+      }
+    });
 
   const downloadAttachment = async (pagoId: number): Promise<boolean> => {
     try {

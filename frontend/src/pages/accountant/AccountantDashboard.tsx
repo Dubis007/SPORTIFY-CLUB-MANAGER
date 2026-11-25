@@ -64,6 +64,7 @@ export default function AccountantDashboard() {
     options,
     loading,
     loaded,
+    saving,
     error,
     filters,
     applyFilters,
@@ -481,6 +482,7 @@ export default function AccountantDashboard() {
                             <>
                               <button
                                 type="button"
+                                disabled={saving}
                                 onClick={() => handleApprove(payment.id)}
                                 className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors"
                               >
@@ -648,9 +650,10 @@ export default function AccountantDashboard() {
             <div className="pt-2">
               <button
                 type="submit"
-                className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl font-semibold text-sm w-full transition-colors shadow-lg shadow-blue-950/50"
+                disabled={saving}
+                className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl font-semibold text-sm w-full transition-colors shadow-lg shadow-blue-950/50"
               >
-                Confirmar y Contabilizar Ingreso
+                {saving ? 'Registrando...' : 'Confirmar y Contabilizar Ingreso'}
               </button>
             </div>
           </form>
@@ -788,9 +791,10 @@ export default function AccountantDashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-500"
+                  disabled={saving}
+                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-500 disabled:opacity-50"
                 >
-                  Confirmar Rechazo
+                  {saving ? 'Rechazando...' : 'Confirmar Rechazo'}
                 </button>
               </div>
             </form>
