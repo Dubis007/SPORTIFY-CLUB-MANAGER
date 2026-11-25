@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Time;
 
 namespace Sportify.Api.Controllers;
 
@@ -25,7 +26,7 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> GetPaymentsReport()
     {
         var pdfBytes = await _reportService.GeneratePaymentsReportAsync();
-        var fileName = $"reporte_pagos_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+        var fileName = $"reporte_pagos_{ColombiaClock.Now:yyyyMMdd_HHmmss}.pdf";
         return File(pdfBytes, "application/pdf", fileName);
     }
 
@@ -49,7 +50,7 @@ public class ReportsController : ControllerBase
         if (pdfBytes == null)
             return NotFound(new { message = "No se encontró el pago solicitado para emitir la colilla PDF." });
 
-        var fileName = $"colilla_pago_{id}_{DateTime.Now:yyyyMMdd}.pdf";
+        var fileName = $"colilla_pago_{id}_{ColombiaClock.Now:yyyyMMdd}.pdf";
         return File(pdfBytes, "application/pdf", fileName);
     }
 
@@ -60,7 +61,7 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> GetMembersReport()
     {
         var pdfBytes = await _reportService.GenerateMembersReportAsync();
-        var fileName = $"reporte_miembros_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+        var fileName = $"reporte_miembros_{ColombiaClock.Now:yyyyMMdd_HHmmss}.pdf";
         return File(pdfBytes, "application/pdf", fileName);
     }
 
@@ -71,7 +72,7 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> GetLocationsReport()
     {
         var pdfBytes = await _reportService.GenerateLocationsReportAsync();
-        var fileName = $"reporte_sedes_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+        var fileName = $"reporte_sedes_{ColombiaClock.Now:yyyyMMdd_HHmmss}.pdf";
         return File(pdfBytes, "application/pdf", fileName);
     }
 
@@ -82,7 +83,7 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> GetPerformanceReport()
     {
         var pdfBytes = await _reportService.GeneratePerformanceReportAsync();
-        var fileName = $"reporte_desempeno_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+        var fileName = $"reporte_desempeno_{ColombiaClock.Now:yyyyMMdd_HHmmss}.pdf";
         return File(pdfBytes, "application/pdf", fileName);
     }
 }

@@ -3,6 +3,7 @@ using Sportify.Application.DTOs.Reports;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Rules;
+using Sportify.Domain.Time;
 using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Infrastructure.Repositories;
@@ -67,7 +68,7 @@ public class ReportRepository : IReportRepository
             Direccion = s.Direccion,
             Telefono = s.Telefono,
             Activo = s.Activo,
-            CreadoEn = s.CreadoEn
+            CreadoEn = ColombiaClock.FromUtc(s.CreadoEn)
         }).ToList();
     }
 

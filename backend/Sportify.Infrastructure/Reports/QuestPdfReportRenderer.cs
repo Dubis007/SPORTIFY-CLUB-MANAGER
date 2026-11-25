@@ -4,6 +4,7 @@ using QuestPDF.Infrastructure;
 using Sportify.Application.DTOs.Reports;
 using Sportify.Application.DTOs.Trainings;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Rules;
 using Sportify.Domain.Time;
 
 namespace Sportify.Infrastructure.Reports;
@@ -28,7 +29,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                 page.Header().Column(col =>
                 {
                     col.Item().AlignCenter().Text("SPORTIFY CLUB MANAGER - Reporte de Pagos").SemiBold().FontSize(16).FontColor(Colors.Blue.Darken2);
-                    col.Item().AlignCenter().Text($"Generado el: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Darken1);
+                    col.Item().AlignCenter().Text($"Generado el: {ColombiaClock.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Darken1);
                     col.Item().PaddingTop(4).Height(1).Background(Colors.Blue.Darken2);
                 });
 
@@ -66,7 +67,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                         var bgColor = rowIndex++ % 2 == 0 ? Colors.White : Colors.Grey.Lighten4;
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(pago.Id.ToString()).Bold();
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(pago.UsuarioNombre);
-                        table.Cell().Element(c => DataCell(c, bgColor)).Text(pago.MontoCOP.ToString("C0"));
+                        table.Cell().Element(c => DataCell(c, bgColor)).Text(ColombianPesos.Format(pago.MontoCOP));
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(pago.Estado);
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(pago.FechaPago.ToString("dd/MM/yyyy HH:mm"));
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(pago.FechaAprobacion?.ToString("dd/MM/yyyy HH:mm") ?? "N/A");
@@ -99,7 +100,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                 page.Header().Column(col =>
                 {
                     col.Item().AlignCenter().Text("SPORTIFY CLUB MANAGER - Reporte de Miembros Activos").SemiBold().FontSize(16).FontColor(Colors.Green.Darken2);
-                    col.Item().AlignCenter().Text($"Generado el: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Darken1);
+                    col.Item().AlignCenter().Text($"Generado el: {ColombiaClock.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Darken1);
                     col.Item().PaddingTop(4).Height(1).Background(Colors.Green.Darken2);
                 });
 
@@ -166,7 +167,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                 {
                     col.Item().Text("SPORTIFY CLUB MANAGER").Bold().FontSize(20).FontColor(Colors.Blue.Darken2);
                     col.Item().Text("Reporte Consolidado de Sedes").FontSize(14).FontColor(Colors.Grey.Darken2);
-                    col.Item().Text($"Fecha de generación: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Medium);
+                    col.Item().Text($"Fecha de generación: {ColombiaClock.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Medium);
                     col.Spacing(5);
                 });
 
@@ -237,7 +238,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                     row.RelativeItem().Column(col =>
                     {
                         col.Item().Text("Reporte de Asistencia y Desempeño en Competencias").FontSize(20).SemiBold().FontColor(Colors.Red.Darken2);
-                        col.Item().Text($"Fecha de Generación: {DateTime.Now:dd/MM/yyyy HH:mm}");
+                        col.Item().Text($"Fecha de Generación: {ColombiaClock.Now:dd/MM/yyyy HH:mm}");
                     });
                 });
 
@@ -380,7 +381,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                         table.Cell().Element(BodyCell).Text($"#{voucher.PagoId}").Bold();
                         table.Cell().Element(BodyCell).Text(voucher.PlanNombre);
                         table.Cell().Element(BodyCell).Text(membresia);
-                        table.Cell().Element(BodyCell).AlignRight().Text($"$ {voucher.MontoCOP:N0} COP").Bold();
+                        table.Cell().Element(BodyCell).AlignRight().Text($"{ColombianPesos.Format(voucher.MontoCOP)} COP").Bold();
                     });
 
                     col.Item().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(12).Column(audit =>
@@ -399,7 +400,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
 
                 page.Footer().Row(row =>
                 {
-                    row.RelativeItem().Text($"Emitido el {Sportify.Domain.Time.ColombiaClock.Now:dd/MM/yyyy HH:mm} (UTC-5 Colombia)").FontSize(8).FontColor(Colors.Grey.Darken1);
+                    row.RelativeItem().Text($"Emitido el {ColombiaClock.Now:dd/MM/yyyy HH:mm} (UTC-5 Colombia)").FontSize(8).FontColor(Colors.Grey.Darken1);
                     row.ConstantItem(100).AlignRight().Text(t =>
                     {
                         t.Span("Página ").FontSize(8);

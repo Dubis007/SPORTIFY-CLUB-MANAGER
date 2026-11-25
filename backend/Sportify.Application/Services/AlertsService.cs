@@ -1,5 +1,6 @@
 using Sportify.Application.DTOs.Alerts;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Rules;
 using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
@@ -96,7 +97,7 @@ public class AlertsService : IAlertsService
                         Titulo = "Mensualidad por pagar",
                         Mensaje = $"La cuota de {titular.NombreCompleto} ({cuota.Plan}) del {cuota.PeriodoDesde:dd/MM/yyyy} al "
                             + $"{cuota.PeriodoHasta:dd/MM/yyyy} se paga hasta el {cuota.FechaLimitePago:dd/MM/yyyy}. "
-                            + $"Saldo: ${cuota.PorPagarCOP:N0} COP.",
+                            + $"Saldo: {ColombianPesos.Format(cuota.PorPagarCOP)} COP.",
                         MontoAsociadoCOP = cuota.PorPagarCOP,
                         DiasRestantes = diasRestantes,
                         EsToastDirecto = role == "MIEMBRO"
@@ -118,7 +119,7 @@ public class AlertsService : IAlertsService
                     NombreUsuario = mora.NombreCompleto,
                     // Se cuentan periodos del plan sin pagar, no meses calendario (un plan trimestral vence cada 90 días)
                     Titulo = $"Cartera en Mora ({mora.MesesEnMora} cuota(s) vencida(s))",
-                    Mensaje = $"{mora.NombreCompleto} acumula una deuda de ${mora.DeudaAcumuladaCOP:N0} COP sin recargos ({estadoEntreno}).",
+                    Mensaje = $"{mora.NombreCompleto} acumula una deuda de {ColombianPesos.Format(mora.DeudaAcumuladaCOP)} COP sin recargos ({estadoEntreno}).",
                     MontoAsociadoCOP = mora.DeudaAcumuladaCOP,
                     EsToastDirecto = role == "MIEMBRO"
                 });

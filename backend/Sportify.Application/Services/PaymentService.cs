@@ -108,7 +108,7 @@ public class PaymentService : IPaymentService
             if (competencia.CostoInscripcionCOP > 0 && montoCOP != competencia.CostoInscripcionCOP)
             {
                 throw new InvalidOperationException(
-                    $"El monto enviado ({montoCOP:N0} COP) no coincide con el costo oficial de inscripción a la competencia ({competencia.CostoInscripcionCOP:N0} COP).");
+                    $"El monto enviado ({ColombianPesos.Format(montoCOP)} COP) no coincide con el costo oficial de inscripción a la competencia ({ColombianPesos.Format(competencia.CostoInscripcionCOP)} COP).");
             }
 
             return (null, competencia, cleanConcepto ?? $"Inscripción a competencia: {competencia.Nombre}");
@@ -147,7 +147,7 @@ public class PaymentService : IPaymentService
             if (montoCOP != deuda.ValorCuotaCOP && montoCOP != membresia.PlanMembresia.PrecioCOP)
             {
                 throw new InvalidOperationException(
-                    $"El monto enviado ({montoCOP:N0} COP) no coincide con el valor de la cuota pendiente ({deuda.ValorCuotaCOP:N0} COP).");
+                    $"El monto enviado ({ColombianPesos.Format(montoCOP)} COP) no coincide con el valor de la cuota pendiente ({ColombianPesos.Format(deuda.ValorCuotaCOP)} COP).");
             }
         }
         else if (tipoPago == TipoPago.ABONO_PARCIAL)
@@ -166,7 +166,7 @@ public class PaymentService : IPaymentService
             if (montoCOP > deuda.SaldoCuotaCOP)
             {
                 throw new InvalidOperationException(
-                    $"El abono parcial ({montoCOP:N0} COP) supera el saldo pendiente de la cuota ({deuda.SaldoCuotaCOP:N0} COP).");
+                    $"El abono parcial ({ColombianPesos.Format(montoCOP)} COP) supera el saldo pendiente de la cuota ({ColombianPesos.Format(deuda.SaldoCuotaCOP)} COP).");
             }
         }
 
