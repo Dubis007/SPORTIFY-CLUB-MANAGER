@@ -46,6 +46,18 @@ describe('apiClient — token anti-CSRF obligatorio', () => {
     setUnauthorizedHandler(null);
   });
 
+  it('un texto con código no se envía, y las pantallas reciben el motivo como si lo rechazara la API', async () => {
+    server = () => ({ status: 200 });
+
+    const error = await apiClient
+      .post('/api/users', { nombre: '<script>alert(1)</script>', contrasena: '<script>1</script>' })
+      .catch((err: AxiosError<{ message: string }>) => err);
+
+    expect((error as AxiosError<{ message: string }>).response?.data.message).toMatch(/etiquetas HTML o código/);
+    expect(requests).toEqual([]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('con el token vencido pide otro y repite la petición una sola vez, con los mismos datos', async () => {
     setStoredCsrfToken('viejo');
     server = (config) => {

@@ -10,6 +10,9 @@ const INLINE_EVENT_REGEX = /\bon[a-z]{2,}\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
 const DANGEROUS_PROTOCOL_REGEX = /(?:javascript|vbscript)\s*:/gi;
 const HTML_TAG_REGEX = /<[^>]+>/g;
 
+const REJECTED_TEXT =
+  'Hay un texto con etiquetas HTML o código, y no se permiten por seguridad. Escríbelo sin los signos < y >.';
+
 const PASSWORD_KEYS = new Set([
   'contrasena',
   'password',
@@ -60,7 +63,7 @@ export function sanitizePayloadObject<T>(payload: T): T {
 
   if (typeof payload === 'string') {
     if (containsXssPayload(payload)) {
-      throw new Error('Entrada rechazada por contener caracteres o etiquetas XSS peligrosas.');
+      throw new Error(REJECTED_TEXT);
     }
     return sanitizeInputText(payload) as unknown as T;
   }
@@ -74,9 +77,7 @@ export function sanitizePayloadObject<T>(payload: T): T {
     for (const [key, val] of Object.entries(payload as Record<string, unknown>)) {
       if (typeof val === 'string' && !PASSWORD_KEYS.has(key)) {
         if (containsXssPayload(val)) {
-          throw new Error(
-            `El campo '${key}' contiene etiquetas o vectores XSS no permitidos.`
-          );
+          throw new Error(REJECTED_TEXT);
         }
         result[key] = sanitizeInputText(val);
       } else if (typeof val === 'object' && val !== null) {

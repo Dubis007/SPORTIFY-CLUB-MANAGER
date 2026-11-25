@@ -1,4 +1,4 @@
-import axios, { type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import toast from 'react-hot-toast';
 import { sanitizePayloadObject } from '../../utils/xssSanitizer';
 import { normalizeApiErrorData } from '../../utils/apiError';
@@ -75,7 +75,19 @@ apiClient.interceptors.request.use((config) => {
   }
 
   if (config.data && typeof config.data === 'object') {
-    config.data = sanitizePayloadObject(config.data);
+    try {
+      config.data = sanitizePayloadObject(config.data);
+    } catch (err) {
+      // Con la forma de un rechazo de la API, que es donde las pantallas leen el motivo
+      const message = (err as Error).message;
+      throw new AxiosError(message, AxiosError.ERR_BAD_REQUEST, config, undefined, {
+        status: 400,
+        statusText: 'Bad Request',
+        data: { message },
+        headers: {},
+        config,
+      });
+    }
   }
   return config;
 });
