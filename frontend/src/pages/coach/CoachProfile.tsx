@@ -51,16 +51,16 @@ export default function CoachProfile() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs gap-2">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs gap-2">
           <AlertTriangle size={18} className="shrink-0" /> {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 space-y-5">
-          <h3 className="font-bold text-base text-slate-100 flex items-center gap-2">
+          <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
             <User size={18} className="text-blue-400" /> Datos Personales
-          </h3>
+          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div>
               <p className="text-xs text-slate-400 uppercase font-semibold">Nombre Completo</p>
@@ -121,17 +121,17 @@ export default function CoachProfile() {
         </div>
 
         <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
-          <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
+          <h2 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
             <Lock size={18} className="text-blue-400" /> Cambiar Contraseña
-          </h3>
+          </h2>
           <ChangePasswordForm idPrefix="coach" correo={profile?.correo} onSubmit={changePassword} />
         </div>
       </div>
 
       <div className="space-y-2">
-        <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+        <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <QrCode size={17} className="text-blue-400" /> Mi Carnet Virtual de Entrenador y Código QR
-        </h3>
+        </h2>
         <VirtualCarnetCard allowPhotoUpload={true} />
       </div>
     </div>

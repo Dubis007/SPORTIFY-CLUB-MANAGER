@@ -339,7 +339,7 @@ export default function AccountantDashboard() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
           <AlertTriangle size={18} className="mr-2 shrink-0" /> {error}
         </div>
       )}
@@ -356,7 +356,7 @@ export default function AccountantDashboard() {
                 <p className="text-xs text-slate-400 font-semibold uppercase">
                   En Cola de Revisión
                 </p>
-                <h3 className="text-2xl font-bold text-slate-100">{summary.pendientes}</h3>
+                <p className="text-2xl font-bold text-slate-100">{summary.pendientes}</p>
               </div>
             </div>
 
@@ -368,9 +368,9 @@ export default function AccountantDashboard() {
                 <p className="text-xs text-slate-400 font-semibold uppercase">
                   Total Recaudado (Aprobado)
                 </p>
-                <h3 className="text-2xl font-bold text-slate-100">
+                <p className="text-2xl font-bold text-slate-100">
                   {formatCurrency(summary.totalAprobadoCOP)}
-                </h3>
+                </p>
               </div>
             </div>
 
@@ -382,9 +382,9 @@ export default function AccountantDashboard() {
                 <p className="text-xs text-slate-400 font-semibold uppercase">
                   Eficiencia de Cobranza
                 </p>
-                <h3 className="text-2xl font-bold text-emerald-400">
+                <p className="text-2xl font-bold text-emerald-400">
                   {eficiencia}
-                </h3>
+                </p>
               </div>
             </div>
           </div>
@@ -520,9 +520,9 @@ export default function AccountantDashboard() {
       {/* VISTA 2: REGISTRAR PAGO MANUAL (React Hook Form + Zod) */}
       {activeTab === 'manual' && (
         <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 max-w-2xl">
-          <h3 className="font-bold text-lg text-slate-100 mb-1 flex items-center gap-2">
+          <h2 className="font-bold text-lg text-slate-100 mb-1 flex items-center gap-2">
             <PlusCircle size={20} className="text-blue-400" /> Registrar Ingreso en Caja / Consignación
-          </h3>
+          </h2>
           <p className="text-slate-400 text-xs mb-6">
             Registra pagos verificados directamente por contaduría. El pago quedará en estado APROBADO y activará la membresía asociada.
           </p>
@@ -678,9 +678,9 @@ export default function AccountantDashboard() {
         <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 space-y-6">
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <div>
-              <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2">
+              <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
                 <BarChart3 size={20} className="text-emerald-400" /> Consolidado Financiero
-              </h3>
+              </h2>
               <p className="text-xs text-slate-400 mt-1">
                 Resumen de recaudo aprobado, pagos en revisión y proyección mensual del club
               </p>
@@ -717,9 +717,9 @@ export default function AccountantDashboard() {
       {activeTab === 'perfil' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
-            <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
+            <h2 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
               <User size={18} className="text-blue-400" /> Credencial Contable
-            </h3>
+            </h2>
             <div className="space-y-4 text-sm">
               <div>
                 <p className="text-xs text-slate-400 uppercase font-semibold">Titular</p>
@@ -741,9 +741,9 @@ export default function AccountantDashboard() {
           </div>
 
           <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
-            <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
+            <h2 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
               <Lock size={18} className="text-blue-400" /> Actualizar Contraseña
-            </h3>
+            </h2>
             <ChangePasswordForm idPrefix="accountant" correo={profile?.correo} onSubmit={changePassword} />
           </div>
           <div className="md:col-span-2">

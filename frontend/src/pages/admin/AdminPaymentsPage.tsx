@@ -296,7 +296,7 @@ export default function AdminPaymentsPage() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
           <AlertTriangle size={18} className="mr-2" /> {error}
         </div>
       )}
@@ -310,7 +310,7 @@ export default function AdminPaymentsPage() {
               </div>
               <div>
                 <p className="text-xs text-slate-400 font-semibold uppercase">Pagos Pendientes</p>
-                <h3 className="text-2xl font-bold text-slate-100">{summary.pendientes}</h3>
+                <p className="text-2xl font-bold text-slate-100">{summary.pendientes}</p>
               </div>
             </div>
             <div className="bg-slate-900/90 rounded-xl p-5 border border-slate-800 flex items-center gap-4">
@@ -319,9 +319,9 @@ export default function AdminPaymentsPage() {
               </div>
               <div>
                 <p className="text-xs text-slate-400 font-semibold uppercase">Recaudo Aprobado</p>
-                <h3 className="text-2xl font-bold text-slate-100">
+                <p className="text-2xl font-bold text-slate-100">
                   {formatCurrency(summary.totalAprobadoCOP)}
-                </h3>
+                </p>
               </div>
             </div>
           </div>
@@ -445,9 +445,9 @@ export default function AdminPaymentsPage() {
 
       {activeTab === 'manual' && (
         <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 max-w-2xl">
-          <h3 className="font-bold text-lg text-slate-100 mb-4 flex items-center gap-2">
+          <h2 className="font-bold text-lg text-slate-100 mb-4 flex items-center gap-2">
             <PlusCircle size={20} className="text-blue-400" /> Registrar Ingreso (Aprobado Inmediato)
-          </h3>
+          </h2>
           <form onSubmit={handleManualPaymentSubmit} className="space-y-4">
             <div>
               <label htmlFor="manual-payment-member" className="block text-xs font-semibold uppercase text-slate-300 mb-1">

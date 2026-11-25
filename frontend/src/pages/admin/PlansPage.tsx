@@ -143,9 +143,9 @@ export default function PlansPage() {
               className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 flex flex-col relative overflow-hidden"
             >
               <div className="flex items-start justify-between gap-2 mb-3">
-                <h3 className="text-lg font-bold text-slate-100 uppercase tracking-wide">
+                <h2 className="text-lg font-bold text-slate-100 uppercase tracking-wide">
                   {plan.nombre}
-                </h3>
+                </h2>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                     plan.activo

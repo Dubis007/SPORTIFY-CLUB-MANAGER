@@ -88,7 +88,7 @@ export default function CoachDashboard() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs gap-2">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs gap-2">
           <AlertTriangle size={16} className="shrink-0" /> {error}
         </div>
       )}
@@ -140,7 +140,7 @@ export default function CoachDashboard() {
             <p className="text-xs text-slate-400 font-semibold uppercase">
               Próximos Entrenamientos
             </p>
-            <h3 className="text-2xl font-bold text-slate-100">{upcomingTrainings.length}</h3>
+            <p className="text-2xl font-bold text-slate-100">{upcomingTrainings.length}</p>
           </div>
         </div>
 
@@ -150,7 +150,7 @@ export default function CoachDashboard() {
           </div>
           <div>
             <p className="text-xs text-slate-400 font-semibold uppercase">Sesiones Realizadas</p>
-            <h3 className="text-2xl font-bold text-slate-100">{pastTrainings.length}</h3>
+            <p className="text-2xl font-bold text-slate-100">{pastTrainings.length}</p>
           </div>
         </div>
 
@@ -162,7 +162,7 @@ export default function CoachDashboard() {
             <p className="text-xs text-slate-400 font-semibold uppercase">
               Observaciones Registradas
             </p>
-            <h3 className="text-2xl font-bold text-slate-100">{evaluationsTotal}</h3>
+            <p className="text-2xl font-bold text-slate-100">{evaluationsTotal}</p>
           </div>
         </div>
       </div>
@@ -201,9 +201,9 @@ export default function CoachDashboard() {
                     className="p-4 hover:bg-slate-800/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <h4 className="font-semibold text-sm text-slate-100 truncate">
+                      <h3 className="font-semibold text-sm text-slate-100 truncate">
                         {training.titulo}
-                      </h4>
+                      </h3>
                       {training.descripcion && (
                         <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">
                           {training.descripcion}
@@ -267,11 +267,11 @@ export default function CoachDashboard() {
                 {evaluations.slice(0, 5).map((evaluation) => (
                   <li key={evaluation.id} className="p-4 hover:bg-slate-800/40 transition-colors">
                     <div className="flex justify-between items-start gap-2 mb-1.5">
-                      <h4 className="font-semibold text-sm text-slate-100">
+                      <h3 className="font-semibold text-sm text-slate-100">
                         {evaluation.usuarioNombre
                           ? `${evaluation.usuarioNombre} · ${evaluation.competenciaNombre || ''}`
                           : `Inscripción #${evaluation.inscripcionId}`}
-                      </h4>
+                      </h3>
                       <span className="px-2.5 py-0.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded-full text-xs font-bold shrink-0">
                         Puntaje: {evaluation.puntaje}
                       </span>

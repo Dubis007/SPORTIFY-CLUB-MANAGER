@@ -186,7 +186,7 @@ export default function AuditLogsPage() {
       </search>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl text-xs flex items-center gap-2">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl text-xs flex items-center gap-2">
           <AlertTriangle size={16} className="shrink-0" /> {error}
         </div>
       )}

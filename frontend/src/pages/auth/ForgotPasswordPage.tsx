@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
                 <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
                   <CheckCircle2 size={24} />
                 </div>
-                <h3 className="text-base font-bold text-slate-100">Solicitud registrada en auditoría</h3>
+                <h2 className="text-base font-bold text-slate-100">Solicitud registrada en auditoría</h2>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Hemos notificado al panel de administración de Sportify ERP que requieres restablecer tu clave de acceso.
                 </p>
@@ -89,13 +89,16 @@ export default function ForgotPasswordPage() {
                       type="email"
                       autoComplete="email"
                       aria-invalid={!!errors.correo}
+                      aria-describedby={errors.correo ? 'correo-error' : undefined}
                       placeholder="usuario@sportify.com"
                       className="w-full px-2.5 py-2.5 bg-transparent text-sm text-slate-100 outline-none placeholder-slate-400"
                       {...register('correo')}
                     />
                   </div>
                   {errors.correo && (
-                    <p className="text-xs text-rose-300 mt-1.5 font-medium">{errors.correo.message}</p>
+                    <p id="correo-error" className="text-xs text-rose-300 mt-1.5 font-medium">
+                      {errors.correo.message}
+                    </p>
                   )}
                 </div>
 

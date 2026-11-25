@@ -132,7 +132,7 @@ export default function VirtualCarnetCard({
             <span className="text-[10px] font-bold uppercase tracking-widest text-blue-400 block">
               Credencial Digital Oficial · Convenios y Descuentos
             </span>
-            <h3 className="text-base font-bold text-slate-100">SPORTIFY CLUB MANAGER</h3>
+            <h2 className="text-base font-bold text-slate-100">SPORTIFY CLUB MANAGER</h2>
           </div>
         </div>
 

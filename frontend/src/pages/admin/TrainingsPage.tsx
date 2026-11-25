@@ -518,7 +518,7 @@ export default function TrainingsPage() {
       </div>
 
       {error && (
-        <div className="bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl p-3.5 text-sm flex items-center gap-2">
+        <div role="alert" className="bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl p-3.5 text-sm flex items-center gap-2">
           <AlertTriangle size={18} /> {error}
         </div>
       )}
@@ -807,9 +807,9 @@ export default function TrainingsPage() {
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-100">
+              <h2 className="text-lg font-bold text-slate-100">
                 {editingTraining ? 'Editar Sesión' : 'Programar Nueva Sesión'}
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -1052,9 +1052,9 @@ export default function TrainingsPage() {
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
             <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
               <div>
-                <h3 className="text-lg font-bold text-slate-100">
+                <h2 className="text-lg font-bold text-slate-100">
                   Control de Asistencia · {selectedTraining.titulo}
-                </h3>
+                </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Marca el estado de cada deportista. Filtra por una o varias categorías y descarga la planilla oficial en PDF.
                 </p>

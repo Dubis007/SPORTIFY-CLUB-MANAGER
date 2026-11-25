@@ -272,7 +272,7 @@ export default function MemberDashboard() {
                     return (
                     <li key={m.id} className="p-5 hover:bg-slate-800/40 transition-colors">
                       <div className="flex justify-between items-start mb-2">
-                        <h4 className="font-bold text-slate-100 text-base">{m.plan}</h4>
+                        <h3 className="font-bold text-slate-100 text-base">{m.plan}</h3>
                         {getStatusBadge(m.estado)}
                       </div>
                       <div className="text-xs text-slate-400 space-y-1 mb-4">
@@ -355,9 +355,9 @@ export default function MemberDashboard() {
                   {paymentsData.payments.map((p) => (
                     <li key={p.id} className="p-5 hover:bg-slate-800/40 transition-colors">
                       <div className="flex justify-between items-start mb-1">
-                        <h4 className="font-bold text-slate-100 text-base">
+                        <h3 className="font-bold text-slate-100 text-base">
                           ${p.montoCOP.toLocaleString('es-CO')} COP
-                        </h4>
+                        </h3>
                         {getStatusBadge(p.estado)}
                       </div>
                       <div className="text-xs text-slate-400">
@@ -432,7 +432,7 @@ export default function MemberDashboard() {
                     className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div>
-                      <h4 className="font-bold text-slate-100 text-sm">{c.nombre}</h4>
+                      <h3 className="font-bold text-slate-100 text-sm">{c.nombre}</h3>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {new Date(c.fechaInicio).toLocaleDateString('es-CO')} · {c.ubicacion}
                       </p>
@@ -479,7 +479,7 @@ export default function MemberDashboard() {
                   myCompetitions.map((c: any, i: number) => (
                     <li key={i} className="p-4 hover:bg-slate-800/40">
                       <div className="flex justify-between items-start mb-1.5">
-                        <h4 className="font-bold text-slate-100 text-sm">{c.nombre}</h4>
+                        <h3 className="font-bold text-slate-100 text-sm">{c.nombre}</h3>
                         {getStatusBadge(c.estadoInscripcion)}
                       </div>
                       <p className="text-xs text-slate-400 flex items-center gap-1.5">
@@ -509,7 +509,7 @@ export default function MemberDashboard() {
                 ) : (
                   activitiesData.upcomingTrainings?.slice(0, 5).map((t: any, i: number) => (
                     <li key={i} className="p-4 hover:bg-slate-800/40">
-                      <h4 className="font-bold text-slate-100 text-sm mb-1">{t.titulo}</h4>
+                      <h3 className="font-bold text-slate-100 text-sm mb-1">{t.titulo}</h3>
                       <p className="text-xs text-slate-400 flex items-center gap-1.5">
                         <Calendar size={12} className="text-blue-400" />
                         {new Date(t.fechaHora).toLocaleDateString('es-CO')} ·{' '}
@@ -545,7 +545,7 @@ export default function MemberDashboard() {
                       className="p-4 hover:bg-slate-800/40 flex justify-between items-start gap-3"
                     >
                       <div>
-                        <h4 className="font-bold text-slate-100 text-sm">{a.titulo}</h4>
+                        <h3 className="font-bold text-slate-100 text-sm">{a.titulo}</h3>
                         <p className="text-xs text-slate-400 mt-0.5">
                           {new Date(a.fechaHora).toLocaleDateString('es-CO')}
                         </p>
@@ -575,9 +575,9 @@ export default function MemberDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-base text-slate-100 flex items-center gap-2">
+                <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
                   <User size={18} className="text-blue-400" /> Ficha del Atleta
-                </h3>
+                </h2>
                 <button
                   type="button"
                   onClick={() => setShowMedicalModal(true)}
@@ -739,18 +739,18 @@ export default function MemberDashboard() {
             </div>
 
             <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6">
-              <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
+              <h2 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
                 <Lock size={18} className="text-blue-400" /> Seguridad de la Cuenta
-              </h3>
+              </h2>
               <ChangePasswordForm idPrefix="member" correo={profile?.correo} onSubmit={changePassword} />
             </div>
           </div>
 
           {/* Carnet Virtual con QR del Deportista */}
           <div className="space-y-2">
-            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <QrCode size={17} className="text-blue-400" /> Mi Carnet Virtual y Código QR Comercial
-            </h3>
+            </h2>
             <VirtualCarnetCard allowPhotoUpload={true} />
           </div>
         </div>

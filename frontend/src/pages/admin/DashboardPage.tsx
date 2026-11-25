@@ -241,7 +241,7 @@ export default function DashboardPage() {
       </div>
 
       {error && stats && (
-        <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs rounded-xl px-4 py-3 flex items-center gap-2">
+        <div role="alert" className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs rounded-xl px-4 py-3 flex items-center gap-2">
           <AlertTriangle size={16} className="shrink-0 text-amber-400" />
           <span>{error}. Se muestran los últimos indicadores sincronizados.</span>
         </div>
@@ -261,7 +261,9 @@ export default function DashboardPage() {
         </div>
       ) : !stats ? (
         <div className="bg-slate-900 rounded-xl border border-slate-800 p-8 text-center">
-          <p className="text-slate-400 mb-4">{error ?? 'No se pudieron cargar las métricas.'}</p>
+          <p role="alert" className="text-slate-400 mb-4">
+            {error ?? 'No se pudieron cargar las métricas.'}
+          </p>
           <button
             onClick={refresh}
             className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-lg font-semibold text-sm"

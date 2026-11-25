@@ -151,7 +151,7 @@ export default function LocationsPage() {
               className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 flex flex-col"
             >
               <div className="flex justify-between items-start gap-2 mb-4">
-                <h3 className="text-lg font-bold text-slate-100">{loc.nombre}</h3>
+                <h2 className="text-lg font-bold text-slate-100">{loc.nombre}</h2>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${
                     loc.activo

@@ -8,6 +8,8 @@ const session = (id: number, days: number) => ({
   id, titulo: `Sesión ${id}`, descripcion: '', fechaHora: inDays(days), fechaFin: inDays(days), capacidadMaxima: 20,
 });
 
+const state = vi.hoisted(() => ({ error: null as string | null }));
+
 vi.mock('../../viewmodels/useCoachViewModel', () => ({
   useCoachViewModel: () => ({
     // Como las entrega la API: de la más lejana a la más cercana
@@ -15,7 +17,7 @@ vi.mock('../../viewmodels/useCoachViewModel', () => ({
     evaluations: [],
     evaluationsTotal: 0,
     loading: false,
-    error: null,
+    error: state.error,
     downloadReport: () => {},
   }),
 }));
@@ -28,5 +30,21 @@ describe('CoachDashboard', () => {
     expect(screen.getAllByRole('listitem').map((item) => item.textContent?.match(/Sesión \d/)?.[0])).toEqual([
       'Sesión 1', 'Sesión 2', 'Sesión 3', 'Sesión 4', 'Sesión 5',
     ]);
+  });
+
+  it('cada sesión es un título de su panel y las cifras no son títulos', () => {
+    render(<CoachDashboard />, { wrapper: MemoryRouter });
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Mis Próximos Entrenamientos' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Sesión 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^\d+$/ })).not.toBeInTheDocument();
+  });
+
+  it('anuncia por qué no cargó', () => {
+    state.error = 'No fue posible cargar tus sesiones.';
+    render(<CoachDashboard />, { wrapper: MemoryRouter });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No fue posible cargar tus sesiones.');
+    state.error = null;
   });
 });

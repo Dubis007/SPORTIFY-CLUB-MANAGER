@@ -314,9 +314,9 @@ export default function EvaluationsPage() {
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-100">
+              <h2 className="text-lg font-bold text-slate-100">
                 {editingEvaluation ? 'Editar Observación Post-Competencia' : 'Nueva Observación Post-Competencia'}
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
