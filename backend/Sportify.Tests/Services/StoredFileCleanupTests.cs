@@ -143,7 +143,7 @@ public sealed class StoredFileCleanupTests : IDisposable
         var repo = new Mock<IUserRepository>();
         repo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(user);
 
-        var dto = await new VirtualCarnetService(repo.Object, _storage)
+        var dto = await new VirtualCarnetService(repo.Object, _storage, new Mock<IPaymentRepository>().Object)
             .UploadCarnetPhotoAsync(4, file, requesterUserId: 4, requesterRole: "MIEMBRO");
 
         Assert.True(dto.TieneFoto);

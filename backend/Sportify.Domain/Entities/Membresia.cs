@@ -8,6 +8,8 @@ public class Membresia
     public int UsuarioId { get; set; }
     public int PlanMembresiaId { get; set; }
     public DateTime FechaInicio { get; set; }
+
+    /// <summary>Último día del periodo sin pagar más antiguo. Se paga mes vencido: cada cuota pagada la mueve un periodo.</summary>
     public DateTime FechaFin { get; set; }
     public EstadoMembresia Estado { get; set; } = EstadoMembresia.PENDIENTE;
 

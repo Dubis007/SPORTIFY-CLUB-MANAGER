@@ -94,8 +94,9 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
-    public async Task ApproveAsync_AbonosSobreMembresiaConTresCuotasVencidas_CubrenLaMasAntiguaYSigueVencida()
+    public async Task ApproveAsync_AbonosSobreMembresiaConCuotasVencidas_CubrenLaMasAntiguaYSigueVencida()
     {
+        // Terminaron tres periodos sin pagarse: aun con la fecha límite más larga (un mes), al menos dos están vencidos
         var hoy = ColombiaClock.Today;
         var membresia = BuildMembership(EstadoMembresia.VENCIDA, hoy.AddDays(-75), abonado: 70_000m);
 
@@ -146,7 +147,7 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
-    public async Task CreateAsync_MembresiaCanceladaSinCuotasVencidas_RechazaElPago()
+    public async Task CreateAsync_MembresiaCanceladaSinCuotas_RechazaElPago()
     {
         var membresia = BuildMembership(EstadoMembresia.SUSPENDIDA, ColombiaClock.Now.AddDays(10));
         membresia.FechaCancelacion = ColombiaClock.Now.AddDays(-2);
@@ -161,9 +162,9 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
-    public async Task ManualRegisterAsync_MensualidadSobreMembresiaConUnaCuotaVencida_LaCubreYLaActiva()
+    public async Task ManualRegisterAsync_MensualidadSobreMembresiaConUnaCuotaSinPagar_LaCubreYLaActiva()
     {
-        // Antes la membresía se reiniciaba desde hoy; ahora la cuota vencida se cubre desde la fecha en que quedó paga
+        // Antes la membresía se reiniciaba desde hoy; ahora se cubre el periodo que terminó y sigue el que está en curso
         var membresia = BuildMembership(EstadoMembresia.VENCIDA, ColombiaClock.Now.AddDays(-5));
         var inicioAntes = membresia.FechaInicio;
         var finAntes = membresia.FechaFin;
@@ -186,14 +187,16 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
-    public async Task ManualRegisterAsync_PagarUnaDeTresCuotasVencidas_DejaDosPendientes()
+    public async Task ManualRegisterAsync_PagarUnaDeTresCuotas_DejaDosPendientes()
     {
         var hoy = ColombiaClock.Today;
         var membresia = BuildMembership(EstadoMembresia.VENCIDA, hoy.AddDays(-75));
         _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId)).ReturnsAsync(membresia);
         SetupMembershipPayments();
         var usuario = new Usuario { Id = UsuarioId, Nombre = "Mario", Apellido = "Miembro", Membresias = [membresia] };
-        Assert.Equal(3, PaymentService.BuildOverdueItem(usuario, [], ColombiaClock.Now).MesesEnMora);
+        // Los tres periodos terminaron; según el día del mes, el último puede estar todavía por pagar
+        var antes = PaymentService.BuildOverdueItem(usuario, [], ColombiaClock.Now);
+        Assert.Equal(3, antes.MesesEnMora + antes.CuotasPorPagar);
 
         await _service.ManualRegisterAsync(aprobadorId: 2, new ManualPaymentDto
         {
@@ -204,8 +207,8 @@ public class PaymentAbonoRulesTests
         });
 
         var item = PaymentService.BuildOverdueItem(usuario, [], ColombiaClock.Now);
-        Assert.Equal(2, item.MesesEnMora);
-        Assert.Equal(240_000m, item.DeudaAcumuladaCOP);
+        Assert.Equal(2, item.MesesEnMora + item.CuotasPorPagar);
+        Assert.Equal(240_000m, item.DeudaAcumuladaCOP + item.PorPagarCOP);
         Assert.Equal(EstadoMembresia.VENCIDA, membresia.Estado);
     }
 

@@ -8,7 +8,8 @@ public interface IDashboardRepository
     Task<int> CountActiveSportMembersAsync();
     Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime sinceUtc);
     Task<int> CountMembershipsByStatusAsync(EstadoMembresia estado);
-    Task<int> CountMembershipsExpiringBetweenAsync(DateTime fromUtc, DateTime toUtc);
+    /// <summary>Membresías activas cuyo periodo sin pagar más antiguo terminó desde <paramref name="desde"/> y antes de <paramref name="hasta"/>.</summary>
+    Task<int> CountActiveMembershipsEndedBetweenAsync(DateTime desde, DateTime hasta);
     Task<int> CountPaymentsByStatusAsync(EstadoPago estado);
     Task<decimal> SumApprovedPaymentsSinceAsync(DateTime fromUtc);
     Task<decimal> SumAllApprovedPaymentsAsync();

@@ -13,7 +13,7 @@ Las reglas de negocio definen las condiciones y restricciones bajo las cuales op
 | RN-01 | Correo único por usuario activo           | Un correo electrónico no puede pertenecer a dos usuarios activos simultáneamente.                 | Auth, Usuarios              |
 | RN-02 | Bloqueo de usuario inactivo               | Un usuario desactivado no puede autenticarse en el sistema.                                       | Auth                        |
 | RN-03 | Restricción de inscripción por morosidad  | Un miembro con membresía vencida o estado moroso no puede inscribirse a competencias.             | Inscripciones, Competencias |
-| RN-04 | Aprobación de pago activa membresía       | Al aprobar un pago, el sistema debe activar o renovar la membresía correspondiente automáticamente.| Pagos, Membresías           |
+| RN-04 | Aprobación de pago activa membresía       | Se paga mes vencido: al aprobar un pago se cubre la cuota más antigua y la membresía se activa si no debe otras vencidas.| Pagos, Membresías           |
 | RN-05 | Rechazo de pago requiere comentario       | Un pago solo puede rechazarse si se proporciona un comentario explicativo obligatorio.            | Pagos                       |
 | RN-06 | Borrado lógico para registros críticos    | Los registros críticos (usuarios, pagos, membresías, competencias, entrenamientos) no se eliminan físicamente; se marcan como inactivos.| Todos los módulos |
 | RN-07 | Control de usuarios exclusivo del ADMIN   | Solo el rol ADMIN puede crear, editar, activar y desactivar usuarios.                             | Usuarios                    |
@@ -73,24 +73,22 @@ Si `estado != 'ACTIVA'`, rechazar inscripción.
 
 ### RN-04 — Aprobación de pago activa membresía
 
-**Flujo al aprobar pago:**
+**Mes vencido:** el pago cubre el periodo que ya terminó (el de enero se paga en febrero).
+- `fecha_fin` es el último día del periodo sin pagar más antiguo; al crear la membresía, el del primero.
+- La cuota se paga desde que el periodo termina hasta el día 15 siguiente. Desde el 16 está vencida y el carnet queda
+  inactivo, salvo autorización para entrenar en mora.
+- Vale la liquidación de asistencias de su mes o el precio del plan, sin intereses, impuestos ni recargos. Un mes
+  liquidado en $0 no es una cuota.
+- Al cancelarse o reemplazarse una membresía se cobran los periodos que terminaron y la deuda no crece más. Del periodo en
+  curso solo se cobran los días entrenados liquidados como `CASO_ESPECIAL` (por ejemplo, un accidente a mitad de mes).
+
+**Flujo al aprobar pago** (en una transacción, con la cuenta del titular bloqueada):
 1. Verificar que el pago está en estado `PENDIENTE`
 2. Cambiar estado del pago a `APROBADO`
-3. Buscar membresía asociada
-4. Calcular nueva `fecha_fin` (fecha actual + días del plan)
-5. Cambiar estado de la membresía a `ACTIVA`
-6. Todo en una transacción de base de datos
+3. Cubrir la cuota más antigua: `fecha_fin` avanza un periodo. Un abono se acumula hasta completarla
+4. Cambiar el estado de la membresía a `ACTIVA` si ya no debe cuotas vencidas. Una cancelada o reemplazada no se reactiva
 
-```csharp
-// Ejemplo de implementación en PaymentService
-using var transaction = await _context.Database.BeginTransactionAsync();
-pago.Estado = EstadoPago.APROBADO;
-membresia.Estado = EstadoMembresia.ACTIVA;
-membresia.FechaInicio = DateTime.Today;
-membresia.FechaFin = DateTime.Today.AddDays(plan.DuracionDias);
-await _context.SaveChangesAsync();
-await transaction.CommitAsync();
-```
+La regla está en `Sportify.Domain/Rules/MembershipDebtRules.cs`.
 
 ---
 

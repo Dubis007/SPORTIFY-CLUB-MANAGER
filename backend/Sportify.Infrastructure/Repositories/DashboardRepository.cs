@@ -38,12 +38,12 @@ public class DashboardRepository : IDashboardRepository
         return _context.Membresias.CountAsync(m => m.Estado == estado);
     }
 
-    public Task<int> CountMembershipsExpiringBetweenAsync(DateTime fromUtc, DateTime toUtc)
+    public Task<int> CountActiveMembershipsEndedBetweenAsync(DateTime desde, DateTime hasta)
     {
         return _context.Membresias.CountAsync(m =>
             m.Estado == EstadoMembresia.ACTIVA &&
-            m.FechaFin >= fromUtc &&
-            m.FechaFin <= toUtc);
+            m.FechaFin >= desde &&
+            m.FechaFin < hasta);
     }
 
     public Task<int> CountPaymentsByStatusAsync(EstadoPago estado)

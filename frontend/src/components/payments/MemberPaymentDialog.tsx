@@ -7,7 +7,7 @@ import type { MemberPaymentReport } from '../../services/api/paymentService';
 import { formatCOP, parseCOP } from '../../utils/currency';
 import { markAutofocus } from '../../utils/dialogAutofocus';
 import { MAX_UPLOAD_FILE_SIZE_MB, validateUploadFile } from '../../utils/fileValidation';
-import { cuotasVencidasTexto } from '../../utils/membershipDebt';
+import { cuotasVencidasTexto, formatPeriodDate } from '../../utils/membershipDebt';
 
 type TipoPagoMiembro = MemberPaymentReport['tipoPago'];
 
@@ -229,7 +229,16 @@ function PaymentForm({ titleId, debt, submitting, onSubmit, onClose }: PaymentFo
             antigua.
           </p>
         )}
+        {debt.cuotasVencidas + debt.cuotasPorPagar === 0 && (
+          <p className="text-slate-300">Estás al día: este pago adelanta la cuota del periodo en curso.</p>
+        )}
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-slate-400">
+          <dt>Periodo</dt>
+          <dd className="text-right text-slate-200">
+            {formatPeriodDate(debt.periodoDesde)} al {formatPeriodDate(debt.periodoHasta)}
+          </dd>
+          <dt>Fecha límite de pago</dt>
+          <dd className="text-right text-slate-200">{formatPeriodDate(debt.fechaLimitePago)}</dd>
           <dt>Valor de la cuota</dt>
           <dd className="text-right font-semibold text-slate-100">{formatCOP(debt.valorCuotaCOP)}</dd>
           {debt.abonadoCuotaCOP > 0 && (

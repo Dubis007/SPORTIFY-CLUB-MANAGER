@@ -254,10 +254,10 @@ public class PaymentServiceTests
     [Fact]
     public void BuildOverdueItem_CalculaMoraAcumuladaSinInteresesYRespetaAutorizacion()
     {
-        // Paga hasta el 15 de septiembre: al 20 de noviembre debe tres cuotas (desde el 16 de septiembre, el 16 de
-        // octubre y el 15 de noviembre). Cada una vale la liquidación del mes que ocupa la mayor parte del periodo o la
-        // mensualidad del plan, sin recargos; de la más antigua ya abonó 40.000
-        var membresia = MembresiaMensual(1, EstadoMembresia.VENCIDA, new DateTime(2026, 9, 15));
+        // Al 20 de noviembre terminaron sin pagarse tres periodos: 14 de septiembre, 14 de octubre y 13 de noviembre, y
+        // los tres pasaron su fecha límite. Cada uno vale la liquidación del mes que ocupa la mayor parte del periodo o
+        // la mensualidad del plan, sin recargos; del más antiguo ya abonó 40.000
+        var membresia = MembresiaMensual(1, EstadoMembresia.VENCIDA, new DateTime(2026, 9, 14));
         membresia.PlanMembresia.DuracionDias = 0; // Sin duración en el plan se toman 30 días
         membresia.AbonadoPeriodoAbiertoCOP = 40_000m;
         var user = new Usuario
@@ -285,10 +285,12 @@ public class PaymentServiceTests
         var item = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, CorteNoviembre);
 
         Assert.Equal(3, item.MesesEnMora);
-        Assert.Equal(250_000m, item.TotalLiquidadoSinRecargosCOP);
+        Assert.Equal(0, item.CuotasPorPagar);
+        Assert.Equal(300_000m, item.TotalLiquidadoSinRecargosCOP);
         Assert.Equal(40_000m, item.TotalAbonadoAprobadoCOP);
-        Assert.Equal(210_000m, item.DeudaAcumuladaCOP);
+        Assert.Equal(260_000m, item.DeudaAcumuladaCOP);
         Assert.Equal(1, item.MembresiaId);
+        Assert.Equal(new DateTime(2026, 9, 15), item.FechaLimitePago);
         Assert.Equal(100_000m, item.ValorCuotaCOP);
         Assert.Equal(50_000m, item.SaldoCuotaCOP); // 100.000 - 40.000 aprobados - 10.000 en revisión
         Assert.True(item.AutorizadoEntrenarEnMora);
@@ -308,24 +310,27 @@ public class PaymentServiceTests
         var item = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, CorteNoviembre);
 
         Assert.Equal(1, item.MesesEnMora);
-        Assert.Equal(50_000m, item.DeudaAcumuladaCOP);
+        Assert.Equal(100_000m, item.DeudaAcumuladaCOP);
     }
 
     [Fact]
     public void BuildOverdueItem_LiquidacionYaPagada_NoCuentaComoCuotaVencida()
     {
         // Antes cada liquidación registrada contaba como un mes en mora, aunque ya estuviera pagada
-        var user = new Usuario
-        {
-            Id = 4,
-            Membresias = [MembresiaMensual(1, EstadoMembresia.ACTIVA, new DateTime(2026, 10, 31))],
-            Pagos = [MensualidadAprobada(1, new DateTime(2026, 10, 5))]
-        };
+        var membresia = MembresiaMensual(1, EstadoMembresia.ACTIVA, new DateTime(2026, 11, 30));
+        membresia.FechaInicio = new DateTime(2026, 10, 1);
+        var user = new Usuario { Id = 4, Membresias = [membresia], Pagos = [MensualidadAprobada(1, new DateTime(2026, 11, 5))] };
 
-        var item = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, CorteNoviembre);
+        var enNoviembre = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, CorteNoviembre);
+        Assert.Equal(0, enNoviembre.MesesEnMora);
+        Assert.Equal(0m, enNoviembre.DeudaAcumuladaCOP);
 
-        Assert.Equal(1, item.MesesEnMora);
-        Assert.Equal(50_000m, item.DeudaAcumuladaCOP);
+        // Noviembre, que se paga en diciembre, vale su liquidación
+        var enDiciembre = PaymentService.BuildOverdueItem(user, LiquidacionesOctubreNoviembre, new DateTime(2026, 12, 10));
+        Assert.Equal(1, enDiciembre.CuotasPorPagar);
+        Assert.Equal(50_000m, enDiciembre.PorPagarCOP);
+        Assert.Equal(new DateTime(2026, 12, 15), enDiciembre.FechaLimitePago);
+        Assert.Equal(0, enDiciembre.MesesEnMora);
     }
 
     [Fact]
@@ -346,7 +351,7 @@ public class PaymentServiceTests
     [Fact]
     public void BuildOverdueItem_CanceladaYMembresiaNueva_SumaLaDeudaCongeladaYApuntaALaMasAntigua()
     {
-        // Canceló el 20 de octubre debiendo la cuota que empezó el 1 de octubre; volvió el 1 de noviembre con otra
+        // Canceló el 20 de octubre debiendo la cuota de septiembre; volvió el 1 de noviembre con otra
         var cancelada = MembresiaMensual(1, EstadoMembresia.SUSPENDIDA, new DateTime(2026, 9, 30));
         cancelada.FechaCancelacion = new DateTime(2026, 10, 20);
         var nueva = MembresiaMensual(2, EstadoMembresia.ACTIVA, new DateTime(2026, 12, 1));

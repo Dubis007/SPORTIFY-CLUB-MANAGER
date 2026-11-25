@@ -435,7 +435,8 @@ using (var scope = app.Services.CreateScope())
 
         if (!context.Membresias.Any())
         {
-            context.Membresias.Add(new Sportify.Domain.Entities.Membresia { Id = 1, UsuarioId = 4, PlanMembresiaId = 2, FechaInicio = DateTime.UtcNow.AddDays(-10), FechaFin = DateTime.UtcNow.AddDays(20), Estado = Sportify.Domain.Enums.EstadoMembresia.ACTIVA });
+            // El pago de ejemplo cubre el primer periodo (hasta hace 10 días); FechaFin es el fin del que sigue en curso
+            context.Membresias.Add(new Sportify.Domain.Entities.Membresia { Id = 1, UsuarioId = 4, PlanMembresiaId = 2, FechaInicio = DateTime.UtcNow.AddDays(-40), FechaFin = DateTime.UtcNow.AddDays(20), Estado = Sportify.Domain.Enums.EstadoMembresia.ACTIVA });
             context.SaveChanges();
         }
 

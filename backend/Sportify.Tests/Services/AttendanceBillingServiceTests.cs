@@ -134,4 +134,52 @@ public class AttendanceBillingServiceTests
         Assert.Equal(28_000m, settled.MontoFinalCobrarCOP);
         Assert.Equal("LIQUIDADA", settled.EstadoLiquidacionActual);
     }
+
+    [Fact]
+    public async Task SettleMonthlyBillingAsync_AccidenteYRegresoConOtraMembresia_LiquidaLaQueTeniaEseMes()
+    {
+        // La cancelada por el accidente tiene el periodo sin pagar más adelante que la nueva: antes el mes del accidente
+        // quedaba en la membresía de mayor FechaFin, cualquiera que fuera
+        var cancelada = new Membresia
+        {
+            Id = 1,
+            UsuarioId = 4,
+            Estado = EstadoMembresia.SUSPENDIDA,
+            FechaCancelacion = new DateTime(2026, 10, 14),
+            FechaInicio = new DateTime(2026, 9, 1),
+            FechaFin = new DateTime(2026, 10, 31),
+            PlanMembresia = new PlanMembresia { Id = 2, Nombre = "Plan Premium", PrecioCOP = 120_000m }
+        };
+        var nueva = new Membresia
+        {
+            Id = 2,
+            UsuarioId = 4,
+            Estado = EstadoMembresia.ACTIVA,
+            FechaInicio = new DateTime(2026, 11, 5),
+            FechaFin = new DateTime(2026, 12, 5),
+            PlanMembresia = new PlanMembresia { Id = 1, Nombre = "Plan Básico", PrecioCOP = 50_000m }
+        };
+        var member = new Usuario { Id = 4, Nombre = "Camilo", Apellido = "Patinador", Activo = true, Membresias = [cancelada, nueva] };
+        var asistencias = Enumerable.Range(1, 10).Select(_ => new Asistencia { UsuarioId = 4, Estado = EstadoAsistencia.PRESENTE }).ToList();
+
+        var repoMock = new Mock<IAttendanceBillingRepository>();
+        repoMock.Setup(r => r.GetActiveMembersWithMembershipsAsync()).ReturnsAsync([member]);
+        repoMock.Setup(r => r.GetAttendancesByMonthAsync(2026, It.IsAny<int>())).ReturnsAsync(asistencias);
+        repoMock.Setup(r => r.UpsertLiquidacionAsync(It.IsAny<LiquidacionMensual>())).ReturnsAsync((LiquidacionMensual l) => l);
+        var service = new AttendanceBillingService(repoMock.Object);
+
+        var octubre = await service.SettleMonthlyBillingAsync(2, new SettleMonthlyAttendanceDto
+        {
+            UsuarioId = 4, Anio = 2026, Mes = 10, TipoLiquidacion = "CASO_ESPECIAL", Observacion = "Accidente el 14 de octubre"
+        });
+        var noviembre = await service.SettleMonthlyBillingAsync(2, new SettleMonthlyAttendanceDto
+        {
+            UsuarioId = 4, Anio = 2026, Mes = 11, TipoLiquidacion = "AUTOMATICO"
+        });
+
+        Assert.Equal(1, octubre.MembresiaId);
+        Assert.Equal(40_000m, octubre.MontoFinalCobrarCOP); // (120.000 / 30) × 10
+        Assert.Equal(2, noviembre.MembresiaId);
+        Assert.Equal(25_000m, noviembre.MontoFinalCobrarCOP);
+    }
 }

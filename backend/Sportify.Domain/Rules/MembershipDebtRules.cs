@@ -1,12 +1,20 @@
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
-using Sportify.Domain.Time;
 
 namespace Sportify.Domain.Rules;
 
-/// <summary>Estado de la mora de una membresía, sin intereses, impuestos ni recargos.</summary>
+/// <summary>Cuota de un periodo del plan que está sin pagar.</summary>
+public sealed record UnpaidPeriod(DateTime Desde, DateTime Hasta, decimal ValorCOP)
+{
+    /// <summary>Último día para pagarla sin quedar en mora.</summary>
+    public DateTime FechaLimitePago => MembershipDebtRules.PaymentDeadline(Hasta);
+}
+
+/// <summary>Estado de cuenta de una membresía, sin intereses, impuestos ni recargos.</summary>
 public sealed record MembershipDebt(
     int MembresiaId,
+    int CuotasPorPagar,
+    decimal PorPagarCOP,
     int CuotasVencidas,
     decimal ObligacionesVencidasCOP,
     decimal AbonadoAplicadoCOP,
@@ -15,15 +23,20 @@ public sealed record MembershipDebt(
     decimal AbonadoCuotaCOP,
     decimal AbonosPendientesCOP,
     decimal SaldoCuotaCOP,
+    DateTime PeriodoDesde,
+    DateTime PeriodoHasta,
+    DateTime FechaLimitePago,
     DateTime FechaCorteMora,
     bool MoraCongelada,
     bool AdmitePagos);
 
 /// <summary>
-/// Mora de las membresías. <see cref="Membresia.FechaFin"/> es la fecha hasta la que la membresía está paga: cada
-/// periodo del plan (<see cref="PlanMembresia.DuracionDias"/>) que empieza después sin pagarse es una cuota vencida y
-/// vale la mensualidad, sin impuestos ni recargos. Los pagos cubren siempre la cuota vencida más antigua, y la mora
-/// deja de crecer el día en que la membresía se cancela o la reemplaza una membresía nueva.
+/// Cobro de las membresías por mes vencido: el pago de enero se hace en febrero. <see cref="Membresia.FechaFin"/> es el
+/// último día del periodo sin pagar más antiguo (al crear la membresía, el del primero) y cada cuota pagada la mueve un
+/// periodo (<see cref="PlanMembresia.DuracionDias"/>). Un periodo que terminó se paga hasta el día 15 siguiente y desde
+/// el 16 es una cuota vencida, que vale la mensualidad sin impuestos ni recargos. Los pagos cubren siempre la cuota más
+/// antigua. Cuando la membresía se cancela o la reemplaza otra, se cobran los periodos que terminaron hasta ese día; del
+/// periodo en curso, solo los días entrenados que se liquidaron como caso especial (un accidente a mitad de mes).
 /// </summary>
 public static class MembershipDebtRules
 {
@@ -33,35 +46,36 @@ public static class MembershipDebtRules
     /// <summary>Mensualidad cuando la membresía llega sin su plan (la misma base de la liquidación de asistencias).</summary>
     public const decimal DefaultPlanPriceCOP = 50_000m;
 
+    /// <summary>Las mensualidades se pagan los primeros 15 días del mes.</summary>
+    public const int PaymentDeadlineDay = 15;
+
+    /// <summary>Tipo de liquidación que cobra solo los días entrenados: (precio / 30) × días.</summary>
+    public const string SpecialCaseSettlement = "CASO_ESPECIAL";
+
     public static int PeriodDays(Membresia m) =>
         m.PlanMembresia is { DuracionDias: > 0 } plan ? plan.DuracionDias : DefaultPeriodDays;
 
     public static decimal PlanPrice(Membresia m) =>
         m.PlanMembresia is { PrecioCOP: > 0 } plan ? plan.PrecioCOP : DefaultPlanPriceCOP;
 
-    /// <summary>Inicio de la cuota sin pagar más antigua: el día siguiente a la fecha hasta la que la membresía está paga.</summary>
-    public static DateTime NextUnpaidPeriodStart(Membresia m) => m.FechaFin.Date.AddDays(1);
-
     /// <summary>
-    /// Inicio de la primera cuota sin pagar que cuesta algo. Un mes liquidado en $0 (caso especial sin asistencias) no
-    /// tiene nada que cobrar, así que su periodo se da por cubierto y se pasa al siguiente.
+    /// Fecha límite para pagar el periodo que termina en <paramref name="finPeriodo"/>: el primer día 15 posterior. Con
+    /// un plan de 30 días es el 15 del mes siguiente al que ocupa la mayor parte del periodo.
     /// </summary>
-    public static DateTime NextChargeablePeriodStart(Membresia m, IEnumerable<LiquidacionMensual> liquidaciones)
+    public static DateTime PaymentDeadline(DateTime finPeriodo)
     {
-        var dias = PeriodDays(m);
-        var inicio = NextUnpaidPeriodStart(m);
-        // Termina: solo un mes liquidado puede valer $0 (el precio del plan nunca es 0) y las liquidaciones son finitas
-        while (PeriodObligation(m, liquidaciones, inicio) <= 0)
-            inicio = inicio.AddDays(dias);
-        return inicio;
+        var fin = finPeriodo.Date;
+        var limiteDelMes = new DateTime(fin.Year, fin.Month, PaymentDeadlineDay);
+        return fin < limiteDelMes ? limiteDelMes : limiteDelMes.AddMonths(1);
     }
 
-    /// <summary>Avanza la fecha de pago sobre las cuotas siguientes que valen $0, sin cambiar su hora.</summary>
-    private static void SkipFreePeriods(Membresia m, IList<LiquidacionMensual> liquidaciones, int dias)
-    {
-        while (PeriodObligation(m, liquidaciones, NextUnpaidPeriodStart(m)) <= 0)
-            m.FechaFin = m.FechaFin.AddDays(dias);
-    }
+    /// <summary>Próxima fecha límite de pago: el día 15 de este mes o, si ya pasó, el del siguiente.</summary>
+    public static DateTime UpcomingPaymentDeadline(DateTime hoyColombia) => PaymentDeadline(AddDaysClamped(hoyColombia.Date, -1));
+
+    /// <summary>Inicio del periodo sin pagar más antiguo, el que termina en <see cref="Membresia.FechaFin"/>.</summary>
+    public static DateTime OldestUnpaidPeriodStart(Membresia m) => PeriodStart(m, m.FechaFin.Date);
+
+    private static DateTime PeriodStart(Membresia m, DateTime finPeriodo) => AddDaysClamped(finPeriodo.Date, 1 - PeriodDays(m));
 
     /// <summary>
     /// Valor de la cuota que empieza en <paramref name="inicioPeriodo"/>: la liquidación de asistencias del mes que
@@ -72,25 +86,32 @@ public static class MembershipDebtRules
     /// </summary>
     public static decimal PeriodObligation(Membresia m, IEnumerable<LiquidacionMensual> liquidaciones, DateTime inicioPeriodo)
     {
-        var dias = PeriodDays(m);
-        var mes = AddDaysClamped(inicioPeriodo.Date, dias / 2);
-        var mesCuotaAnterior = AddDaysClamped(inicioPeriodo.Date, dias / 2 - dias);
-        if (mes.Year == mesCuotaAnterior.Year && mes.Month == mesCuotaAnterior.Month)
+        var mes = MonthOf(MidPoint(m, inicioPeriodo));
+        if (mes == PreviousPeriodMonth(m, inicioPeriodo))
             return WholePesos(PlanPrice(m));
 
-        var liquidacion = liquidaciones.FirstOrDefault(l =>
-            l.Anio == mes.Year
-            && l.Mes == mes.Month
-            && (l.MembresiaId == null || l.MembresiaId == m.Id));
+        var liquidacion = liquidaciones.FirstOrDefault(l => (l.Anio, l.Mes) == mes && BelongsTo(l, m));
 
         return WholePesos(liquidacion?.MontoLiquidadoCOP ?? PlanPrice(m));
     }
 
+    private static DateTime MidPoint(Membresia m, DateTime inicioPeriodo) =>
+        AddDaysClamped(inicioPeriodo.Date, PeriodDays(m) / 2);
+
+    private static (int Anio, int Mes) MonthOf(DateTime fecha) => (fecha.Year, fecha.Month);
+
+    private static bool BelongsTo(LiquidacionMensual l, Membresia m) => l.MembresiaId == null || l.MembresiaId == m.Id;
+
+    /// <summary>Mes que le tocó a la cuota anterior, o null si el periodo es el primero de la membresía.</summary>
+    private static (int Anio, int Mes)? PreviousPeriodMonth(Membresia m, DateTime inicioPeriodo) =>
+        m.FechaInicio.Date < AddDaysClamped(inicioPeriodo.Date, -1)
+            ? MonthOf(AddDaysClamped(MidPoint(m, inicioPeriodo), -PeriodDays(m)))
+            : null;
+
     /// <summary>
     /// La cuota se cobra en pesos enteros, como la muestran los paneles. La liquidación del caso especial
     /// ((precio / 30) × días) queda con centavos, y con ellos el monto exacto no se podía escribir: el contador tecleaba
-    /// los 11.667 que veía y el servidor esperaba 11.666,67. Además el formulario multipart se lee con la cultura del
-    /// servidor (es-CO), donde "11666.67" se toma como 1.166.667.
+    /// los 11.667 que veía y el servidor esperaba 11.666,67.
     /// </summary>
     private static decimal WholePesos(decimal valor) => Math.Round(valor, 0, MidpointRounding.AwayFromZero);
 
@@ -105,8 +126,8 @@ public static class MembershipDebtRules
     }
 
     /// <summary>
-    /// Hasta qué día corre la mora: el de la cancelación, el inicio de la membresía que la reemplazó (la siguiente
-    /// que se creó) o hoy. Devuelve también si la mora quedó congelada por alguno de los dos primeros motivos.
+    /// Hasta qué día se cobra: el de la cancelación, el inicio de la membresía que la reemplazó (la siguiente que se
+    /// creó) o hoy. Devuelve también si la deuda quedó congelada por alguno de los dos primeros motivos.
     /// </summary>
     public static (DateTime Corte, bool Congelada) ResolveAccrualEnd(
         Membresia m,
@@ -118,8 +139,7 @@ public static class MembershipDebtRules
 
         if (m.Estado == EstadoMembresia.SUSPENDIDA)
         {
-            // Las canceladas antes de existir FechaCancelacion conservan la fecha de su último cambio
-            var cancelacion = (m.FechaCancelacion ?? m.ActualizadoEn).Date;
+            var cancelacion = CancellationDate(m);
             if (cancelacion < corte)
                 corte = cancelacion;
             congelada = true;
@@ -139,7 +159,113 @@ public static class MembershipDebtRules
         return (corte, congelada);
     }
 
-    /// <summary>Calcula la mora de una membresía con sus pagos, las liquidaciones del titular y las demás membresías.</summary>
+    /// <summary>Las canceladas antes de existir FechaCancelacion conservan la fecha de su último cambio.</summary>
+    private static DateTime CancellationDate(Membresia m) => (m.FechaCancelacion ?? m.ActualizadoEn).Date;
+
+    /// <summary>
+    /// Membresía que el deportista tenía en ese mes, a la que pertenece su liquidación de asistencias: la más reciente de
+    /// las que ya habían empezado y no estaban canceladas antes. El caso especial es de la que se canceló ese mes, aunque
+    /// el deportista haya vuelto con otra. Elegir la de mayor FechaFin le asignaba el mes del accidente a la membresía
+    /// nueva, o el mes en curso a una cancelada que tenía el corte más lejos.
+    /// </summary>
+    public static Membresia? ResolveMembershipForMonth(
+        IEnumerable<Membresia>? membresias, int anio, int mes, bool casoEspecial = false)
+    {
+        var todas = membresias?.OrderByDescending(m => m.Id).ToList() ?? [];
+        var primerDia = new DateTime(anio, mes, 1);
+        var ultimoDia = primerDia.AddMonths(1).AddDays(-1);
+        var delMes = todas
+            .Where(m => m.FechaInicio.Date <= ultimoDia
+                && (m.Estado != EstadoMembresia.SUSPENDIDA || CancellationDate(m) >= primerDia))
+            .ToList();
+
+        var cortadaEseMes = casoEspecial
+            ? delMes.FirstOrDefault(m => m.Estado == EstadoMembresia.SUSPENDIDA && CancellationDate(m) <= ultimoDia)
+            : null;
+        return cortadaEseMes ?? delMes.FirstOrDefault() ?? todas.FirstOrDefault();
+    }
+
+    private static UnpaidPeriod PeriodEndingAt(Membresia m, IList<LiquidacionMensual> liquidaciones, DateTime finPeriodo)
+    {
+        var inicio = PeriodStart(m, finPeriodo);
+        return new UnpaidPeriod(VisibleStart(m, inicio, finPeriodo), finPeriodo, PeriodObligation(m, liquidaciones, inicio));
+    }
+
+    /// <summary>El primer periodo se muestra desde el día en que empezó la membresía.</summary>
+    private static DateTime VisibleStart(Membresia m, DateTime inicio, DateTime fin)
+    {
+        var inicioMembresia = m.FechaInicio.Date;
+        return inicioMembresia >= AddDaysClamped(inicio, -1) && inicioMembresia <= fin ? inicioMembresia : inicio;
+    }
+
+    /// <summary>
+    /// Cuotas que se deben hasta el corte: las de los periodos que ya terminaron y, si la membresía está congelada, los
+    /// días entrenados del periodo que quedó a medias. Un mes liquidado en $0 no es una cuota.
+    /// </summary>
+    private static List<UnpaidPeriod> OwedPeriods(
+        Membresia m, IList<LiquidacionMensual> liquidaciones, DateTime corte, bool congelada)
+    {
+        var cuotas = new List<UnpaidPeriod>();
+        var dias = PeriodDays(m);
+        var fin = m.FechaFin.Date;
+        // El periodo que termina hoy sigue en curso; si la membresía se cortó ese día, ya se completó
+        for (; congelada ? fin <= corte : fin < corte; fin = fin.AddDays(dias))
+        {
+            var periodo = PeriodEndingAt(m, liquidaciones, fin);
+            if (periodo.ValorCOP > 0)
+                cuotas.Add(periodo);
+        }
+
+        if (congelada && TrainedDaysOfOpenPeriod(m, liquidaciones, fin, corte) is { } diasEntrenados)
+            cuotas.Add(diasEntrenados);
+
+        return cuotas;
+    }
+
+    /// <summary>
+    /// Lo que se cobra del periodo en curso de una membresía que no sigue: las liquidaciones de caso especial de los
+    /// meses que alcanzó a tocar, menos el que ya se cobró en la cuota anterior. Sin caso especial no se cobra.
+    /// </summary>
+    private static UnpaidPeriod? TrainedDaysOfOpenPeriod(
+        Membresia m, IList<LiquidacionMensual> liquidaciones, DateTime finPeriodo, DateTime corte)
+    {
+        var inicio = PeriodStart(m, finPeriodo);
+        if (inicio > corte)
+            return null; // Ya se había pagado por adelantado
+
+        var mesAnterior = PreviousPeriodMonth(m, inicio);
+        var desdeMes = MonthOf(inicio);
+        var hastaMes = MonthOf(corte);
+        var valor = liquidaciones
+            .Where(l => l.TipoLiquidacion == SpecialCaseSettlement && BelongsTo(l, m))
+            .Select(l => (Mes: (l.Anio, l.Mes), l.MontoLiquidadoCOP))
+            .Where(l => l.Mes != mesAnterior && l.Mes.CompareTo(desdeMes) >= 0 && l.Mes.CompareTo(hastaMes) <= 0)
+            .Sum(l => l.MontoLiquidadoCOP);
+
+        return valor > 0
+            ? new UnpaidPeriod(VisibleStart(m, inicio, finPeriodo), finPeriodo, WholePesos(valor))
+            : null;
+    }
+
+    /// <summary>
+    /// Cuota que cubre el próximo pago: la más antigua sin pagar que cuesta algo, que puede ser la del periodo en curso si
+    /// se adelanta. Es null cuando la membresía se canceló o la reemplazaron y ya no debe nada.
+    /// </summary>
+    private static UnpaidPeriod? NextPeriodToPay(
+        Membresia m, IList<LiquidacionMensual> liquidaciones, DateTime corte, bool congelada)
+    {
+        if (congelada)
+            return OwedPeriods(m, liquidaciones, corte, congelada).FirstOrDefault();
+
+        // Termina: solo un mes liquidado puede valer $0 (el precio del plan nunca es 0) y las liquidaciones son finitas
+        var dias = PeriodDays(m);
+        var periodo = PeriodEndingAt(m, liquidaciones, m.FechaFin.Date);
+        while (periodo.ValorCOP <= 0)
+            periodo = PeriodEndingAt(m, liquidaciones, periodo.Hasta.AddDays(dias));
+        return periodo;
+    }
+
+    /// <summary>Calcula el estado de cuenta de una membresía con sus pagos, las liquidaciones del titular y las demás membresías.</summary>
     public static MembershipDebt Evaluate(
         Membresia m,
         IEnumerable<Membresia> membresiasDelUsuario,
@@ -148,56 +274,64 @@ public static class MembershipDebtRules
         DateTime ahoraColombia)
     {
         var liquidacionesLista = liquidaciones as IList<LiquidacionMensual> ?? liquidaciones.ToList();
-        var dias = PeriodDays(m);
+        var hoy = ahoraColombia.Date;
         var (corte, congelada) = ResolveAccrualEnd(m, membresiasDelUsuario, ahoraColombia);
 
-        // Una cuota por cada periodo que empezó sin pagarse antes del corte, menos los de un mes liquidado en $0
-        var diasVencidos = (corte - m.FechaFin.Date).Days;
-        var periodos = diasVencidos > 0 ? (int)Math.Ceiling(diasVencidos / (double)dias) : 0;
-        var inicio = NextUnpaidPeriodStart(m);
-        var cuotas = 0;
-        var obligaciones = 0m;
-        for (var k = 0; k < periodos; k++)
+        var cuotas = OwedPeriods(m, liquidacionesLista, corte, congelada);
+        var vencidas = cuotas.Where(c => hoy > c.FechaLimitePago).ToList();
+        var porPagar = cuotas.Where(c => hoy <= c.FechaLimitePago).ToList();
+        var proxima = NextPeriodToPay(m, liquidacionesLista, corte, congelada)
+            ?? PeriodEndingAt(m, liquidacionesLista, m.FechaFin.Date);
+
+        // Marcarla VENCIDA a mano exige ya la cuota más antigua, sin esperar a la fecha límite
+        if (vencidas.Count == 0 && !congelada && m.Estado == EstadoMembresia.VENCIDA)
         {
-            var valorPeriodo = PeriodObligation(m, liquidacionesLista, inicio.AddDays(k * dias));
-            if (valorPeriodo <= 0)
-                continue;
-            cuotas++;
-            obligaciones += valorPeriodo;
+            vencidas.Add(proxima);
+            porPagar.Remove(proxima);
         }
 
-        // El próximo pago cubre la primera cuota que cuesta algo
-        var valorCuota = PeriodObligation(m, liquidacionesLista, NextChargeablePeriodStart(m, liquidacionesLista));
-
-        // Reglas que ya existían para la membresía vigente: la marcada VENCIDA debe al menos una cuota, y la
-        // PENDIENTE entra en mora a partir del día 16 del mes (la mensualidad se paga los primeros 15 días)
-        if (periodos == 0 && !congelada
-            && (m.Estado == EstadoMembresia.VENCIDA
-                || (m.Estado == EstadoMembresia.PENDIENTE && ColombiaClock.IsPastMonthlyPaymentCutoff(ahoraColombia))))
-        {
-            cuotas = 1;
-            obligaciones = valorCuota;
-        }
+        var obligacionesVencidas = vencidas.Sum(c => c.ValorCOP);
+        var obligacionesPorPagar = porPagar.Sum(c => c.ValorCOP);
         var abonado = Math.Max(0m, m.AbonadoPeriodoAbiertoCOP);
-        var abonadoAplicado = cuotas > 0 ? Math.Min(abonado, obligaciones) : 0m;
+        var abonadoAplicado = vencidas.Count > 0 ? Math.Min(abonado, obligacionesVencidas) : 0m;
+        var abonadoPorPagar = vencidas.Count > 0 ? 0m : Math.Min(abonado, obligacionesPorPagar);
         var abonosPendientes = pagosDeLaMembresia
             .Where(p => p.TipoPago == TipoPago.ABONO_PARCIAL && p.Estado == EstadoPago.PENDIENTE && p.EliminadoEn == null)
             .Sum(p => p.MontoCOP);
 
         return new MembershipDebt(
             MembresiaId: m.Id,
-            CuotasVencidas: cuotas,
-            ObligacionesVencidasCOP: obligaciones,
+            CuotasPorPagar: porPagar.Count,
+            PorPagarCOP: obligacionesPorPagar - abonadoPorPagar,
+            CuotasVencidas: vencidas.Count,
+            ObligacionesVencidasCOP: obligacionesVencidas,
             AbonadoAplicadoCOP: abonadoAplicado,
-            DeudaCOP: Math.Max(0m, obligaciones - abonadoAplicado),
-            ValorCuotaCOP: valorCuota,
+            DeudaCOP: Math.Max(0m, obligacionesVencidas - abonadoAplicado),
+            ValorCuotaCOP: proxima.ValorCOP,
             AbonadoCuotaCOP: abonado,
             AbonosPendientesCOP: abonosPendientes,
-            SaldoCuotaCOP: Math.Max(0m, valorCuota - abonado - abonosPendientes),
+            SaldoCuotaCOP: Math.Max(0m, proxima.ValorCOP - abonado - abonosPendientes),
+            PeriodoDesde: proxima.Desde,
+            PeriodoHasta: proxima.Hasta,
+            FechaLimitePago: proxima.FechaLimitePago,
             FechaCorteMora: corte,
             MoraCongelada: congelada,
-            // Una membresía cancelada o reemplazada solo recibe pagos mientras le queden cuotas vencidas
-            AdmitePagos: !congelada || cuotas > 0);
+            // Una membresía cancelada o reemplazada solo recibe pagos mientras le queden cuotas
+            AdmitePagos: !congelada || cuotas.Count > 0);
+    }
+
+    /// <summary>Vigente y sin cuotas vencidas: el deportista puede entrenar con el carnet activo.</summary>
+    public static bool IsInGoodStanding(
+        Membresia m,
+        IEnumerable<Membresia> membresiasDelUsuario,
+        IEnumerable<LiquidacionMensual> liquidaciones,
+        DateTime ahoraColombia)
+    {
+        if (m.Estado != EstadoMembresia.ACTIVA)
+            return false;
+
+        var cuenta = Evaluate(m, membresiasDelUsuario, [], liquidaciones, ahoraColombia);
+        return cuenta.CuotasVencidas == 0 && !cuenta.MoraCongelada;
     }
 
     /// <summary>
@@ -217,42 +351,34 @@ public static class MembershipDebtRules
             return false;
 
         var liquidacionesLista = liquidaciones as IList<LiquidacionMensual> ?? liquidaciones.ToList();
-        var dias = PeriodDays(m);
+        var (corte, congelada) = ResolveAccrualEnd(m, membresiasDelUsuario, ahoraColombia);
 
-        // Las cuotas de un mes liquidado en $0 no se cobran: el pago va a la primera que cuesta algo
-        SkipFreePeriods(m, liquidacionesLista, dias);
+        m.AbonadoPeriodoAbiertoCOP += montoCOP;
 
-        if (tipoPago == TipoPago.MENSUALIDAD_TOTAL)
+        // La mensualidad también se acepta por el precio del plan: si la cuota valía menos (liquidación por
+        // asistencias), lo que sobra queda abonado a la siguiente en lugar de perderse
+        var mensualidad = tipoPago == TipoPago.MENSUALIDAD_TOTAL;
+        var cubrioCuota = false;
+        while (NextPeriodToPay(m, liquidacionesLista, corte, congelada) is { } cuota)
         {
-            // La mensualidad también se acepta por el precio del plan: si la cuota valía menos (liquidación por
-            // asistencias), lo que sobra queda abonado a la siguiente en lugar de perderse
-            var valorCubierto = PeriodObligation(m, liquidacionesLista, NextUnpaidPeriodStart(m));
-            m.FechaFin = m.FechaFin.AddDays(dias);
-            if (montoCOP > valorCubierto)
-                m.AbonadoPeriodoAbiertoCOP += montoCOP - valorCubierto;
-        }
-        else
-        {
-            m.AbonadoPeriodoAbiertoCOP += montoCOP;
-        }
-
-        while (true)
-        {
-            SkipFreePeriods(m, liquidacionesLista, dias);
-            var valorCuota = PeriodObligation(m, liquidacionesLista, NextUnpaidPeriodStart(m));
-            if (m.AbonadoPeriodoAbiertoCOP < valorCuota)
+            MoveTo(m, cuota.Hasta);
+            if ((!mensualidad || cubrioCuota) && m.AbonadoPeriodoAbiertoCOP < cuota.ValorCOP)
                 break;
 
-            m.AbonadoPeriodoAbiertoCOP -= valorCuota;
-            m.FechaFin = m.FechaFin.AddDays(dias);
+            m.AbonadoPeriodoAbiertoCOP = Math.Max(0m, m.AbonadoPeriodoAbiertoCOP - cuota.ValorCOP);
+            m.FechaFin = m.FechaFin.AddDays(PeriodDays(m));
+            cubrioCuota = true;
         }
 
-        // La cancelada o reemplazada no se reactiva aunque se pague su saldo; las demás se activan solo cuando quedan
-        // al día. Mientras deba cuotas el carnet sale inactivo, salvo autorización para entrenar en mora
-        var (_, congelada) = ResolveAccrualEnd(m, membresiasDelUsuario, ahoraColombia);
-        if (!congelada && m.FechaFin.Date >= ahoraColombia.Date)
+        // La cancelada o reemplazada no se reactiva aunque se pague su saldo; las demás se activan solo cuando pagan una
+        // cuota y ya no deben otras vencidas. Mientras las deban el carnet sale inactivo, salvo autorización
+        if (cubrioCuota && !congelada && ahoraColombia.Date <= PaymentDeadline(m.FechaFin))
             m.Estado = EstadoMembresia.ACTIVA;
 
         return true;
     }
+
+    /// <summary>Avanza al periodo que se va a pagar, por encima de los que valen $0, sin cambiar la hora de FechaFin.</summary>
+    private static void MoveTo(Membresia m, DateTime finPeriodo) =>
+        m.FechaFin = m.FechaFin.AddDays((finPeriodo - m.FechaFin.Date).Days);
 }

@@ -259,11 +259,13 @@ export default function MemberDashboard() {
                 <ul className="divide-y divide-slate-800">
                   {paymentsData.memberships.map((m) => {
                     const debt = debtByMembership.get(m.id) ?? null;
-                    // Al cancelar se cobra lo vencido hasta ese día y la deuda deja de crecer
+                    // Al cancelar se cobran los periodos que ya terminaron y la deuda deja de crecer
+                    const deudaHastaHoy = debt ? debt.deudaCOP + debt.porPagarCOP : 0;
                     const deudaAlCancelar =
-                      debt && debt.deudaCOP > 0
-                        ? ` Lo que debes hasta hoy (${formatCOP(debt.deudaCOP)}) se sigue cobrando, sin intereses ni recargos, pero la deuda deja de crecer.`
-                        : ' No tienes cuotas vencidas, así que no queda nada por pagar.';
+                      (deudaHastaHoy > 0
+                        ? ` Lo que debes de los periodos que ya terminaron (${formatCOP(deudaHastaHoy)}) se sigue cobrando, sin intereses ni recargos, pero la deuda deja de crecer.`
+                        : ' No debes periodos anteriores.') +
+                      ' Del periodo en curso solo se cobran los días que entrenaste si contabilidad los liquida como caso especial, por ejemplo por un accidente.';
                     return (
                     <li key={m.id} className="p-5 hover:bg-slate-800/40 transition-colors">
                       <div className="flex justify-between items-start mb-2">
@@ -272,12 +274,8 @@ export default function MemberDashboard() {
                       </div>
                       <div className="text-xs text-slate-400 space-y-1 mb-4">
                         <p>
-                          <strong className="text-slate-300">Vigencia desde:</strong>{' '}
+                          <strong className="text-slate-300">Inicio:</strong>{' '}
                           {new Date(m.fechaInicio).toLocaleDateString('es-CO')}
-                        </p>
-                        <p>
-                          <strong className="text-slate-300">Fecha de corte:</strong>{' '}
-                          {new Date(m.fechaFin).toLocaleDateString('es-CO')}
                         </p>
                       </div>
                       {debt ? (

@@ -104,6 +104,11 @@ export interface OverduePortfolioItem {
   membresiaId?: number | null;
   estadoMembresia: string;
   fechaFinMembresia?: string | null;
+  /** Cuotas de periodos que ya terminaron y todavía se pagan a tiempo, de todas sus membresías. */
+  cuotasPorPagar: number;
+  porPagarCOP: number;
+  /** Último día para pagar a tiempo la próxima cuota de `membresiaId`. */
+  fechaLimitePago?: string | null;
   /** Cuotas vencidas de todas sus membresías: periodos del plan sin pagar, no meses calendario. */
   mesesEnMora: number;
   totalLiquidadoSinRecargosCOP: number;
@@ -117,25 +122,35 @@ export interface OverduePortfolioItem {
   membresias: OverdueMembershipDetail[];
 }
 
-/** Mora de una membresía (`OverdueMembershipDetailDto`), sin intereses, impuestos ni recargos. */
+/**
+ * Estado de cuenta de una membresía (`OverdueMembershipDetailDto`), sin intereses, impuestos ni recargos. Se paga mes
+ * vencido: la cuota de un periodo se paga desde que termina hasta el día 15 siguiente, y desde el 16 está vencida.
+ */
 export interface OverdueMembershipDetail {
   membresiaId: number;
   plan: string;
   estado: string;
-  /** Fecha hasta la que la membresía está paga. */
+  /** Último día del periodo sin pagar más antiguo. */
   fechaFin: string;
+  /** Cuotas de periodos que ya terminaron y todavía se pagan a tiempo. */
+  cuotasPorPagar: number;
+  porPagarCOP: number;
   cuotasVencidas: number;
   deudaCOP: number;
-  /** Valor de la cuota sin pagar más antigua: la liquidación de asistencias de su mes o el precio del plan. */
+  /** Periodo y fecha límite de la cuota sin pagar más antigua, la que cubre el próximo pago. */
+  periodoDesde: string;
+  periodoHasta: string;
+  fechaLimitePago: string;
+  /** Valor de esa cuota: la liquidación de asistencias de su mes o el precio del plan. */
   valorCuotaCOP: number;
   /** Abonos aprobados que todavía no completan esa cuota. */
   abonadoCuotaCOP: number;
   /** Abonos enviados que el contador aún no revisa. */
   abonosPendientesCOP: number;
   saldoCuotaCOP: number;
-  /** Hasta qué día corre la mora: hoy, o el día de la cancelación o del reemplazo. */
+  /** Hasta qué día se cobra: hoy, o el día de la cancelación o del reemplazo. */
   fechaCorteMora: string;
-  /** La membresía se canceló o la reemplazó otra: lo vencido hasta ese día se cobra y la deuda ya no crece. */
+  /** La membresía se canceló o la reemplazó otra: se cobran los periodos que terminaron y la deuda ya no crece. */
   moraCongelada: boolean;
   /** Falso para una membresía cancelada o reemplazada sin cuotas pendientes: el pago va a la vigente. */
   admitePagos: boolean;

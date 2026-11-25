@@ -366,7 +366,7 @@ export default function DashboardPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Monitoreo preventivo de ausentismo (&gt; 3 semanas sin asistir), vencimientos próximos y cartera
+                    Monitoreo preventivo de ausentismo (&gt; 3 semanas sin asistir), cuotas por pagar y cartera
                   </p>
                 </div>
               </div>
@@ -407,14 +407,14 @@ export default function DashboardPage() {
                   <div>
                     <div className="flex items-center justify-between text-xs text-slate-400">
                       <span className="flex items-center gap-1.5 font-medium">
-                        <CalendarClock size={14} className="text-amber-400" /> Por Vencer (7 días)
+                        <CalendarClock size={14} className="text-amber-400" /> Por Pagar (7 días)
                       </span>
                       <span className="text-lg font-bold text-slate-100">
                         {alertas.membresiasPorVencer7Dias}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5">
-                      Membresías activas próximas a expirar esta semana.
+                      Membresías activas con una cuota cuya fecha límite llega en los próximos 7 días.
                     </p>
                   </div>
                   <Link

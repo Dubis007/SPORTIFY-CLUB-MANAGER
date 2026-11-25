@@ -1,5 +1,4 @@
 using Moq;
-using Sportify.Application.DTOs.Memberships;
 using Sportify.Application.DTOs.Payments;
 using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
@@ -10,7 +9,7 @@ namespace Sportify.Tests.Services;
 public class AlertsServiceTests
 {
     [Fact]
-    public async Task GetAlertsPanelAsync_GeneratesBirthdayToastOneWeekExpirationOverdueAndProvisionalDocAlerts()
+    public async Task GetAlertsPanelAsync_GeneratesBirthdayToastFeeDueOverdueAndProvisionalDocAlerts()
     {
         var refDate = new DateTime(2026, 11, 10, 9, 0, 0); // Día 10 del mes -> ventana días 8 al 15 activa
 
@@ -45,21 +44,6 @@ public class AlertsServiceTests
             }
         });
 
-        var membershipMock = new Mock<IMembershipService>();
-        membershipMock.Setup(m => m.GetMembershipsByUserAsync(4)).ReturnsAsync(new List<MembershipDto>
-        {
-            new()
-            {
-                Id = 1,
-                UsuarioId = 4,
-                UsuarioNombre = "Mario Miembro",
-                PlanNombre = "Plan Club",
-                Estado = "ACTIVA",
-                FechaInicio = refDate.AddDays(-25),
-                FechaFin = refDate.AddDays(5) // Vence en 5 días (<= 7 días)
-            }
-        });
-
         var paymentMock = new Mock<IPaymentService>();
         paymentMock.Setup(p => p.GetOverduePortfolioAsync(4)).ReturnsAsync(new List<OverduePortfolioItemDto>
         {
@@ -69,19 +53,65 @@ public class AlertsServiceTests
                 NombreCompleto = "Mario Miembro",
                 MesesEnMora = 2,
                 DeudaAcumuladaCOP = 200_000m,
-                AutorizadoEntrenarEnMora = true
+                AutorizadoEntrenarEnMora = true,
+                Membresias =
+                [
+                    // La cancelada está en mora: va en la cartera y no en las cuotas por pagar
+                    new() { MembresiaId = 1, Plan = "Plan Club", CuotasVencidas = 2, CuotasPorPagar = 1, FechaLimitePago = new DateTime(2026, 8, 15) },
+                    new()
+                    {
+                        MembresiaId = 2,
+                        Plan = "Plan Club",
+                        CuotasPorPagar = 1,
+                        PorPagarCOP = 80_000m,
+                        PeriodoDesde = new DateTime(2026, 10, 1),
+                        PeriodoHasta = new DateTime(2026, 10, 31),
+                        FechaLimitePago = new DateTime(2026, 11, 15) // Se paga en 5 días (<= 7 días)
+                    },
+                    new() { MembresiaId = 3, Plan = "Plan Club", FechaLimitePago = new DateTime(2026, 11, 15) } // Periodo en curso
+                ]
             }
         });
 
-        var service = new AlertsService(userMock.Object, membershipMock.Object, paymentMock.Object);
+        var service = new AlertsService(userMock.Object, paymentMock.Object);
         var panel = await service.GetAlertsPanelAsync(4, "MIEMBRO", refDate);
 
         Assert.True(panel.EnVentanaPagoPrimeros15Dias);
         Assert.True(panel.EnVentanaAlertaTemprana8Al15);
         Assert.True(panel.RequiereActualizarDocumentoPropio);
         Assert.Equal(2, panel.ToastsInmediatos.Count); // Documento provisional + Cumpleaños hoy
-        Assert.Single(panel.AlertasVencimiento1Semana);
+        var cuota = Assert.Single(panel.AlertasVencimiento1Semana);
+        Assert.Equal("CUOTA_POR_PAGAR_7_DIAS", cuota.Tipo);
+        Assert.Equal(5, cuota.DiasRestantes);
+        Assert.Equal(80_000m, cuota.MontoAsociadoCOP);
+        Assert.Contains("del 01/10/2026 al 31/10/2026 se paga hasta el 15/11/2026", cuota.Mensaje);
         Assert.Single(panel.AlertasCarteraEnMora);
         Assert.Equal(2, panel.AlertasCumpleanosCalendario7Dias.Count);
+    }
+
+    [Theory]
+    [InlineData("2026-11-07", 0)] // Faltan 8 días
+    [InlineData("2026-11-08", 1)]
+    [InlineData("2026-11-15", 1)]
+    [InlineData("2026-11-16", 0)] // Ya es mora
+    public async Task GetAlertsPanelAsync_CuotaPorPagar_SeAvisaUnaSemanaAntesDeLaFechaLimite(string hoy, int alertas)
+    {
+        var paymentMock = new Mock<IPaymentService>();
+        paymentMock.Setup(p => p.GetOverduePortfolioAsync(null)).ReturnsAsync(new List<OverduePortfolioItemDto>
+        {
+            new()
+            {
+                UsuarioId = 4,
+                NombreCompleto = "Mario Miembro",
+                Membresias = [new() { MembresiaId = 1, CuotasPorPagar = 1, FechaLimitePago = new DateTime(2026, 11, 15) }]
+            }
+        });
+        var userMock = new Mock<IUserService>();
+        userMock.Setup(u => u.GetUpcomingBirthdaysAsync(7, It.IsAny<DateTime?>())).ReturnsAsync(new List<UpcomingBirthdayDto>());
+
+        var panel = await new AlertsService(userMock.Object, paymentMock.Object)
+            .GetAlertsPanelAsync(2, "CONTADOR", DateTime.Parse(hoy));
+
+        Assert.Equal(alertas, panel.AlertasVencimiento1Semana.Count);
     }
 }

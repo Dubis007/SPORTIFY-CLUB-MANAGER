@@ -86,10 +86,19 @@ public class OverduePortfolioItemDto
     public string Modalidad { get; set; } = "ESCUELA";
     public string? Categoria { get; set; }
 
-    /// <summary>Membresía a la que va el próximo pago: la más antigua con cuotas vencidas o, si está al día, la vigente.</summary>
+    /// <summary>Membresía a la que va el próximo pago: la más antigua con cuotas sin pagar o, si está al día, la vigente.</summary>
     public int? MembresiaId { get; set; }
     public string EstadoMembresia { get; set; } = string.Empty;
     public DateTime? FechaFinMembresia { get; set; }
+
+    /// <summary>Cuotas de periodos que ya terminaron y que todavía se pagan a tiempo, de todas sus membresías.</summary>
+    public int CuotasPorPagar { get; set; }
+
+    /// <summary>Suma de esas cuotas, descontado lo abonado.</summary>
+    public decimal PorPagarCOP { get; set; }
+
+    /// <summary>Último día para pagar a tiempo la próxima cuota de <see cref="MembresiaId"/>.</summary>
+    public DateTime? FechaLimitePago { get; set; }
 
     /// <summary>Cuotas vencidas sin pagar de todas sus membresías (el contador automático).</summary>
     public int MesesEnMora { get; set; }
@@ -117,9 +126,19 @@ public class OverdueMembershipDetailDto
     public int MembresiaId { get; set; }
     public string Plan { get; set; } = string.Empty;
     public string Estado { get; set; } = string.Empty;
+    /// <summary>Último día del periodo sin pagar más antiguo.</summary>
     public DateTime FechaFin { get; set; }
+
+    /// <summary>Cuotas de periodos que ya terminaron y que todavía se pagan a tiempo (hasta el día 15 siguiente).</summary>
+    public int CuotasPorPagar { get; set; }
+    public decimal PorPagarCOP { get; set; }
     public int CuotasVencidas { get; set; }
     public decimal DeudaCOP { get; set; }
+
+    /// <summary>Periodo, valor y fecha límite de la próxima cuota que se paga: la más antigua sin pagar.</summary>
+    public DateTime PeriodoDesde { get; set; }
+    public DateTime PeriodoHasta { get; set; }
+    public DateTime FechaLimitePago { get; set; }
     public decimal ValorCuotaCOP { get; set; }
     public decimal AbonadoCuotaCOP { get; set; }
     public decimal AbonosPendientesCOP { get; set; }

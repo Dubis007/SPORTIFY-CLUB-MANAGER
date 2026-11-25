@@ -78,11 +78,12 @@ public class RegistrationRepository : IRegistrationRepository
 
     public async Task<bool> HasActiveMembershipAsync(int usuarioId)
     {
-        // RN-03: se evalúa la membresía más reciente del deportista (mayor fecha de vencimiento).
+        // RN-03: se evalúa la última membresía asignada. Con la mayor FechaFin, una cancelada que tenía el corte más lejos
+        // tapaba a la nueva del deportista que regresó
         var estadoMasReciente = await _context.Membresias
             .AsNoTracking()
             .Where(m => m.UsuarioId == usuarioId)
-            .OrderByDescending(m => m.FechaFin)
+            .OrderByDescending(m => m.Id)
             .Select(m => (EstadoMembresia?)m.Estado)
             .FirstOrDefaultAsync();
 

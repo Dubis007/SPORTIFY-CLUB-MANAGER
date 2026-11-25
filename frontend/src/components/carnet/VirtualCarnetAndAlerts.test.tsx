@@ -132,12 +132,12 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
       ],
       alertasVencimiento1Semana: [
         {
-          tipo: 'MEMBRESIA_POR_VENCER_7_DIAS',
+          tipo: 'CUOTA_POR_PAGAR_7_DIAS',
           severidad: 'WARNING',
           usuarioId: 4,
           nombreUsuario: 'Mario Patinador',
-          titulo: 'Membresía vence en 5 días',
-          mensaje: 'Plan Club próximo a vencer',
+          titulo: 'Mensualidad por pagar',
+          mensaje: 'La cuota de Mario Patinador (Plan Club) se paga hasta el 15/12/2026.',
           esToastDirecto: false,
         },
       ],
@@ -162,7 +162,7 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
       'hide'
     );
 
-    expect(screen.getByText('Membresía vence en 5 días')).toBeInTheDocument();
+    expect(screen.getByText('Mensualidad por pagar')).toBeInTheDocument();
     expect(screen.getByText('Documento Provisional Detectado')).toBeInTheDocument();
   });
 });

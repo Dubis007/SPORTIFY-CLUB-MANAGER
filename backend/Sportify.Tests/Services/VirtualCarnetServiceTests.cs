@@ -10,6 +10,8 @@ namespace Sportify.Tests.Services;
 
 public class VirtualCarnetServiceTests
 {
+    private readonly Mock<IPaymentRepository> _paymentRepository = new();
+
     [Fact]
     public async Task VerifyByQrTokenAsync_MemberWithActiveMembership_ReturnsActivo()
     {
@@ -31,7 +33,7 @@ public class VirtualCarnetServiceTests
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr-token-activo-123")).ReturnsAsync(member);
 
-        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object);
+        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object, _paymentRepository.Object);
         var qrResult = await service.VerifyByQrTokenAsync("qr-token-activo-123");
 
         Assert.NotNull(qrResult);
@@ -61,7 +63,7 @@ public class VirtualCarnetServiceTests
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr-token-mora-456")).ReturnsAsync(member);
 
-        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object);
+        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object, _paymentRepository.Object);
 
         // En mora sin autorización -> INACTIVO
         var qrInactivo = await service.VerifyByQrTokenAsync("qr-token-mora-456");
@@ -73,6 +75,59 @@ public class VirtualCarnetServiceTests
         var qrActivoMora = await service.VerifyByQrTokenAsync("qr-token-mora-456");
         Assert.Equal("ACTIVO", qrActivoMora!.EstadoCarnet);
         Assert.True(qrActivoMora.AptoBeneficiosComerciales);
+    }
+
+    [Fact]
+    public async Task VerifyByQrTokenAsync_PeriodoQueTerminoYSePagaATiempo_SigueActivo()
+    {
+        // Se paga mes vencido: antes el carnet se apagaba el día en que terminaba el periodo
+        var ayer = Sportify.Domain.Time.ColombiaClock.Today.AddDays(-1);
+
+        Assert.Equal("ACTIVO", await EstadoAsync(MemberWithPeriodEnding(ayer)));
+    }
+
+    [Fact]
+    public async Task VerifyByQrTokenAsync_CuotaPasadaLaFechaLimite_Inactivo_SalvoQueElMesSeLiquideEnCero()
+    {
+        var fin = Sportify.Domain.Time.ColombiaClock.Today.AddDays(-40); // La fecha límite cae a lo sumo un mes después
+        var member = MemberWithPeriodEnding(fin, dias: 90);
+        Assert.Equal("INACTIVO", await EstadoAsync(member));
+
+        var mesDelPeriodo = fin.AddDays(-89 + 45);
+        _paymentRepository.Setup(r => r.GetLiquidacionesByUserAsync(4)).ReturnsAsync(
+        [
+            new LiquidacionMensual { UsuarioId = 4, Anio = mesDelPeriodo.Year, Mes = mesDelPeriodo.Month, MontoLiquidadoCOP = 0m }
+        ]);
+        Assert.Equal("ACTIVO", await EstadoAsync(member));
+    }
+
+    private static Usuario MemberWithPeriodEnding(DateTime fin, int dias = 30) => new()
+    {
+        Id = 4,
+        Nombre = "Mario",
+        Apellido = "Miembro",
+        Activo = true,
+        CarnetQrToken = "qr",
+        UsuarioRoles = new List<UsuarioRol> { new() { Rol = new Rol { Nombre = "MIEMBRO" } } },
+        Membresias = new List<Membresia>
+        {
+            new()
+            {
+                Id = 1,
+                Estado = EstadoMembresia.ACTIVA,
+                FechaInicio = fin.AddDays(-dias),
+                FechaFin = fin,
+                PlanMembresia = new PlanMembresia { PrecioCOP = 100_000m, DuracionDias = dias }
+            }
+        }
+    };
+
+    private async Task<string> EstadoAsync(Usuario member)
+    {
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr")).ReturnsAsync(member);
+        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object, _paymentRepository.Object);
+        return (await service.VerifyByQrTokenAsync("qr"))!.EstadoCarnet;
     }
 
     [Fact]
@@ -95,7 +150,7 @@ public class VirtualCarnetServiceTests
         storageMock.Setup(s => s.SaveFileAsync(It.IsAny<IFormFile>(), "carnet-photos"))
             .ReturnsAsync("foto-guid.png");
 
-        var service = new VirtualCarnetService(userRepo.Object, storageMock.Object);
+        var service = new VirtualCarnetService(userRepo.Object, storageMock.Object, _paymentRepository.Object);
 
         // Bloqueado para ENTRENADOR, CONTADOR y otro MIEMBRO
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>

@@ -92,16 +92,15 @@ public class AttendanceBillingService : IAttendanceBillingService
         var diasEfectivos = asistenciasUsuario.Count(a =>
             a.Estado is EstadoAsistencia.PRESENTE or EstadoAsistencia.TARDE);
 
-        var membresia = miembro.Membresias?
-            .OrderByDescending(m => m.FechaFin)
-            .FirstOrDefault();
-
-        var precioBase = membresia?.PlanMembresia?.PrecioCOP ?? DefaultBasePlanPriceCOP;
-        var (tipoSugerido, montoSugerido, montoCasoEspecial) = CalculateSuggestedBilling(precioBase, diasEfectivos);
-
         var requestedType = string.IsNullOrWhiteSpace(dto.TipoLiquidacion)
             ? "AUTOMATICO"
             : dto.TipoLiquidacion.Trim().ToUpperInvariant();
+
+        var membresia = MembershipDebtRules.ResolveMembershipForMonth(
+            miembro.Membresias, dto.Anio, dto.Mes, casoEspecial: requestedType == MembershipDebtRules.SpecialCaseSettlement);
+
+        var precioBase = membresia?.PlanMembresia?.PrecioCOP ?? DefaultBasePlanPriceCOP;
+        var (tipoSugerido, montoSugerido, montoCasoEspecial) = CalculateSuggestedBilling(precioBase, diasEfectivos);
 
         string tipoAplicado;
         decimal montoAplicado;
@@ -121,7 +120,7 @@ public class AttendanceBillingService : IAttendanceBillingService
             tipoAplicado = "MITAD";
             montoAplicado = Math.Round(precioBase * 0.5m, 2);
         }
-        else if (requestedType == "CASO_ESPECIAL")
+        else if (requestedType == MembershipDebtRules.SpecialCaseSettlement)
         {
             if (string.IsNullOrWhiteSpace(dto.Observacion) || dto.Observacion.Trim().Length < 5)
             {
@@ -129,7 +128,7 @@ public class AttendanceBillingService : IAttendanceBillingService
                     "El Caso Especial de liquidación exige obligatoriamente una observación explicativa (mínimo 5 caracteres).");
             }
 
-            tipoAplicado = "CASO_ESPECIAL";
+            tipoAplicado = MembershipDebtRules.SpecialCaseSettlement;
             montoAplicado = montoCasoEspecial;
         }
         else
@@ -173,9 +172,9 @@ public class AttendanceBillingService : IAttendanceBillingService
         // Solo PRESENTE y TARDE cuentan para cobro
         var efectivas = totalPresente + totalTarde;
 
-        var membresia = u.Membresias?
-            .OrderByDescending(m => m.FechaFin)
-            .FirstOrDefault();
+        // La del mes ya liquidado es la que quedó guardada; si no, la que el deportista tenía ese mes
+        var membresia = u.Membresias?.FirstOrDefault(m => m.Id == liquidacionGuardada?.MembresiaId)
+            ?? MembershipDebtRules.ResolveMembershipForMonth(u.Membresias, year, month);
 
         var planNombre = membresia?.PlanMembresia?.Nombre ?? "Plan Mensual";
         var precioBase = membresia?.PlanMembresia?.PrecioCOP ?? DefaultBasePlanPriceCOP;

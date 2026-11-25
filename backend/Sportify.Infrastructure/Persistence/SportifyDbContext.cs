@@ -457,7 +457,7 @@ public class SportifyDbContext : DbContext
                 Id = 1, 
                 UsuarioId = 4, // Mario (Miembro)
                 PlanMembresiaId = 2, 
-                FechaInicio = DateTime.UtcNow.AddDays(-10), 
+                FechaInicio = DateTime.UtcNow.AddDays(-40), // El pago de ejemplo cubre el primer periodo
                 FechaFin = DateTime.UtcNow.AddDays(20), 
                 Estado = EstadoMembresia.ACTIVA 
             }

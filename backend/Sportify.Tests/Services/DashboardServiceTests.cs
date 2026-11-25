@@ -23,7 +23,7 @@ public class DashboardServiceTests
         mockRepo.Setup(r => r.GetMembershipsGroupedByStatusAsync())
             .ReturnsAsync(Array.Empty<(EstadoMembresia Estado, int Count)>());
         mockRepo.Setup(r => r.CountActiveMembersWithoutAttendanceSinceAsync(It.IsAny<DateTime>())).ReturnsAsync(0);
-        mockRepo.Setup(r => r.CountMembershipsExpiringBetweenAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>())).ReturnsAsync(0);
+        mockRepo.Setup(r => r.CountActiveMembershipsEndedBetweenAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>())).ReturnsAsync(0);
 
         var service = new DashboardService(mockRepo.Object);
         var stats = await service.GetStatsAsync();
@@ -63,7 +63,11 @@ public class DashboardServiceTests
                 (EstadoMembresia.VENCIDA, 2)
             });
         mockRepo.Setup(r => r.CountActiveMembersWithoutAttendanceSinceAsync(It.IsAny<DateTime>())).ReturnsAsync(3);
-        mockRepo.Setup(r => r.CountMembershipsExpiringBetweenAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>())).ReturnsAsync(1);
+        // Se paga mes vencido: hasta el 15 se avisa de los periodos que terminaron desde el 15 del mes pasado
+        var hoy = Sportify.Domain.Time.ColombiaClock.Today;
+        var limite = Sportify.Domain.Rules.MembershipDebtRules.UpcomingPaymentDeadline(hoy);
+        var porPagar = (limite - hoy).Days <= 7 ? 1 : 0;
+        mockRepo.Setup(r => r.CountActiveMembershipsEndedBetweenAsync(limite.AddMonths(-1), hoy)).ReturnsAsync(1);
 
         var service = new DashboardService(mockRepo.Object);
         var stats = await service.GetStatsAsync();
@@ -72,10 +76,10 @@ public class DashboardServiceTests
         Assert.Equal(600000m, stats.IngresosAnualesCOP);
         Assert.Equal(12, stats.IngresosUltimos12Meses.Count);
         Assert.Equal(3, stats.AlertasAccionables.MiembrosSinAsistencia21Dias);
-        Assert.Equal(1, stats.AlertasAccionables.MembresiasPorVencer7Dias);
+        Assert.Equal(porPagar, stats.AlertasAccionables.MembresiasPorVencer7Dias);
         Assert.Equal(2, stats.AlertasAccionables.MembresiasVencidas);
         Assert.Equal(2, stats.AlertasAccionables.PagosPendientesRevision);
-        Assert.Equal(8, stats.AlertasAccionables.TotalAlertas);
+        Assert.Equal(7 + porPagar, stats.AlertasAccionables.TotalAlertas);
     }
 
     [Fact]

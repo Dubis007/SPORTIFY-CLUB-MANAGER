@@ -102,7 +102,7 @@ export default function AlertsPopoverButton() {
         type="button"
         popoverTarget={ALERTS_PANEL_ID}
         aria-label={totalAlerts > 0 ? `Alertas in-app: ${totalAlerts} pendientes` : 'Alertas in-app'}
-        title="Alertas In-App (Vencimientos 7 días, Mora, Cumpleaños y Documento)"
+        title="Alertas In-App (Cuotas por pagar, Mora, Cumpleaños y Documento)"
         className="relative p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition-colors"
       >
         <Bell size={15} aria-hidden="true" />
@@ -225,7 +225,7 @@ export default function AlertsPopoverButton() {
 
           {totalAlerts === 0 && (
             <p className="text-xs text-slate-400 text-center py-6">
-              No tienes alertas pendientes de vencimiento, mora ni cumpleaños en los próximos 7 días.
+              No tienes alertas pendientes de cuotas por pagar, mora ni cumpleaños en los próximos 7 días.
             </p>
           )}
         </div>

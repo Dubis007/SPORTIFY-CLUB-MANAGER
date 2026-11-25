@@ -37,7 +37,6 @@ public class PaymentVoucherDataDto
     public string SedeNombre { get; set; } = "Sede General";
     public string PlanNombre { get; set; } = "Cargo Administrativo / Membresía";
     public DateTime? FechaInicioMembresia { get; set; }
-    public DateTime? FechaFinMembresia { get; set; }
     public decimal MontoCOP { get; set; }
     public string Estado { get; set; } = string.Empty;
     public DateTime FechaPago { get; set; }

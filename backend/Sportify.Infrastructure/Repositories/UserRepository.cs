@@ -31,6 +31,7 @@ public class UserRepository : IUserRepository
             .Include(u => u.UsuarioRoles)
                 .ThenInclude(ur => ur.Rol)
             .Include(u => u.Membresias)
+                .ThenInclude(m => m.PlanMembresia)
             .Include(u => u.Pagos)
             .FirstOrDefaultAsync(u => u.Id == id);
     }
@@ -56,6 +57,7 @@ public class UserRepository : IUserRepository
             .Include(u => u.UsuarioRoles)
                 .ThenInclude(ur => ur.Rol)
             .Include(u => u.Membresias)
+                .ThenInclude(m => m.PlanMembresia)
             .FirstOrDefaultAsync(u => u.CarnetQrToken == cleanToken);
     }
 

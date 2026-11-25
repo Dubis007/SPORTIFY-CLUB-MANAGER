@@ -1,6 +1,7 @@
 using Sportify.Application.DTOs.Dashboard;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Rules;
 
 namespace Sportify.Application.Services;
 
@@ -36,8 +37,7 @@ public class DashboardService : IDashboardService
 
         var sinAsistencia21Dias = await _dashboardRepository.CountActiveMembersWithoutAttendanceSinceAsync(
             ahora.AddDays(-DiasAlertaInasistencia));
-        var porVencer7Dias = await _dashboardRepository.CountMembershipsExpiringBetweenAsync(
-            ahora, ahora.AddDays(DiasAlertaPorVencer));
+        var porPagar7Dias = await CountFeesDueSoonAsync(ahora.Date);
         var membresiasVencidas = membresiasAgrupadas.FirstOrDefault(g => g.Estado == EstadoMembresia.VENCIDA).Count;
 
         var meses12 = Enumerable.Range(0, MesesSerieAnual).Select(i => inicioSerie12.AddMonths(i)).ToList();
@@ -82,12 +82,24 @@ public class DashboardService : IDashboardService
             AlertasAccionables = new DashboardAlertsDto
             {
                 MiembrosSinAsistencia21Dias = sinAsistencia21Dias,
-                MembresiasPorVencer7Dias = porVencer7Dias,
+                MembresiasPorVencer7Dias = porPagar7Dias,
                 MembresiasVencidas = membresiasVencidas,
                 PagosPendientesRevision = pagosPendientes
             },
             GeneradoEn = ahora
         };
+    }
+
+    /// <summary>
+    /// Membresías con una cuota que se debe pagar en los próximos 7 días. Se paga mes vencido: la cuota de un periodo se
+    /// puede pagar desde que termina hasta el día 15 siguiente, así que todas las de esa ventana comparten fecha límite.
+    /// </summary>
+    private async Task<int> CountFeesDueSoonAsync(DateTime hoy)
+    {
+        var limite = MembershipDebtRules.UpcomingPaymentDeadline(hoy);
+        return (limite - hoy).Days <= DiasAlertaPorVencer
+            ? await _dashboardRepository.CountActiveMembershipsEndedBetweenAsync(limite.AddMonths(-1), hoy)
+            : 0;
     }
 
     public async Task<DashboardLiveMetricsDto> GetLiveMetricsAsync()

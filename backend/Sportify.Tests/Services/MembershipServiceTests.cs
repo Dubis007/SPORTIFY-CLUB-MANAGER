@@ -33,11 +33,13 @@ public class MembershipServiceTests
         {
             UsuarioId = 4,
             PlanMembresiaId = 2,
-            FechaInicio = startDate
+            FechaInicio = startDate.AddHours(15) // La hora y la zona del ISO no cuentan
         });
 
         Assert.Equal(50, result.Id);
         Assert.Equal("ACTIVA", result.Estado);
+        Assert.Equal(startDate, result.FechaInicio);
+        Assert.Equal(DateTimeKind.Unspecified, result.FechaInicio.Kind);
         Assert.Equal(startDate.AddDays(30), result.FechaFin);
     }
 

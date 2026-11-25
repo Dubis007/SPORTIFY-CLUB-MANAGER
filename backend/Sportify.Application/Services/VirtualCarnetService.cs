@@ -3,7 +3,6 @@ using Sportify.Application.DTOs.Carnet;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
-using Sportify.Domain.Enums;
 using Sportify.Domain.Rules;
 using Sportify.Domain.Time;
 
@@ -15,14 +14,27 @@ public class VirtualCarnetService : IVirtualCarnetService
 
     private readonly IUserRepository _userRepository;
     private readonly IFileStorageService _fileStorageService;
+    private readonly IPaymentRepository _paymentRepository;
 
-    public VirtualCarnetService(IUserRepository userRepository, IFileStorageService fileStorageService)
+    public VirtualCarnetService(
+        IUserRepository userRepository,
+        IFileStorageService fileStorageService,
+        IPaymentRepository paymentRepository)
     {
         _userRepository = userRepository;
         _fileStorageService = fileStorageService;
+        _paymentRepository = paymentRepository;
     }
 
-    public static (string EstadoCarnet, string Motivo) EvaluateCarnetStatus(Usuario u, string primaryRole, DateTime todayColombia)
+    /// <summary>
+    /// Se paga mes vencido: el carnet del deportista está activo mientras no tenga cuotas que pasaron su fecha límite, o
+    /// con autorización para entrenar en mora. Las liquidaciones se necesitan porque un mes de $0 no es una cuota.
+    /// </summary>
+    public static (string EstadoCarnet, string Motivo) EvaluateCarnetStatus(
+        Usuario u,
+        string primaryRole,
+        DateTime todayColombia,
+        IEnumerable<LiquidacionMensual> liquidaciones)
     {
         if (!u.Activo)
             return ("INACTIVO", "Cuenta de usuario inactiva");
@@ -30,10 +42,8 @@ public class VirtualCarnetService : IVirtualCarnetService
         if (!string.Equals(primaryRole, "MIEMBRO", StringComparison.OrdinalIgnoreCase))
             return ("ACTIVO", $"Personal institucional activo ({primaryRole})");
 
-        var hasActiveMembership = u.Membresias != null && u.Membresias.Any(m =>
-            m.Estado == EstadoMembresia.ACTIVA && m.FechaFin.Date >= todayColombia.Date);
-
-        if (hasActiveMembership)
+        var membresias = u.Membresias ?? [];
+        if (membresias.Any(m => MembershipDebtRules.IsInGoodStanding(m, membresias, liquidaciones, todayColombia)))
             return ("ACTIVO", "Membresía activa y al día");
 
         // Regla confirmada: Si el miembro está en mora pero tiene autorización para entrenar, el QR sale ACTIVO
@@ -59,7 +69,7 @@ public class VirtualCarnetService : IVirtualCarnetService
             return null;
 
         await EnsureQrTokenAsync(user);
-        return BuildCarnetDto(user);
+        return await BuildCarnetDtoAsync(user);
     }
 
     public async Task<PublicCarnetVerificationDto?> VerifyByQrTokenAsync(string qrToken)
@@ -70,7 +80,7 @@ public class VirtualCarnetService : IVirtualCarnetService
 
         var primaryRole = ResolvePrimaryRole(user);
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre);
-        var (estado, _) = EvaluateCarnetStatus(user, primaryRole, ColombiaClock.Today);
+        var (estado, _) = await EvaluateCarnetStatusAsync(user, primaryRole);
         var tieneFoto = !string.IsNullOrWhiteSpace(user.FotoCarnetRuta);
 
         return new PublicCarnetVerificationDto
@@ -124,7 +134,7 @@ public class VirtualCarnetService : IVirtualCarnetService
         if (!string.IsNullOrWhiteSpace(fotoAnterior) && !string.Equals(fotoAnterior, relativePath, StringComparison.OrdinalIgnoreCase))
             StoredFileCleanup.DeleteStoredFiles(_fileStorageService, [fotoAnterior]);
 
-        return BuildCarnetDto(user);
+        return await BuildCarnetDtoAsync(user);
     }
 
     public async Task<(byte[] Content, string ContentType, string FileName)?> GetPhotoByQrTokenAsync(string qrToken)
@@ -158,11 +168,17 @@ public class VirtualCarnetService : IVirtualCarnetService
             .Select(ur => ur.Rol?.Nombre)
             .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r)) ?? "MIEMBRO";
 
-    private static VirtualCarnetDto BuildCarnetDto(Usuario user)
+    private async Task<(string EstadoCarnet, string Motivo)> EvaluateCarnetStatusAsync(Usuario user, string primaryRole)
+    {
+        var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(user.Id) ?? [];
+        return EvaluateCarnetStatus(user, primaryRole, ColombiaClock.Today, liquidaciones);
+    }
+
+    private async Task<VirtualCarnetDto> BuildCarnetDtoAsync(Usuario user)
     {
         var primaryRole = ResolvePrimaryRole(user);
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre);
-        var (estado, motivo) = EvaluateCarnetStatus(user, primaryRole, ColombiaClock.Today);
+        var (estado, motivo) = await EvaluateCarnetStatusAsync(user, primaryRole);
         var tieneFoto = !string.IsNullOrWhiteSpace(user.FotoCarnetRuta);
         var token = user.CarnetQrToken ?? string.Empty;
 

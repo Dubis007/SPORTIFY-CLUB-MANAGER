@@ -37,10 +37,10 @@ public class SettleMonthlyAttendanceDto
     [Range(1, int.MaxValue)]
     public int UsuarioId { get; set; }
 
-    [Range(2020, 2100)]
+    [Range(2020, 2100, ErrorMessage = "El año debe estar entre 2020 y 2100.")]
     public int Anio { get; set; }
 
-    [Range(1, 12)]
+    [Range(1, 12, ErrorMessage = "El mes debe estar entre 1 y 12.")]
     public int Mes { get; set; }
 
     /// <summary>Tipo de liquidación: "COMPLETO", "MITAD" o "CASO_ESPECIAL" (o "AUTOMATICO" para aplicar regla >=16 / <=15).</summary>

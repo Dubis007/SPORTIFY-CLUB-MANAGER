@@ -142,6 +142,28 @@ describe('MembershipsPage: estado de la membresía', () => {
     expect(statusSelect(row)).toHaveDisplayValue('Pendiente');
   });
 
+  it('asigna la membresía con la fecha elegida, sin cambiarla por la zona horaria', async () => {
+    vi.mocked(membershipService.createMembership).mockResolvedValue(membership({ id: 2 }));
+    await renderWith(membership());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar Membresía' }));
+    await screen.findByRole('option', { name: /Mario Gómez \(miembro@sportify\.com\)/ });
+    fireEvent.change(screen.getByLabelText('Deportista'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Plan de Membresía'), { target: { value: '2' } });
+    const inicio = screen.getByLabelText('Fecha de Inicio');
+    expect(inicio).toHaveAccessibleDescription(/la primera cuota se cobra cuando termina el primer periodo/);
+    fireEvent.change(inicio, { target: { value: '2026-12-01' } });
+    fireEvent.submit(inicio.closest('form')!);
+
+    await waitFor(() =>
+      expect(membershipService.createMembership).toHaveBeenCalledWith({
+        usuarioId: 4,
+        planMembresiaId: 2,
+        fechaInicio: '2026-12-01',
+      })
+    );
+  });
+
   it('si no se puede asignar la membresía, el motivo queda dentro del formulario', async () => {
     vi.mocked(membershipService.createMembership).mockRejectedValue({
       response: { data: { message: 'El usuario ya tiene una membresía Activa o Pendiente.' } },

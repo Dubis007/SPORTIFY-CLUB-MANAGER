@@ -119,7 +119,6 @@ public class ReportRepository : IReportRepository
             SedeNombre = pago.Usuario?.Sede?.Nombre ?? "Sede Principal",
             PlanNombre = pago.Membresia?.PlanMembresia?.Nombre ?? "Cuota Deportiva / Cargo Directo",
             FechaInicioMembresia = pago.Membresia?.FechaInicio,
-            FechaFinMembresia = pago.Membresia?.FechaFin,
             MontoCOP = pago.MontoCOP,
             Estado = pago.Estado.ToString(),
             FechaPago = pago.FechaPago,

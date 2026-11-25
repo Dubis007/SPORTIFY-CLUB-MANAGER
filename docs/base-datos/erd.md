@@ -165,7 +165,7 @@ El modelo de datos está diseñado para soportar los 13 requisitos funcionales d
 | usuario_id    | INT      | FK → usuarios                        |
 | plan_id       | INT      | FK → planes_membresia                |
 | fecha_inicio  | DATE     | Inicio de la membresía               |
-| fecha_fin     | DATE     | Vencimiento de la membresía          |
+| fecha_fin     | DATE     | Último día del periodo sin pagar más antiguo (se paga mes vencido) |
 | estado        | ENUM     | ACTIVA, VENCIDA, SUSPENDIDA, PENDIENTE|
 
 ### pagos
@@ -216,8 +216,8 @@ PENDIENTE → RECHAZADO (requiere comentario) [RN-05]
 
 ### Estado de Membresía
 ```
-PENDIENTE → ACTIVA (cuando se aprueba el pago)
-ACTIVA → VENCIDA (cuando pasa la fecha_fin)
+PENDIENTE o VENCIDA → ACTIVA (al cubrir una cuota sin deber otras vencidas, o por la administración)
+ACTIVA → VENCIDA (por la administración: exige ya la cuota más antigua)
 ACTIVA, VENCIDA o PENDIENTE → SUSPENDIDA (cancelada por el titular o por la administración)
 SUSPENDIDA es final: no se reactiva; si el deportista regresa, se le asigna una membresía nueva
 ```

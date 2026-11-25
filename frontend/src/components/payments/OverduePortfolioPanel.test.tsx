@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OverduePortfolioPanel from './OverduePortfolioPanel';
 import { paymentService } from '../../services/api/paymentService';
@@ -21,8 +21,13 @@ describe('OverduePortfolioPanel — Cartera en Mora Acumulable y Autorización d
     plan: 'Plan Club',
     estado: 'VENCIDA',
     fechaFin: '2026-09-15T00:00:00',
+    cuotasPorPagar: 0,
+    porPagarCOP: 0,
     cuotasVencidas: 2,
     deudaCOP: 180000,
+    periodoDesde: '2026-08-17T00:00:00',
+    periodoHasta: '2026-09-15T00:00:00',
+    fechaLimitePago: '2026-10-15T00:00:00',
     valorCuotaCOP: 120000,
     abonadoCuotaCOP: 60000,
     abonosPendientesCOP: 0,
@@ -42,6 +47,9 @@ describe('OverduePortfolioPanel — Cartera en Mora Acumulable y Autorización d
     membresiaId: 2,
     estadoMembresia: 'VENCIDA',
     fechaFinMembresia: '2026-09-15T00:00:00',
+    cuotasPorPagar: 0,
+    porPagarCOP: 0,
+    fechaLimitePago: '2026-10-15T00:00:00',
     mesesEnMora: 2,
     totalLiquidadoSinRecargosCOP: 240000,
     totalAbonadoAprobadoCOP: 60000,
@@ -79,6 +87,25 @@ describe('OverduePortfolioPanel — Cartera en Mora Acumulable y Autorización d
       expect(paymentService.authorizeOverdueTraining).toHaveBeenCalledWith(4, true);
     });
     expect(await screen.findByText(/Autorizado \(QR Activo\)/i)).toBeInTheDocument();
+  });
+
+  it('muestra lo que se paga a tiempo y su fecha límite', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([
+      {
+        ...overdueItem,
+        cuotasPorPagar: 1,
+        porPagarCOP: 120000,
+        fechaLimitePago: '2026-12-15T00:00:00',
+        mesesEnMora: 0,
+        deudaAcumuladaCOP: 0,
+      },
+    ]);
+
+    render(<OverduePortfolioPanel />);
+
+    const row = (await screen.findByRole('rowheader', { name: /Mario Deudor/ })).closest('tr')!;
+    expect(within(row).getByText('Hasta el 15/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Por Pagar a Tiempo:').parentElement).toHaveTextContent(/120\.000/);
   });
 
   it('señala la deuda congelada de una membresía cancelada o reemplazada', async () => {

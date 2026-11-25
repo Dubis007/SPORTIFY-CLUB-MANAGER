@@ -22,7 +22,6 @@ public class PaymentVoucherPdfTests
             SedeNombre = "Sede Principal Norte",
             PlanNombre = "Plan Premium",
             FechaInicioMembresia = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
-            FechaFinMembresia = new DateTime(2026, 10, 31, 0, 0, 0, DateTimeKind.Utc),
             MontoCOP = 120000m,
             Estado = "APROBADO",
             FechaPago = new DateTime(2026, 10, 5, 14, 30, 0, DateTimeKind.Utc),

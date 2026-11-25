@@ -9,8 +9,13 @@ const debt: OverdueMembershipDetail = {
   plan: 'Plan Premium',
   estado: 'VENCIDA',
   fechaFin: '2026-09-30T00:00:00',
+  cuotasPorPagar: 0,
+  porPagarCOP: 0,
   cuotasVencidas: 2,
   deudaCOP: 170000,
+  periodoDesde: '2026-09-01T00:00:00',
+  periodoHasta: '2026-09-30T00:00:00',
+  fechaLimitePago: '2026-10-15T00:00:00',
   valorCuotaCOP: 100000,
   abonadoCuotaCOP: 30000,
   abonosPendientesCOP: 20000,
@@ -50,6 +55,14 @@ const chooseAbono = (dialog: HTMLElement) => {
 };
 
 describe('MemberPaymentDialog — reporte de pago o abono del deportista', () => {
+  it('indica qué periodo paga y si lo está adelantando', () => {
+    const { dialog } = renderDialog({ cuotasVencidas: 0, deudaCOP: 0 });
+
+    expect(within(dialog).getByText('Periodo').nextElementSibling).toHaveTextContent('01/09/2026 al 30/09/2026');
+    expect(within(dialog).getByText('Fecha límite de pago').nextElementSibling).toHaveTextContent('15/10/2026');
+    expect(within(dialog).getByText(/este pago adelanta la cuota del periodo en curso/)).toBeInTheDocument();
+  });
+
   it('se abre como <dialog> nativo con el saldo de la cuota y la mensualidad elegida', () => {
     const { dialog } = renderDialog();
 

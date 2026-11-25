@@ -63,7 +63,7 @@ public class DashboardAlertsDto
     /// <summary>Miembros activos sin registro de asistencia presente en los últimos 21 días (&gt; 3 semanas).</summary>
     public int MiembrosSinAsistencia21Dias { get; set; }
 
-    /// <summary>Membresías activas cuya FechaFin vence dentro de los próximos 7 días.</summary>
+    /// <summary>Membresías activas con una cuota por pagar cuya fecha límite llega en los próximos 7 días.</summary>
     public int MembresiasPorVencer7Dias { get; set; }
 
     /// <summary>Membresías vencidas o en mora registradas en el padrón.</summary>

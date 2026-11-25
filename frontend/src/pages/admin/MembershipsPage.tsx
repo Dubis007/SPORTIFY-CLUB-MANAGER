@@ -131,7 +131,7 @@ export default function MembershipsPage() {
     const createDto: CreateMembershipDto = {
       usuarioId: formData.usuarioId,
       planMembresiaId: formData.planMembresiaId,
-      fechaInicio: new Date(formData.fechaInicio).toISOString(),
+      fechaInicio: formData.fechaInicio,
     };
 
     const failure = await createMembership(createDto);
@@ -143,7 +143,7 @@ export default function MembershipsPage() {
       setFormData({
         usuarioId: 0,
         planMembresiaId: 0,
-        fechaInicio: new Date().toISOString().split('T')[0],
+        fechaInicio: getColombiaTodayIsoDate(),
       });
     }
   };
@@ -173,7 +173,7 @@ export default function MembershipsPage() {
     requestConfirm({
       title: `Cancelar la membresía de ${membership.usuarioNombre}`,
       description:
-        'Una membresía cancelada no se puede reactivar. Lo vencido hasta hoy se sigue cobrando y no crece más. Si el deportista regresa, se le asigna una membresía nueva.',
+        'Una membresía cancelada no se puede reactivar. Los periodos que ya terminaron se siguen cobrando y la deuda no crece más; del periodo en curso solo se cobran los días entrenados que se liquiden como caso especial. Si el deportista regresa, se le asigna una membresía nueva.',
       confirmLabel: 'Cancelar la membresía',
       cancelLabel: 'Volver sin cancelar',
       variant: 'danger',
@@ -307,7 +307,7 @@ export default function MembershipsPage() {
                   <th scope="col" className="px-5 py-3.5">Deportista</th>
                   <th scope="col" className="px-5 py-3.5">Plan</th>
                   <th scope="col" className="px-5 py-3.5">Inicio</th>
-                  <th scope="col" className="px-5 py-3.5">Vencimiento</th>
+                  <th scope="col" className="px-5 py-3.5">Fin del periodo por pagar</th>
                   <th scope="col" className="px-5 py-3.5 text-center">Estado</th>
                   <th scope="col" className="px-5 py-3.5 text-right">Cambiar Estado</th>
                 </tr>
@@ -450,10 +450,14 @@ export default function MembershipsPage() {
                 <label htmlFor="membership-form-fecha-inicio" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                   Fecha de Inicio
                 </label>
+                <p id="membership-form-fecha-inicio-ayuda" className="mb-1.5 text-[11px] text-slate-400">
+                  Se paga mes vencido: la primera cuota se cobra cuando termina el primer periodo.
+                </p>
                 <input
                   id="membership-form-fecha-inicio"
                   type="date"
                   required
+                  aria-describedby="membership-form-fecha-inicio-ayuda"
                   value={formData.fechaInicio}
                   onChange={(e) => setFormData({ ...formData, fechaInicio: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 outline-none focus:border-blue-500"

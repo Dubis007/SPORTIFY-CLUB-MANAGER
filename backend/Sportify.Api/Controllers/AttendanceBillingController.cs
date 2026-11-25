@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,8 +29,8 @@ public class AttendanceBillingController : ControllerBase
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetMonthlyAudit(
-        [FromQuery] int? year = null,
-        [FromQuery] int? month = null,
+        [FromQuery, Range(2020, 2100, ErrorMessage = "El año debe estar entre 2020 y 2100.")] int? year = null,
+        [FromQuery, Range(1, 12, ErrorMessage = "El mes debe estar entre 1 y 12.")] int? month = null,
         [FromQuery] string? search = null,
         [FromQuery] string? categoria = null,
         [FromQuery] int? usuarioId = null)

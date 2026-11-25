@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { OverduePortfolioItem } from '../../models';
 import { paymentService } from '../../services/api/paymentService';
+import { formatPeriodDate } from '../../utils/membershipDebt';
 
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat('es-CO', {
@@ -75,6 +76,7 @@ export default function OverduePortfolioPanel() {
   };
 
   const totalDeudaCOP = items.reduce((acc, cur) => acc + (cur.deudaAcumuladaCOP || 0), 0);
+  const totalPorPagarCOP = items.reduce((acc, cur) => acc + (cur.porPagarCOP || 0), 0);
 
   return (
     <div className="space-y-5">
@@ -84,10 +86,14 @@ export default function OverduePortfolioPanel() {
             <ShieldAlert size={18} className="text-amber-400" /> Cartera en Mora Acumulable (Sin Intereses ni Recargos)
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Cada periodo del plan que empieza sin pagarse suma una cuota, por el valor de la mensualidad y sin intereses, impuestos ni recargos. Los pagos cubren primero la cuota más antigua, y al cancelarse una membresía su deuda deja de crecer. Puedes autorizar que el deportista siga entrenando y mantenga activo su Carnet QR mientras se pone al día.
+            Se paga mes vencido: la cuota de un periodo se paga desde que termina hasta el día 15 siguiente, y desde el 16 queda vencida. Cada cuota vale la mensualidad, sin intereses, impuestos ni recargos. Los pagos cubren primero la cuota más antigua, y al cancelarse una membresía su deuda deja de crecer. Puedes autorizar que el deportista siga entrenando y mantenga activo su Carnet QR mientras se pone al día.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+            <span className="text-slate-400">Por Pagar a Tiempo: </span>
+            <strong className="text-slate-100 font-bold">{formatCurrency(totalPorPagarCOP)}</strong>
+          </div>
           <div className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
             <span className="text-slate-400">Deuda Acumulada Total: </span>
             <strong className="text-amber-300 font-bold">{formatCurrency(totalDeudaCOP)}</strong>
@@ -117,6 +123,7 @@ export default function OverduePortfolioPanel() {
             <thead>
               <tr className="bg-slate-950/70 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
                 <th scope="col" className="p-4 font-semibold">Deportista</th>
+                <th scope="col" className="p-4 font-semibold">Por Pagar</th>
                 <th scope="col" className="p-4 font-semibold text-center">Cuotas Vencidas</th>
                 <th scope="col" className="p-4 font-semibold">Total Liquidado</th>
                 <th scope="col" className="p-4 font-semibold">Abonos Aprobados</th>
@@ -129,14 +136,14 @@ export default function OverduePortfolioPanel() {
               {loading && items.length === 0 ? (
                 [1, 2].map((r) => (
                   <tr key={r} className="animate-pulse">
-                    <td colSpan={7} className="p-4">
+                    <td colSpan={8} className="p-4">
                       <div className="h-8 bg-slate-800 rounded-lg" />
                     </td>
                   </tr>
                 ))
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-10 text-center text-slate-400">
+                  <td colSpan={8} className="p-10 text-center text-slate-400">
                     <DollarSign size={24} className="mx-auto text-emerald-400 mb-2" />
                     Excelente: No hay deportistas con cartera en mora ni saldos vencidos pendientes.
                   </td>
@@ -144,12 +151,20 @@ export default function OverduePortfolioPanel() {
               ) : (
                 items.map((item) => (
                   <tr key={item.usuarioId} className="hover:bg-slate-800/40 transition-colors">
-                    <td className="p-4">
+                    <th scope="row" className="p-4 text-left font-normal">
                       <div className="font-bold text-slate-100 text-sm">{item.nombreCompleto}</div>
                       <div className="text-[11px] text-slate-400 mt-0.5">
                         {item.tipoDocumento} {item.numeroDocumento} · {item.modalidad}{' '}
                         {item.categoria ? `(${item.categoria})` : ''}
                       </div>
+                    </th>
+                    <td className="p-4 text-slate-300 font-medium">
+                      {formatCurrency(item.porPagarCOP)}
+                      {item.cuotasPorPagar > 0 && item.mesesEnMora === 0 && item.fechaLimitePago && (
+                        <p className="mt-0.5 text-[11px] font-normal text-slate-400">
+                          Hasta el {formatPeriodDate(item.fechaLimitePago)}
+                        </p>
+                      )}
                     </td>
                     <td className="p-4 text-center">
                       <span className="px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-bold">

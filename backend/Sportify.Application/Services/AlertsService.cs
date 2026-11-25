@@ -6,17 +6,14 @@ namespace Sportify.Application.Services;
 
 public class AlertsService : IAlertsService
 {
+    private const int DiasAntesDeLaFechaLimite = 7;
+
     private readonly IUserService _userService;
-    private readonly IMembershipService _membershipService;
     private readonly IPaymentService _paymentService;
 
-    public AlertsService(
-        IUserService userService,
-        IMembershipService membershipService,
-        IPaymentService paymentService)
+    public AlertsService(IUserService userService, IPaymentService paymentService)
     {
         _userService = userService;
-        _membershipService = membershipService;
         _paymentService = paymentService;
     }
 
@@ -74,46 +71,40 @@ public class AlertsService : IAlertsService
             });
         }
 
-        // 3. Alertas de Vencimiento (1 semana antes / ventana días 8 al 15) y Cartera en Mora (ADMIN, CONTADOR y MIEMBRO)
+        // 3. Cuotas por pagar (1 semana antes de la fecha límite) y Cartera en Mora (ADMIN, CONTADOR y MIEMBRO)
         if (isFinancialStaff || role == "MIEMBRO")
         {
-            var memberships = isFinancialStaff
-                ? (await _membershipService.GetAllMembershipsAsync()).ToList()
-                : (await _membershipService.GetMembershipsByUserAsync(requesterUserId)).ToList();
+            var filterUser = isFinancialStaff ? (int?)null : requesterUserId;
+            var cartera = (await _paymentService.GetOverduePortfolioAsync(filterUser)).ToList();
 
-            foreach (var m in memberships)
+            // Se paga mes vencido: se avisa de la cuota del periodo que ya terminó, no del que está en curso. Las cuotas
+            // que ya pasaron la fecha límite van en la cartera en mora
+            foreach (var titular in cartera)
             {
-                var diasParaVencer = (int)(m.FechaFin.Date - today).TotalDays;
-                var venceEnUnaSemana = m.Estado == "ACTIVA" && diasParaVencer is >= 0 and <= 7;
-                var enAlertaDia15 = panel.EnVentanaAlertaTemprana8Al15 && m.Estado == "PENDIENTE";
-
-                if (venceEnUnaSemana || enAlertaDia15)
+                foreach (var cuota in titular.Membresias.Where(m => m.CuotasPorPagar > 0 && m.CuotasVencidas == 0))
                 {
-                    var diasAl15 = Math.Max(0, 15 - today.Day);
-                    var diasMostrar = venceEnUnaSemana ? diasParaVencer : diasAl15;
+                    var diasRestantes = (int)(cuota.FechaLimitePago.Date - today).TotalDays;
+                    if (diasRestantes is < 0 or > DiasAntesDeLaFechaLimite)
+                        continue;
 
                     panel.AlertasVencimiento1Semana.Add(new AlertNotificationItemDto
                     {
-                        Tipo = venceEnUnaSemana ? "VENCIMIENTO_MEMBRESIA_7_DIAS" : "VENTANA_PAGO_MENSUAL_8_AL_15",
-                        Severidad = diasMostrar <= 2 ? "CRITICAL" : "WARNING",
-                        UsuarioId = m.UsuarioId,
-                        NombreUsuario = m.UsuarioNombre,
-                        Titulo = "Alerta Temprana de Vencimiento de Mensualidad (1 Semana)",
-                        Mensaje = venceEnUnaSemana
-                            ? $"La membresía ({m.PlanNombre}) de {m.UsuarioNombre} vence en {diasParaVencer} día(s) ({m.FechaFin:dd/MM/yyyy})."
-                            : $"Recordatorio: Las mensualidades se pagan los primeros 15 días del mes. Quedan {diasAl15} día(s) para la fecha límite del día 15.",
-                        DiasRestantes = diasMostrar,
+                        Tipo = "CUOTA_POR_PAGAR_7_DIAS",
+                        Severidad = diasRestantes <= 2 ? "CRITICAL" : "WARNING",
+                        UsuarioId = titular.UsuarioId,
+                        NombreUsuario = titular.NombreCompleto,
+                        Titulo = "Mensualidad por pagar",
+                        Mensaje = $"La cuota de {titular.NombreCompleto} ({cuota.Plan}) del {cuota.PeriodoDesde:dd/MM/yyyy} al "
+                            + $"{cuota.PeriodoHasta:dd/MM/yyyy} se paga hasta el {cuota.FechaLimitePago:dd/MM/yyyy}. "
+                            + $"Saldo: ${cuota.PorPagarCOP:N0} COP.",
+                        MontoAsociadoCOP = cuota.PorPagarCOP,
+                        DiasRestantes = diasRestantes,
                         EsToastDirecto = role == "MIEMBRO"
                     });
                 }
             }
 
-            var filterUser = isFinancialStaff ? (int?)null : requesterUserId;
-            var overdueList = (await _paymentService.GetOverduePortfolioAsync(filterUser))
-                .Where(o => o.MesesEnMora > 0 || o.DeudaAcumuladaCOP > 0)
-                .ToList();
-
-            foreach (var mora in overdueList)
+            foreach (var mora in cartera.Where(o => o.MesesEnMora > 0 || o.DeudaAcumuladaCOP > 0))
             {
                 var estadoEntreno = mora.AutorizadoEntrenarEnMora
                     ? "Autorizado para seguir entrenando"

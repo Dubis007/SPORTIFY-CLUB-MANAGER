@@ -364,17 +364,18 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                         {
                             h.Cell().Element(HeaderCell).Text("ID Pago");
                             h.Cell().Element(HeaderCell).Text("Concepto / Plan");
-                            h.Cell().Element(HeaderCell).Text("Vigencia");
+                            h.Cell().Element(HeaderCell).Text("Membresía");
                             h.Cell().Element(HeaderCell).AlignRight().Text("Valor (COP)");
                         });
 
-                        var vigencia = voucher.FechaInicioMembresia.HasValue && voucher.FechaFinMembresia.HasValue
-                            ? $"{voucher.FechaInicioMembresia:dd/MM/yyyy} - {voucher.FechaFinMembresia:dd/MM/yyyy}"
+                        // Sin fecha de fin: FechaFin es el periodo que sigue sin pagar, no el que cubrió este pago
+                        var membresia = voucher.FechaInicioMembresia.HasValue
+                            ? $"Desde {voucher.FechaInicioMembresia:dd/MM/yyyy}"
                             : "Pago puntual";
 
                         table.Cell().Element(BodyCell).Text($"#{voucher.PagoId}").Bold();
                         table.Cell().Element(BodyCell).Text(voucher.PlanNombre);
-                        table.Cell().Element(BodyCell).Text(vigencia);
+                        table.Cell().Element(BodyCell).Text(membresia);
                         table.Cell().Element(BodyCell).AlignRight().Text($"$ {voucher.MontoCOP:N0} COP").Bold();
                     });
 

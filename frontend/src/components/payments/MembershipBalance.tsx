@@ -1,6 +1,6 @@
 import type { OverdueMembershipDetail } from '../../models';
 import { formatCOP } from '../../utils/currency';
-import { cuotasVencidasTexto } from '../../utils/membershipDebt';
+import { cuotasPorPagarTexto, cuotasVencidasTexto, formatPeriodDate } from '../../utils/membershipDebt';
 
 interface MembershipBalanceProps {
   debt: OverdueMembershipDetail;
@@ -15,13 +15,16 @@ const describirEstado = (debt: OverdueMembershipDetail): { texto: string; clase:
       clase: 'text-amber-300',
     };
   }
+  if (debt.cuotasPorPagar > 0) {
+    return {
+      texto: `${cuotasPorPagarTexto(debt.cuotasPorPagar)}: ${formatCOP(debt.porPagarCOP)} hasta el ${formatPeriodDate(debt.fechaLimitePago)}`,
+      clase: 'text-amber-300',
+    };
+  }
   if (!debt.admitePagos) {
     return { texto: 'Sin saldo pendiente. Los pagos nuevos van a tu membresía vigente.', clase: 'text-slate-400' };
   }
-  if (debt.estado === 'PENDIENTE') {
-    return { texto: 'Pago pendiente: paga antes del día 16 del mes para no quedar en mora.', clase: 'text-amber-300' };
-  }
-  return { texto: 'Al día con tus cuotas.', clase: 'text-emerald-300' };
+  return { texto: 'Al día. El periodo en curso se paga cuando termina.', clase: 'text-emerald-300' };
 };
 
 /** Estado de cuenta de una membresía en el portal del deportista, sin intereses, impuestos ni recargos. */
@@ -32,16 +35,27 @@ export default function MembershipBalance({ debt, autorizadoEntrenarEnMora }: Me
   return (
     <div className="mb-4 space-y-1.5 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs">
       <p className={`font-semibold ${estado.clase}`}>{estado.texto}</p>
-      {enMora && debt.moraCongelada && (
+      {enMora && debt.cuotasPorPagar > 0 && (
+        <p className="text-slate-300">
+          Además, {cuotasPorPagarTexto(debt.cuotasPorPagar)}: {formatCOP(debt.porPagarCOP)}.
+        </p>
+      )}
+      {debt.moraCongelada && debt.admitePagos && (
         <p className="text-slate-400">
-          La deuda dejó de crecer el {new Date(debt.fechaCorteMora).toLocaleDateString('es-CO')}, cuando esta
-          membresía se canceló o se reemplazó.
+          La deuda dejó de crecer el {formatPeriodDate(debt.fechaCorteMora)}, cuando esta membresía se canceló o se
+          reemplazó.
         </p>
       )}
       {debt.admitePagos && (
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-slate-400">
           <dt>Próxima cuota</dt>
           <dd className="text-right text-slate-200">{formatCOP(debt.valorCuotaCOP)}</dd>
+          <dt>Periodo</dt>
+          <dd className="text-right text-slate-200">
+            {formatPeriodDate(debt.periodoDesde)} al {formatPeriodDate(debt.periodoHasta)}
+          </dd>
+          <dt>Fecha límite de pago</dt>
+          <dd className="text-right text-slate-200">{formatPeriodDate(debt.fechaLimitePago)}</dd>
           {debt.abonadoCuotaCOP > 0 && (
             <>
               <dt>Ya abonado</dt>
@@ -62,7 +76,7 @@ export default function MembershipBalance({ debt, autorizadoEntrenarEnMora }: Me
         <p className="text-slate-400">
           {autorizadoEntrenarEnMora
             ? 'Tienes autorización para seguir entrenando mientras te pones al día.'
-            : 'Mientras debas cuotas tu carnet QR aparece inactivo, salvo que administración o contabilidad autoricen que sigas entrenando.'}
+            : 'Mientras debas cuotas vencidas tu carnet QR aparece inactivo, salvo que administración o contabilidad autoricen que sigas entrenando.'}
         </p>
       )}
     </div>

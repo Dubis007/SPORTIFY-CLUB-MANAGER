@@ -35,8 +35,13 @@ const membershipDebt = (overrides: Partial<OverdueMembershipDetail> = {}): Overd
   plan: 'Plan Premium',
   estado: 'ACTIVA',
   fechaFin: '2026-12-01T00:00:00',
+  cuotasPorPagar: 0,
+  porPagarCOP: 0,
   cuotasVencidas: 0,
   deudaCOP: 0,
+  periodoDesde: '2026-11-01T00:00:00',
+  periodoHasta: '2026-12-01T00:00:00',
+  fechaLimitePago: '2026-12-15T00:00:00',
   valorCuotaCOP: 120000,
   abonadoCuotaCOP: 0,
   abonosPendientesCOP: 0,
@@ -57,6 +62,9 @@ const balanceWith = (debt: OverdueMembershipDetail, autorizadoEntrenarEnMora = f
   membresiaId: debt.membresiaId,
   estadoMembresia: debt.estado,
   fechaFinMembresia: debt.fechaFin,
+  cuotasPorPagar: debt.cuotasPorPagar,
+  porPagarCOP: debt.porPagarCOP,
+  fechaLimitePago: debt.fechaLimitePago,
   mesesEnMora: debt.cuotasVencidas,
   totalLiquidadoSinRecargosCOP: debt.deudaCOP + debt.abonadoCuotaCOP,
   totalAbonadoAprobadoCOP: debt.abonadoCuotaCOP,
@@ -151,7 +159,19 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
     expect(screen.getByRole('button', { name: /Reportar pago o abono/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cancelar Membresía/ })).toBeInTheDocument();
     expect(screen.getByText(/120\.000 COP/)).toBeInTheDocument();
-    expect(screen.getByText('Al día con tus cuotas.')).toBeInTheDocument();
+    expect(screen.getByText('Al día. El periodo en curso se paga cuando termina.')).toBeInTheDocument();
+    expect(screen.getByText('Periodo').nextElementSibling).toHaveTextContent('01/11/2026 al 01/12/2026');
+    expect(screen.getByText('Fecha límite de pago').nextElementSibling).toHaveTextContent('15/12/2026');
+  });
+
+  it('avisa de la cuota del periodo que terminó y hasta cuándo se paga', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([
+      balanceWith(membershipDebt({ cuotasPorPagar: 1, porPagarCOP: 120000 })),
+    ]);
+    renderAt('membresias');
+
+    expect(await screen.findByText(/1 cuota por pagar: \$\s?120\.000 hasta el 15\/12\/2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/carnet QR aparece inactivo/)).not.toBeInTheDocument();
   });
 
   it('muestra las cuotas vencidas, la deuda sin recargos y lo que falta de la cuota', async () => {
@@ -236,14 +256,18 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
   });
 
   it('la confirmación de baja explica que lo vencido se cobra y la deuda deja de crecer', async () => {
-    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([balanceWith(enMora)]);
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([
+      balanceWith({ ...enMora, cuotasPorPagar: 1, porPagarCOP: 120000 }),
+    ]);
     renderAt('membresias');
 
-    fireEvent.click(await screen.findByRole('button', { name: /Cancelar Membresía/ }));
+    expect(await screen.findByText(/Además, 1 cuota por pagar: \$\s?120\.000/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Cancelar Membresía/ }));
 
     const confirm = screen.getByRole('alertdialog');
-    expect(confirm).toHaveTextContent(/Lo que debes hasta hoy \(\$\s?220\.000\) se sigue cobrando/);
+    expect(confirm).toHaveTextContent(/los periodos que ya terminaron \(\$\s?340\.000\) se sigue cobrando/);
     expect(confirm).toHaveTextContent(/la deuda deja de crecer/);
+    expect(confirm).toHaveTextContent(/solo se cobran los días que entrenaste/);
     expect(confirm).toHaveTextContent(/te asigna una membresía nueva/);
   });
 

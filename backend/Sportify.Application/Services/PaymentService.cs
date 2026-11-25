@@ -426,10 +426,11 @@ public class PaymentService : IPaymentService
     }
 
     /// <summary>
-    /// Cartera de un titular. Cada membresía aporta sus cuotas vencidas, cada una por el valor de la mensualidad y sin
-    /// impuestos ni recargos (<see cref="MembershipDebtRules"/>). Antes solo se miraba la última membresía, se
-    /// contaban como vencidas las liquidaciones ya pagadas, todo pago aprobado desde siempre descontaba la deuda y los
-    /// periodos se medían en 30 días aunque el plan durara otra cosa.
+    /// Cartera de un titular. Cada membresía aporta las cuotas de los periodos que ya terminaron sin pagarse, cada una por
+    /// el valor de la mensualidad y sin impuestos ni recargos (<see cref="MembershipDebtRules"/>): las que todavía se
+    /// pagan a tiempo y las vencidas. Antes solo se miraba la última membresía, se contaban como vencidas las
+    /// liquidaciones ya pagadas, todo pago aprobado desde siempre descontaba la deuda y los periodos se medían en 30 días
+    /// aunque el plan durara otra cosa.
     /// </summary>
     public static OverduePortfolioItemDto BuildOverdueItem(
         Usuario u,
@@ -445,13 +446,16 @@ public class PaymentService : IPaymentService
                 m, membresias, pagos.Where(p => p.MembresiaId == m.Id), liquidaciones, nowColombia)))
             .ToList();
 
-        // El próximo pago va a la membresía más antigua con cuotas vencidas; si está al día, a la vigente
-        var objetivo = detalle.FirstOrDefault(d => d.Deuda.CuotasVencidas > 0);
+        // El próximo pago va a la membresía más antigua con cuotas vencidas o por pagar; si está al día, a la vigente
+        var objetivo = detalle
+            .Where(d => d.Deuda.CuotasVencidas + d.Deuda.CuotasPorPagar > 0)
+            .OrderByDescending(d => d.Deuda.CuotasVencidas > 0)
+            .FirstOrDefault();
         if (objetivo.Membresia is null)
         {
             objetivo = detalle
                 .OrderByDescending(d => d.Deuda.AdmitePagos)
-                .ThenByDescending(d => d.Membresia.FechaFin)
+                .ThenByDescending(d => d.Membresia.Id)
                 .FirstOrDefault();
         }
 
@@ -469,6 +473,9 @@ public class PaymentService : IPaymentService
             MembresiaId = objetivo.Membresia?.Id,
             EstadoMembresia = objetivo.Membresia?.Estado.ToString() ?? "SIN_MEMBRESIA",
             FechaFinMembresia = objetivo.Membresia?.FechaFin,
+            CuotasPorPagar = detalle.Sum(d => d.Deuda.CuotasPorPagar),
+            PorPagarCOP = detalle.Sum(d => d.Deuda.PorPagarCOP),
+            FechaLimitePago = objetivo.Deuda?.FechaLimitePago,
             MesesEnMora = detalle.Sum(d => d.Deuda.CuotasVencidas),
             TotalLiquidadoSinRecargosCOP = detalle.Sum(d => d.Deuda.ObligacionesVencidasCOP),
             TotalAbonadoAprobadoCOP = detalle.Sum(d => d.Deuda.AbonadoAplicadoCOP),
@@ -482,8 +489,13 @@ public class PaymentService : IPaymentService
                 Plan = d.Membresia.PlanMembresia?.Nombre ?? string.Empty,
                 Estado = d.Membresia.Estado.ToString(),
                 FechaFin = d.Membresia.FechaFin,
+                CuotasPorPagar = d.Deuda.CuotasPorPagar,
+                PorPagarCOP = d.Deuda.PorPagarCOP,
                 CuotasVencidas = d.Deuda.CuotasVencidas,
                 DeudaCOP = d.Deuda.DeudaCOP,
+                PeriodoDesde = d.Deuda.PeriodoDesde,
+                PeriodoHasta = d.Deuda.PeriodoHasta,
+                FechaLimitePago = d.Deuda.FechaLimitePago,
                 ValorCuotaCOP = d.Deuda.ValorCuotaCOP,
                 AbonadoCuotaCOP = d.Deuda.AbonadoCuotaCOP,
                 AbonosPendientesCOP = d.Deuda.AbonosPendientesCOP,

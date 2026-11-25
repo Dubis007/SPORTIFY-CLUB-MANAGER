@@ -74,12 +74,14 @@ public class MembershipService : IMembershipService
         if (plan == null)
             throw new KeyNotFoundException("Plan de membresía no encontrado.");
 
+        // Fecha sin zona: con la marca UTC del ISO, la respuesta se mostraba como el día anterior en Colombia
+        var inicio = DateTime.SpecifyKind(dto.FechaInicio.Date, DateTimeKind.Unspecified);
         var membresia = new Membresia
         {
             UsuarioId = dto.UsuarioId,
             PlanMembresiaId = dto.PlanMembresiaId,
-            FechaInicio = dto.FechaInicio,
-            FechaFin = dto.FechaInicio.AddDays(plan.DuracionDias),
+            FechaInicio = inicio,
+            FechaFin = inicio.AddDays(plan.DuracionDias), // Fin del primer periodo, que se paga cuando termina
             Estado = EstadoMembresia.ACTIVA,
             CreadoEn = ColombiaClock.Now,
             ActualizadoEn = ColombiaClock.Now
@@ -137,8 +139,8 @@ public class MembershipService : IMembershipService
         if (membresia.Estado != EstadoMembresia.ACTIVA && membresia.Estado != EstadoMembresia.PENDIENTE)
             throw new InvalidOperationException("Solo se pueden cancelar membresías activas o pendientes.");
 
-        // La cancelación voluntaria del miembro NO elimina datos por si regresa. Lo vencido hasta hoy se sigue
-        // cobrando, pero desde esta fecha la mora ya no crece; si vuelve, se le asigna una membresía nueva
+        // La cancelación voluntaria del miembro NO elimina datos por si regresa. Los periodos que ya terminaron se siguen
+        // cobrando, pero desde esta fecha la deuda ya no crece; si vuelve, se le asigna una membresía nueva
         var now = ColombiaClock.Now;
         membresia.Estado = EstadoMembresia.SUSPENDIDA;
         membresia.FechaCancelacion = now;

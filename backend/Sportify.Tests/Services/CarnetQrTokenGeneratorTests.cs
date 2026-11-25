@@ -57,7 +57,8 @@ public class CarnetQrTokenGeneratorTests
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(user);
 
-        var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object);
+        var service = new VirtualCarnetService(
+            userRepo.Object, new Mock<IFileStorageService>().Object, new Mock<IPaymentRepository>().Object);
         var carnet = await service.GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "MIEMBRO");
 
         Assert.NotNull(carnet);
