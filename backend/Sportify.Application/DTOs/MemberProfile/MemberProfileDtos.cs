@@ -42,6 +42,16 @@ public class PaymentDto
     public string Estado { get; set; } = string.Empty;
     public DateTime FechaPago { get; set; }
     public string Plan { get; set; } = string.Empty;
+    public string TipoPago { get; set; } = string.Empty;
+
+    /// <summary>Lo que paga cuando no es la cuota de un plan: una competencia u otro concepto.</summary>
+    public string? Concepto { get; set; }
+
+    /// <summary>Día en que se aprobó o se rechazó.</summary>
+    public DateTime? FechaAprobacion { get; set; }
+
+    /// <summary>Motivo del rechazo que escribió contabilidad (RN-05).</summary>
+    public string? ComentarioRechazo { get; set; }
 
     /// <summary>Indica si el deportista adjuntó un comprobante que puede volver a consultar.</summary>
     public bool TieneComprobante { get; set; }

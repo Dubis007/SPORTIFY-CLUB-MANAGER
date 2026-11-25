@@ -127,6 +127,17 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
           plan: 'Plan Básico',
           tieneComprobante: false,
         },
+        {
+          id: 9,
+          montoCOP: 25000,
+          estado: 'RECHAZADO',
+          fechaPago: '2026-11-20T08:00:00',
+          plan: 'Plan Premium',
+          tipoPago: 'ABONO_PARCIAL',
+          fechaAprobacion: '2026-11-21T10:00:00',
+          comentarioRechazo: 'El comprobante no corresponde a esta fecha.',
+          tieneComprobante: true,
+        },
       ],
     });
     vi.mocked(memberService.getActivities).mockResolvedValue({
@@ -167,6 +178,16 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
     expect(screen.getByText('Al día. El periodo en curso se paga cuando termina.')).toBeInTheDocument();
     expect(screen.getByText('Periodo').nextElementSibling).toHaveTextContent('01/11/2026 al 01/12/2026');
     expect(screen.getByText('Fecha límite de pago').nextElementSibling).toHaveTextContent('15/12/2026');
+  });
+
+  it('un pago rechazado dice por qué, cuándo se revisó y qué se estaba pagando', async () => {
+    renderAt('membresias');
+
+    const pago = (await screen.findByText(/25\.000 COP/)).closest('li')!;
+    expect(pago).toHaveTextContent('Abono · Plan Premium');
+    expect(pago).toHaveTextContent(/Rechazado el 21\/11\/2026/);
+    expect(pago).toHaveTextContent('Motivo del rechazo: El comprobante no corresponde a esta fecha.');
+    expect(screen.getByText(/120\.000 COP/).closest('li')).not.toHaveTextContent('Motivo del rechazo');
   });
 
   it('avisa de la cuota del periodo que terminó y hasta cuándo se paga', async () => {

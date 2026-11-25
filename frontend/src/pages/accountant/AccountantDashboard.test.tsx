@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import AccountantDashboard from './AccountantDashboard';
 
 const viewModel = vi.hoisted(() => ({
-  payments: [],
-  summary: null,
+  payments: [] as unknown[],
+  summary: { pendientes: 0, totalAprobadoCOP: 0 },
   profile: null,
   options: null,
   loading: false,
@@ -44,6 +44,44 @@ const renderAt = (url: string) =>
       <AccountantDashboard />
     </MemoryRouter>
   );
+
+describe('AccountantDashboard · pagos', () => {
+  it('dice qué paga cada uno y por qué se rechazó', () => {
+    viewModel.payments = [
+      {
+        id: 12,
+        usuarioId: 4,
+        nombreUsuario: 'Mario Miembro',
+        tipoPago: 'ABONO_PARCIAL',
+        montoCOP: 25000,
+        estado: 'RECHAZADO',
+        fechaPago: '2026-11-20T08:00:00',
+        comentarioRechazo: 'El comprobante no corresponde a esta fecha.',
+        tieneComprobante: false,
+      },
+      {
+        id: 13,
+        usuarioId: 5,
+        nombreUsuario: 'Ana Alarcón',
+        tipoPago: 'COMPETENCIA',
+        competenciaNombre: 'Torneo Relámpago',
+        descripcionConcepto: 'Inscripción a competencia: Torneo Relámpago',
+        montoCOP: 50000,
+        estado: 'PENDIENTE',
+        fechaPago: '2026-11-21T08:00:00',
+        tieneComprobante: true,
+      },
+    ];
+    renderAt('/accountant/dashboard?tab=pagos');
+
+    const fila = (id: string) => screen.getByText(id).closest('tr')!;
+    expect(fila('#12')).toHaveTextContent('Mario MiembroAbono');
+    expect(fila('#12')).toHaveTextContent('Motivo: El comprobante no corresponde a esta fecha.');
+    expect(fila('#13')).toHaveTextContent('Competencia · Torneo Relámpago');
+    expect(fila('#13')).not.toHaveTextContent('Motivo:');
+    viewModel.payments = [];
+  });
+});
 
 describe('AccountantDashboard · accesos a liquidación y cartera en mora', () => {
   it('anuncia cuál de las dos vistas está abierta, no solo con el color', () => {

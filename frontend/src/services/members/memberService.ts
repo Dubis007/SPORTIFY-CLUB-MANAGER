@@ -15,6 +15,12 @@ export interface MemberPayment {
   estado: string;
   fechaPago: string;
   plan: string;
+  tipoPago?: string;
+  /** Lo que paga cuando no es la cuota de un plan: una competencia u otro concepto. */
+  concepto?: string | null;
+  /** Día en que se aprobó o se rechazó. */
+  fechaAprobacion?: string | null;
+  comentarioRechazo?: string | null;
   /** Indica si el pago tiene un comprobante que el deportista puede volver a consultar. */
   tieneComprobante: boolean;
 }

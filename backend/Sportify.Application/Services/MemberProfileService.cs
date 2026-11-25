@@ -135,6 +135,10 @@ public class MemberProfileService : IMemberProfileService
             Estado = p.Estado.ToString(),
             FechaPago = p.FechaPago,
             Plan = p.Membresia?.PlanMembresia?.Nombre ?? string.Empty,
+            TipoPago = p.TipoPago.ToString(),
+            Concepto = p.DescripcionConcepto,
+            FechaAprobacion = p.FechaAprobacion,
+            ComentarioRechazo = p.ComentarioRechazo,
             TieneComprobante = p.Comprobante != null
         }).ToList();
 

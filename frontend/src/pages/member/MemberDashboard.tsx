@@ -26,6 +26,7 @@ import {
 import { useMemberViewModel } from '../../viewmodels/useMemberViewModel';
 import { escapeSafeText } from '../../utils/xssSanitizer';
 import { formatCOP } from '../../utils/currency';
+import { describePayment } from '../../utils/paymentLabels';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
 import { birthDateInputProps } from '../../utils/birthDate';
 import ChangePasswordForm from '../../components/profile/ChangePasswordForm';
@@ -345,11 +346,22 @@ export default function MemberDashboard() {
                         {getStatusBadge(p.estado)}
                       </div>
                       <div className="text-xs text-slate-400">
-                        <p className="text-slate-300 font-medium">{p.plan}</p>
+                        <p className="text-slate-300 font-medium">{describePayment(p.tipoPago, p.plan || p.concepto)}</p>
                         <p className="mt-1">
                           Fecha de registro: {new Date(p.fechaPago).toLocaleDateString('es-CO')}
                         </p>
+                        {p.fechaAprobacion && (
+                          <p className="mt-1">
+                            {p.estado === 'RECHAZADO' ? 'Rechazado' : 'Aprobado'} el{' '}
+                            {new Date(p.fechaAprobacion).toLocaleDateString('es-CO')}
+                          </p>
+                        )}
                       </div>
+                      {p.estado === 'RECHAZADO' && p.comentarioRechazo && (
+                        <p className="mt-2 break-words rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                          <strong>Motivo del rechazo:</strong> {p.comentarioRechazo}
+                        </p>
+                      )}
                       {p.tieneComprobante && (
                         <button
                           type="button"

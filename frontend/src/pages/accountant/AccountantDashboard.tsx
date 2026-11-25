@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAccountantViewModel } from '../../viewmodels/useAccountantViewModel';
 import { Competition, Payment, TipoPago } from '../../models';
+import { describePayment } from '../../utils/paymentLabels';
 import { competitionService } from '../../services/competitions/competitionService';
 import {
   microserviceClient,
@@ -441,6 +442,9 @@ export default function AccountantDashboard() {
                         <td className="p-4 font-mono text-xs text-slate-400">#{payment.id}</td>
                         <td className="p-4 font-semibold text-slate-100">
                           {payment.nombreUsuario}
+                          <p className="mt-0.5 text-[11px] font-normal text-slate-400">
+                            {describePayment(payment.tipoPago, payment.competenciaNombre ?? payment.descripcionConcepto)}
+                          </p>
                         </td>
                         <td className="p-4 font-bold text-slate-100">
                           {formatCurrency(payment.montoCOP)}
@@ -448,7 +452,14 @@ export default function AccountantDashboard() {
                         <td className="p-4 text-slate-400 text-xs">
                           {new Date(payment.fechaPago).toLocaleDateString('es-CO')}
                         </td>
-                        <td className="p-4 text-center">{getStatusBadge(payment.estado)}</td>
+                        <td className="p-4 text-center">
+                          {getStatusBadge(payment.estado)}
+                          {payment.comentarioRechazo && (
+                            <p className="mx-auto mt-1.5 max-w-52 break-words text-left text-[11px] text-slate-400">
+                              <span className="font-semibold text-slate-300">Motivo:</span> {payment.comentarioRechazo}
+                            </p>
+                          )}
+                        </td>
                         <td className="p-4 text-right space-x-2 whitespace-nowrap">
                           <button
                             type="button"

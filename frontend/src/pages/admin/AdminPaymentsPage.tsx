@@ -21,6 +21,7 @@ import {
   PaymentStatusFilter,
 } from '../../viewmodels/useAdminPaymentsViewModel';
 import { Competition, Payment, TipoPago } from '../../models';
+import { describePayment } from '../../utils/paymentLabels';
 import { competitionService } from '../../services/competitions/competitionService';
 import Pagination from '../../components/Pagination';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
@@ -383,18 +384,9 @@ export default function AdminPaymentsPage() {
                         <td className="p-4 font-mono text-xs text-slate-400">#{payment.id}</td>
                         <td className="p-4 font-medium text-slate-100">
                           <div>{payment.nombreUsuario}</div>
-                          {payment.tipoPago && (
-                            <div className="text-[11px] text-slate-400 mt-0.5">
-                              <span className="font-semibold text-blue-300">
-                                {payment.tipoPago}
-                              </span>
-                              {payment.competenciaNombre
-                                ? ` · ${payment.competenciaNombre}`
-                                : payment.descripcionConcepto
-                                  ? ` · ${payment.descripcionConcepto}`
-                                  : ''}
-                            </div>
-                          )}
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            {describePayment(payment.tipoPago, payment.competenciaNombre ?? payment.descripcionConcepto)}
+                          </div>
                         </td>
                         <td className="p-4 font-bold text-slate-100">
                           {formatCurrency(payment.montoCOP)}
@@ -402,7 +394,14 @@ export default function AdminPaymentsPage() {
                         <td className="p-4 text-slate-400 text-xs">
                           {new Date(payment.fechaPago).toLocaleDateString('es-CO')}
                         </td>
-                        <td className="p-4 text-center">{getStatusBadge(payment.estado)}</td>
+                        <td className="p-4 text-center">
+                          {getStatusBadge(payment.estado)}
+                          {payment.comentarioRechazo && (
+                            <p className="mx-auto mt-1.5 max-w-52 break-words text-left text-[11px] text-slate-400">
+                              <span className="font-semibold text-slate-300">Motivo:</span> {payment.comentarioRechazo}
+                            </p>
+                          )}
+                        </td>
                         <td className="p-4 text-right space-x-2 whitespace-nowrap">
                           <button
                             type="button"
