@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -20,6 +20,7 @@ import {
   CalendarEventItem,
   CalendarTypeFilter,
 } from '../../viewmodels/useCalendarViewModel';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -67,6 +68,21 @@ export default function CalendarPage() {
 
   const [selectedEvent, setSelectedEvent] = useState<CalendarEventItem | null>(null);
 
+  // Detalle: <dialog> nativo con showModal() (foco dentro, Esc, resto de la página inerte y foco de vuelta al evento)
+  const detailRef = useRef<HTMLDialogElement>(null);
+  const isDetailOpen = selectedEvent !== null;
+  useEffect(() => {
+    const dialog = detailRef.current;
+    if (!dialog) return;
+
+    if (isDetailOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isDetailOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isDetailOpen]);
+  const closeDetail = () => detailRef.current?.close();
+
   const calendarCells = useMemo(() => {
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
@@ -104,6 +120,9 @@ export default function CalendarPage() {
     });
   };
 
+  const formatEventCount = (total: number): string =>
+    total === 0 ? 'sin eventos' : total === 1 ? '1 evento' : `${total} eventos`;
+
   const getDurationHours = (event: CalendarEventItem): string => {
     if (event.type === 'CUMPLEANOS') return 'Todo el día';
     const start = new Date(event.startDate).getTime();
@@ -120,6 +139,7 @@ export default function CalendarPage() {
         iconBox: 'bg-rose-500/15 text-rose-400 border border-rose-500/30',
         badge: 'bg-rose-500/15 text-rose-300',
         label: 'COMPETENCIA',
+        Icon: Trophy,
       };
     }
     if (type === 'CUMPLEANOS') {
@@ -128,6 +148,7 @@ export default function CalendarPage() {
         iconBox: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
         badge: 'bg-amber-500/15 text-amber-300',
         label: 'CUMPLEAÑOS',
+        Icon: Cake,
       };
     }
     return {
@@ -135,6 +156,7 @@ export default function CalendarPage() {
       iconBox: 'bg-blue-500/15 text-blue-400 border border-blue-500/30',
       badge: 'bg-blue-500/15 text-blue-300',
       label: 'ENTRENAMIENTO',
+      Icon: Timer,
     };
   };
 
@@ -166,34 +188,41 @@ export default function CalendarPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Filtro por tipo */}
-          {(
-            ['TODOS', 'COMPETENCIA', 'ENTRENAMIENTO', 'CUMPLEANOS'] as CalendarTypeFilter[]
-          ).map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              onClick={() => setTypeFilter(filter)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                typeFilter === filter
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
-              }`}
-            >
-              {filter === 'TODOS'
-                ? 'Todos'
-                : filter === 'COMPETENCIA'
-                ? 'Competencias'
-                : filter === 'ENTRENAMIENTO'
-                ? 'Entrenamientos'
-                : 'Cumpleaños'}
-            </button>
-          ))}
+          <search aria-label="Filtrar por tipo de evento" className="flex flex-wrap items-center gap-2">
+            {(
+              ['TODOS', 'COMPETENCIA', 'ENTRENAMIENTO', 'CUMPLEANOS'] as CalendarTypeFilter[]
+            ).map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                aria-pressed={typeFilter === filter}
+                onClick={() => setTypeFilter(filter)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                  typeFilter === filter
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+                }`}
+              >
+                {filter === 'TODOS'
+                  ? 'Todos'
+                  : filter === 'COMPETENCIA'
+                  ? 'Competencias'
+                  : filter === 'ENTRENAMIENTO'
+                  ? 'Entrenamientos'
+                  : 'Cumpleaños'}
+              </button>
+            ))}
+          </search>
 
           {/* Conmutador Mes / Lista */}
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5">
+          <div
+            role="group"
+            aria-label="Vista del calendario"
+            className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5"
+          >
             <button
               type="button"
+              aria-pressed={viewMode === 'MES'}
               onClick={() => setViewMode('MES')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
                 viewMode === 'MES' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
@@ -203,6 +232,7 @@ export default function CalendarPage() {
             </button>
             <button
               type="button"
+              aria-pressed={viewMode === 'LISTA'}
               onClick={() => setViewMode('LISTA')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
                 viewMode === 'LISTA' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
@@ -215,7 +245,7 @@ export default function CalendarPage() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl flex items-center text-xs">
           <AlertTriangle size={18} className="mr-2 shrink-0" /> {error}
         </div>
       )}
@@ -291,7 +321,7 @@ export default function CalendarPage() {
           >
             <ChevronRight size={16} />
           </button>
-          <h2 className="text-lg font-bold text-slate-100 ml-2">
+          <h2 aria-live="polite" className="text-lg font-bold text-slate-100 ml-2">
             {MONTH_NAMES[currentMonth.getMonth()]} {currentMonth.getFullYear()}
           </h2>
         </div>
@@ -329,15 +359,11 @@ export default function CalendarPage() {
               const isSelected = cell.key === selectedDateKey;
               const isToday = cell.key === todayKey;
 
+              // El día y sus eventos son botones hermanos. El clic en el resto de la celda es solo comodidad del ratón
               return (
                 <div
                   key={cell.key}
                   onClick={() => setSelectedDateKey(cell.key)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') setSelectedDateKey(cell.key);
-                  }}
                   className={`min-h-[104px] p-2 transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-blue-950/40 ring-1 ring-inset ring-blue-500/60'
@@ -345,7 +371,12 @@ export default function CalendarPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-current={isToday ? 'date' : undefined}
+                      aria-label={`${formatFullDate(cell.key)}, ${formatEventCount(dayEvents.length)}`}
+                      onClick={() => setSelectedDateKey(cell.key)}
                       className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ${
                         isToday
                           ? 'bg-blue-600 text-white'
@@ -355,9 +386,9 @@ export default function CalendarPage() {
                       }`}
                     >
                       {cell.date.getDate()}
-                    </span>
+                    </button>
                     {dayEvents.length > 0 && (
-                      <span className="text-[10px] font-semibold text-slate-400">
+                      <span aria-hidden="true" className="text-[10px] font-semibold text-slate-400">
                         {dayEvents.length}
                       </span>
                     )}
@@ -374,9 +405,10 @@ export default function CalendarPage() {
                             e.stopPropagation();
                             setSelectedEvent(ev);
                           }}
-                          className={`w-full text-left truncate px-1.5 py-0.5 rounded text-[11px] font-medium border flex items-center gap-1 ${style.chip}`}
+                          className={`w-full min-h-6 text-left truncate px-1.5 py-0.5 rounded text-[11px] font-medium border flex items-center gap-1 ${style.chip}`}
                         >
-                          {ev.type === 'CUMPLEANOS' && <Cake size={11} className="shrink-0" />}
+                          <style.Icon size={11} className="shrink-0" aria-hidden="true" />
+                          {ev.type !== 'CUMPLEANOS' && <span className="sr-only">{style.label}:</span>}{' '}
                           <span className="truncate">{ev.title}</span>
                         </button>
                       );
@@ -412,48 +444,44 @@ export default function CalendarPage() {
               Sin eventos programados para el día seleccionado.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <ul role="list" className="space-y-2.5">
               {eventsForSelectedDate.map((ev) => {
                 const style = getEventStyle(ev.type);
                 return (
-                  <div
-                    key={ev.id}
-                    onClick={() => setSelectedEvent(ev)}
-                    className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 cursor-pointer flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className={`p-2 rounded-lg mt-0.5 ${style.iconBox}`}>
-                        {ev.type === 'COMPETENCIA' ? (
-                          <Trophy size={15} />
-                        ) : ev.type === 'CUMPLEANOS' ? (
-                          <Cake size={15} />
-                        ) : (
-                          <Timer size={15} />
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-100">{ev.title}</p>
-                        <p className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-                          {ev.type === 'CUMPLEANOS' ? (
-                            <span>Celebración institucional</span>
-                          ) : (
-                            <>
-                              <Clock size={12} /> {formatTime(ev.startDate)} • <MapPin size={12} />{' '}
-                              {ev.location}
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${style.badge}`}
+                  <li key={ev.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEvent(ev)}
+                      className="w-full text-left p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-3"
                     >
-                      {style.label}
-                    </span>
-                  </div>
+                      <span className="flex items-start gap-3">
+                        <span className={`p-2 rounded-lg mt-0.5 ${style.iconBox}`}>
+                          <style.Icon size={15} aria-hidden="true" />
+                        </span>
+                        <span>
+                          <span className="block text-sm font-semibold text-slate-100">{ev.title}</span>
+                          <span className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+                            {ev.type === 'CUMPLEANOS' ? (
+                              <span>Celebración institucional</span>
+                            ) : (
+                              <>
+                                <Clock size={12} aria-hidden="true" /> {formatTime(ev.startDate)} •{' '}
+                                <MapPin size={12} aria-hidden="true" /> {ev.location}
+                              </>
+                            )}
+                          </span>
+                        </span>
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${style.badge}`}
+                      >
+                        {style.label}
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
 
@@ -473,40 +501,47 @@ export default function CalendarPage() {
               Sin eventos programados este mes.
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            <ul role="list" className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
               {eventsForCurrentMonth.map((ev) => {
                 const style = getEventStyle(ev.type);
                 return (
-                  <div
-                    key={ev.id}
-                    onClick={() => setSelectedEvent(ev)}
-                    className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 cursor-pointer flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-100">{ev.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        {formatFullDate(ev.startDate)}
-                        {ev.type !== 'CUMPLEANOS' &&
-                          ` • ${formatTime(ev.startDate)} — ${ev.location}`}
-                      </p>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${style.badge}`}
+                  <li key={ev.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEvent(ev)}
+                      className="w-full text-left p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-3"
                     >
-                      {style.label}
-                    </span>
-                  </div>
+                      <span>
+                        <span className="block text-sm font-semibold text-slate-100">{ev.title}</span>
+                        <span className="block text-xs text-slate-400 mt-0.5">
+                          {formatFullDate(ev.startDate)}
+                          {ev.type !== 'CUMPLEANOS' &&
+                            ` • ${formatTime(ev.startDate)} — ${ev.location}`}
+                        </span>
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${style.badge}`}
+                      >
+                        {style.label}
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
       </div>
 
       {/* Modal de detalle del evento + exportación a Google Calendar */}
-      {selectedEvent && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4">
+      <dialog
+        ref={detailRef}
+        aria-labelledby="calendar-event-title"
+        onClose={() => setSelectedEvent(null)}
+        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {selectedEvent && (
+          <div className="space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span
@@ -516,15 +551,18 @@ export default function CalendarPage() {
                 >
                   {getEventStyle(selectedEvent.type).label}
                 </span>
-                <h2 className="text-lg font-bold text-slate-100">{selectedEvent.title}</h2>
+                <h1 id="calendar-event-title" className="text-lg font-bold text-slate-100">
+                  {selectedEvent.title}
+                </h1>
               </div>
               <button
+                ref={markAutofocus}
                 type="button"
                 aria-label="Cerrar detalle"
-                onClick={() => setSelectedEvent(null)}
+                onClick={closeDetail}
                 className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700"
               >
-                <X size={16} />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
 
@@ -561,19 +599,19 @@ export default function CalendarPage() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white"
               >
-                <ExternalLink size={14} /> Añadir a Google Calendar
+                <ExternalLink size={14} aria-hidden="true" /> Añadir a Google Calendar
               </a>
               <button
                 type="button"
-                onClick={() => setSelectedEvent(null)}
+                onClick={closeDetail}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200"
               >
                 Cerrar
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }
