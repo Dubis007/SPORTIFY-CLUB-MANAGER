@@ -73,7 +73,7 @@ describe('formularios de sedes y planes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar Plan' }));
 
     expect(plans.createPlan).toHaveBeenCalledWith({
-      nombre: 'Trimestral', precioCOP: 300000, duracionDias: 90, descripcion: 'Todo', activo: false,
+      nombre: 'Trimestral', precioCOP: 300000, duracionDias: 90, descripcion: 'Todo', activo: true,
     });
   });
 });

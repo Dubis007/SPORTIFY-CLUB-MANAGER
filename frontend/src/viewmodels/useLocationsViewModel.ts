@@ -12,6 +12,7 @@ export const useLocationsViewModel = () => {
     try {
       const data = await locationService.getAll();
       setLocations(data);
+      setError(null);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al cargar sedes');
     } finally {

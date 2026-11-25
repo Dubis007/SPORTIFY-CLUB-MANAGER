@@ -84,6 +84,9 @@ public class MembershipService : IMembershipService
         if (plan == null)
             throw new KeyNotFoundException("Plan de membresía no encontrado.");
 
+        if (!plan.Activo)
+            throw new InvalidOperationException($"El plan '{plan.Nombre}' está desactivado. Elige uno habilitado para nuevas suscripciones.");
+
         // Fecha sin zona: con la marca UTC del ISO, la respuesta se mostraba como el día anterior en Colombia
         var inicio = DateTime.SpecifyKind(dto.FechaInicio.Date, DateTimeKind.Unspecified);
         var membresia = new Membresia

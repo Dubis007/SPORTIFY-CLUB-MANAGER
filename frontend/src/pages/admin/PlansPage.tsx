@@ -27,7 +27,7 @@ export default function PlansPage() {
     descripcion: '',
     precioCOP: 0,
     duracionDias: 30,
-    activo: false,
+    activo: true,
   });
 
   const openCreateModal = () => {
@@ -38,7 +38,7 @@ export default function PlansPage() {
       descripcion: '',
       precioCOP: 0,
       duracionDias: 30,
-      activo: false,
+      activo: true,
     });
     setShowModal(true);
   };

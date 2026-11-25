@@ -64,6 +64,21 @@ public class MembershipServiceTests
     }
 
     [Fact]
+    public async Task CreateMembershipAsync_PlanDesactivado_NoSeAsigna()
+    {
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
+        mockRepo.Setup(r => r.GetPlanByIdAsync(3)).ReturnsAsync(
+            new PlanMembresia { Id = 3, Nombre = "Plan Viejo", DuracionDias = 30, Activo = false });
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new MembershipService(mockRepo.Object)
+            .CreateMembershipAsync(new CreateMembershipDto { UsuarioId = 4, PlanMembresiaId = 3, FechaInicio = ColombiaClock.Today }));
+
+        Assert.Contains("'Plan Viejo' está desactivado", ex.Message);
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<Membresia>()), Times.Never);
+    }
+
+    [Fact]
     public async Task CreateMembershipAsync_QuienNoEsDeportistaActivo_NoRecibeMembresia()
     {
         var mockRepo = new Mock<IMembershipRepository>();

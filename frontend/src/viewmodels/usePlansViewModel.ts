@@ -12,6 +12,7 @@ export const usePlansViewModel = () => {
     try {
       const data = await planService.getAll();
       setPlans(data);
+      setError(null);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al cargar planes');
     } finally {
