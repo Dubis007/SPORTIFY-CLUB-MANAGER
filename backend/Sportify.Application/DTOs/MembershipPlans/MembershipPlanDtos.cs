@@ -23,7 +23,7 @@ public class SaveMembershipPlanDto
     public string Descripcion { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "El precio es requerido")]
-    [Range(1000, double.MaxValue, ErrorMessage = "El precio del plan debe ser de al menos $1.000 COP")]
+    [Range(MoneyLimits.MinPaymentCOP, MoneyLimits.MaxCOP, ErrorMessage = "El precio del plan debe estar entre $1.000 y $999.999.999 COP")]
     public decimal PrecioCOP { get; set; }
 
     [Required(ErrorMessage = "La duración en días es requerida")]

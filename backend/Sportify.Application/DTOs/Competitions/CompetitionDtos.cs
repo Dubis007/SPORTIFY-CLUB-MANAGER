@@ -24,5 +24,7 @@ public class SaveCompetitionDto
     public DateTime FechaInicio { get; set; }
     public DateTime FechaFin { get; set; }
     public string Ubicacion { get; set; } = string.Empty;
+
+    [Range(0, MoneyLimits.MaxCOP, ErrorMessage = "El costo de inscripción debe estar entre $0 y $999.999.999 COP")]
     public decimal CostoInscripcionCOP { get; set; } = 50_000m;
 }

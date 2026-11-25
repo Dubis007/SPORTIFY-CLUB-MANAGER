@@ -15,6 +15,6 @@ public class CreatePaymentDto
     public string? DescripcionConcepto { get; set; }
 
     [Required(ErrorMessage = "El monto es requerido")]
-    [Range(1000, double.MaxValue, ErrorMessage = "El monto mínimo es de $1.000 COP")]
+    [Range(MoneyLimits.MinPaymentCOP, MoneyLimits.MaxCOP, ErrorMessage = MoneyLimits.PaymentMessage)]
     public decimal MontoCOP { get; set; }
 }
