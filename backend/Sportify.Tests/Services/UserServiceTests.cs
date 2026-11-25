@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Moq;
 using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
@@ -64,6 +65,76 @@ public class UserServiceTests
                 Contrasena = "Password2026!",
                 RolNombre = "MIEMBRO"
             }));
+    }
+
+    [Theory]
+    [InlineData("SUPERUSUARIO")]
+    [InlineData("Administrador")]
+    [InlineData(" ")]
+    public async Task RolQueNoExiste_SeRechazaSinGuardar(string rol)
+    {
+        var mario = new Usuario { Id = 4, Nombre = "Mario", Apellido = "Miembro", Correo = "miembro@sportify.com" };
+        var repo = new Mock<IUserRepository>();
+        repo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(mario);
+        var service = new UserService(repo.Object);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(new CreateUserDto
+        {
+            Nombre = "Nueva",
+            Apellido = "Cuenta",
+            Correo = "nueva@sportify.com",
+            Contrasena = "Password2026!",
+            RolNombre = rol
+        }));
+        repo.Verify(r => r.CreateAsync(It.IsAny<Usuario>(), It.IsAny<string>()), Times.Never);
+
+        // Al editar, sin rol (nulo o en blanco) se conserva el que tiene
+        if (string.IsNullOrWhiteSpace(rol))
+            return;
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateAsync(4, new UpdateUserDto
+        {
+            Nombre = "Mario",
+            Apellido = "Miembro",
+            Correo = "miembro@sportify.com",
+            RolNombre = rol
+        }));
+        repo.Verify(r => r.UpdateAsync(It.IsAny<Usuario>()), Times.Never);
+        repo.Verify(r => r.UpdateRoleAsync(It.IsAny<int>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Rol_SeGuardaConSuNombreOficial()
+    {
+        var mario = new Usuario { Id = 4, Nombre = "Mario", Apellido = "Miembro", Correo = "miembro@sportify.com" };
+        var repo = new Mock<IUserRepository>();
+        repo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(mario);
+
+        await new UserService(repo.Object).UpdateAsync(4, new UpdateUserDto
+        {
+            Nombre = "Mario",
+            Apellido = "Miembro",
+            Correo = "miembro@sportify.com",
+            RolNombre = " entrenador "
+        });
+
+        repo.Verify(r => r.UpdateRoleAsync(4, "ENTRENADOR"), Times.Once);
+    }
+
+    [Fact]
+    public void CorreoDemasiadoLargo_NoPasaLaValidacion()
+    {
+        // La columna tiene 256: MySQL lo recortaba o respondía con un error interno
+        var largo = new string('a', 245) + "@sportify.com";
+        foreach (var (correo, valido) in new[] { (largo[2..], true), (largo, false) })
+        {
+            object[] datos =
+            [
+                new CreateUserDto { Nombre = "N", Apellido = "A", Correo = correo, Contrasena = "Password2026!", RolNombre = "MIEMBRO" },
+                new UpdateUserDto { Nombre = "N", Apellido = "A", Correo = correo }
+            ];
+            Assert.All(datos, d => Assert.Equal(valido, Validator.TryValidateObject(d, new ValidationContext(d), null, true)));
+        }
     }
 
     [Fact]

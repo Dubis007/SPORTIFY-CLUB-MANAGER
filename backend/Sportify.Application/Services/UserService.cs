@@ -66,6 +66,7 @@ public class UserService : IUserService
     /// <inheritdoc/>
     public async Task<UserDto> CreateAsync(CreateUserDto dto)
     {
+        var rol = RequireRole(dto.RolNombre);
         var existe = await _userRepository.GetByEmailAsync(dto.Correo);
         if (existe is not null)
             throw new InvalidOperationException($"El correo '{dto.Correo}' ya está registrado");
@@ -106,7 +107,7 @@ public class UserService : IUserService
             ActualizadoEn = ColombiaClock.Now
         };
 
-        await _userRepository.CreateAsync(usuario, dto.RolNombre);
+        await _userRepository.CreateAsync(usuario, rol);
         var reloaded = await _userRepository.GetByIdAsync(usuario.Id) ?? usuario;
 
         return MapToDto(reloaded);
@@ -115,6 +116,7 @@ public class UserService : IUserService
     /// <inheritdoc/>
     public async Task<UserDto> UpdateAsync(int id, UpdateUserDto dto)
     {
+        var rol = string.IsNullOrWhiteSpace(dto.RolNombre) ? null : RequireRole(dto.RolNombre);
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
 
@@ -176,9 +178,9 @@ public class UserService : IUserService
 
         await _userRepository.UpdateAsync(usuario);
 
-        if (!string.IsNullOrEmpty(dto.RolNombre))
+        if (rol is not null)
         {
-            await _userRepository.UpdateRoleAsync(usuario.Id, dto.RolNombre);
+            await _userRepository.UpdateRoleAsync(usuario.Id, rol);
         }
 
         usuario = await _userRepository.GetByIdAsync(usuario.Id) ?? usuario;
@@ -368,6 +370,19 @@ public class UserService : IUserService
     }
 
     private static readonly string[] StaffRoles = ["ADMIN", "CONTADOR", "ENTRENADOR"];
+
+    /// <summary>Antes un rol que no existe se ignoraba y la cuenta quedaba creada sin ningún rol.</summary>
+    private static string RequireRole(string rolNombre)
+    {
+        var rol = rolNombre.Trim().ToUpperInvariant();
+        if (rol != MemberRole && !StaffRoles.Contains(rol))
+        {
+            throw new ArgumentException(
+                $"El rol '{rolNombre}' no existe. Roles válidos: {string.Join(", ", StaffRoles)}, {MemberRole}.");
+        }
+
+        return rol;
+    }
 
     /// <summary>
     /// Modalidad y categoría son datos deportivos: el ENTRENADOR podía cambiárselos al ADMIN o al CONTADOR

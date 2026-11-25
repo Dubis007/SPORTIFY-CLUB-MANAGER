@@ -920,6 +920,7 @@ export default function UsersPage() {
                     id="user-form-nombre"
                     type="text"
                     required
+                    maxLength={100}
                     value={formData.nombre}
                     onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
@@ -933,6 +934,7 @@ export default function UsersPage() {
                     id="user-form-apellido"
                     type="text"
                     required
+                    maxLength={100}
                     value={formData.apellido}
                     onChange={(e) => setFormData({ ...formData, apellido: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
@@ -987,6 +989,9 @@ export default function UsersPage() {
                   id="user-form-email"
                   type="email"
                   required
+                  maxLength={256}
+                  autoComplete="off"
+                  spellCheck={false}
                   value={formData.correo}
                   onChange={(e) => setFormData({ ...formData, correo: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"

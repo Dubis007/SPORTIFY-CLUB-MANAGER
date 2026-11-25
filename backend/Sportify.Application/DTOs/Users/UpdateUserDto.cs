@@ -15,6 +15,7 @@ public class UpdateUserDto
 
     [Required(ErrorMessage = "El correo es requerido")]
     [EmailAddress(ErrorMessage = "El correo no es válido")]
+    [MaxLength(256, ErrorMessage = "El correo no puede superar los 256 caracteres")]
     public string Correo { get; set; } = string.Empty;
 
     public string? TipoDocumento { get; set; }
