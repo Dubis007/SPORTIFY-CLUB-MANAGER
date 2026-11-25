@@ -66,15 +66,16 @@ export const useAdminPaymentsViewModel = () => {
     });
   }, [payments, statusFilter, searchTerm]);
 
-  const approvePayment = async (id: number): Promise<boolean> => {
+  /** Devuelve el pago ya aprobado (trae lo que sobró como saldo a favor), o null si el servidor lo rechazó. */
+  const approvePayment = async (id: number): Promise<Payment | null> => {
     try {
       const updated = await paymentService.approve(id);
       setPayments((prev) => prev.map((p) => (p.id === id ? updated : p)));
       await fetchSummary();
-      return true;
+      return updated;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al aprobar pago');
-      return false;
+      return null;
     }
   };
 
@@ -97,16 +98,16 @@ export const useAdminPaymentsViewModel = () => {
     tipoPago?: string;
     descripcionConcepto?: string;
     montoCOP: number;
-  }): Promise<boolean> => {
+  }): Promise<Payment | null> => {
     try {
-      await paymentService.registerManual(data);
+      const created = await paymentService.registerManual(data);
       if (page === 1) await fetchPayments();
       else setPage(1);
       await fetchSummary();
-      return true;
+      return created;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al registrar pago');
-      return false;
+      return null;
     }
   };
 

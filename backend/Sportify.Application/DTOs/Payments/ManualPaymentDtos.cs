@@ -114,8 +114,14 @@ public class OverduePortfolioItemDto
     /// <summary>Valor de la próxima cuota a pagar (la mensualidad completa) en <see cref="MembresiaId"/>.</summary>
     public decimal ValorCuotaCOP { get; set; }
 
-    /// <summary>Lo que falta de esa cuota, descontados los abonos aprobados y los que esperan revisión: el tope de un abono.</summary>
+    /// <summary>Lo que falta de esa cuota después de los abonos aprobados: el tope de un abono.</summary>
     public decimal SaldoCuotaCOP { get; set; }
+
+    /// <summary>Lo que sobró de sus pagos y todavía no se ha aplicado a una cuota.</summary>
+    public decimal SaldoFavorCOP { get; set; }
+
+    /// <summary>Tiene o tuvo saldo a favor: hay movimientos que consultar aunque ya se haya aplicado todo.</summary>
+    public bool TieneMovimientosSaldoFavor { get; set; }
 
     public List<OverdueMembershipDetailDto> Membresias { get; set; } = [];
 }
@@ -141,6 +147,8 @@ public class OverdueMembershipDetailDto
     public DateTime FechaLimitePago { get; set; }
     public decimal ValorCuotaCOP { get; set; }
     public decimal AbonadoCuotaCOP { get; set; }
+
+    /// <summary>Abonos enviados que esperan revisión: no descuentan de la cuota hasta que se aprueban.</summary>
     public decimal AbonosPendientesCOP { get; set; }
     public decimal SaldoCuotaCOP { get; set; }
 

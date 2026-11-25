@@ -34,6 +34,7 @@ import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
 import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
 import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
+import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 
 const manualPaymentSchema = z.object({
@@ -146,9 +147,11 @@ export default function AccountantDashboard() {
   }, [payments]);
 
   const handleApprove = async (id: number) => {
-    const success = await approvePayment(id);
-    if (success) {
-      toast.success(`Pago #${id} aprobado y membresía actualizada.`);
+    const approved = await approvePayment(id);
+    if (approved) {
+      toast.success(
+        `Pago #${id} aprobado y membresía actualizada.${saldoFavorGeneradoTexto(approved.saldoFavorGeneradoCOP)}`
+      );
     }
   };
 
@@ -207,9 +210,11 @@ export default function AccountantDashboard() {
       montoCOP: data.montoCOP,
     };
 
-    const success = await registerManualPayment(payload);
-    if (success) {
-      toast.success('Pago manual registrado y aprobado exitosamente.');
+    const created = await registerManualPayment(payload);
+    if (created) {
+      toast.success(
+        `Pago manual registrado y aprobado exitosamente.${saldoFavorGeneradoTexto(created.saldoFavorGeneradoCOP)}`
+      );
       reset({
         usuarioId: '',
         membresiaId: '',

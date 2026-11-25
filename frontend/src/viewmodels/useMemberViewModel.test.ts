@@ -51,6 +51,8 @@ const balanceItem: OverduePortfolioItem = {
   autorizadoEntrenarEnMora: false,
   valorCuotaCOP: 120000,
   saldoCuotaCOP: 120000,
+  saldoFavorCOP: 0,
+  tieneMovimientosSaldoFavor: false,
   membresias: [
     {
       membresiaId: 1,

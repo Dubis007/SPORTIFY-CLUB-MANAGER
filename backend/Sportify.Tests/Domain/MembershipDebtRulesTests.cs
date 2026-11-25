@@ -139,7 +139,7 @@ public class MembershipDebtRulesTests
     }
 
     [Fact]
-    public void Evaluate_DescuentaLoAbonadoYLosAbonosEnRevisionDelSaldoDeLaCuota()
+    public void Evaluate_LosAbonosPorRevisarVanAparteYNoDescuentanDeLaCuota()
     {
         var m = Membresia(1, EstadoMembresia.ACTIVA, new DateTime(2026, 10, 11));
         m.AbonadoPeriodoAbiertoCOP = 30_000m;
@@ -155,7 +155,17 @@ public class MembershipDebtRulesTests
         Assert.Equal(2, deuda.CuotasVencidas);
         Assert.Equal(170_000m, deuda.DeudaCOP);
         Assert.Equal(20_000m, deuda.AbonosPendientesCOP);
-        Assert.Equal(50_000m, deuda.SaldoCuotaCOP);
+        Assert.Equal(70_000m, deuda.SaldoCuotaCOP); // 100.000 - 30.000 aprobados
+    }
+
+    [Fact]
+    public void Evaluate_CanceladaSinCuotas_NoTieneValorQuePagar()
+    {
+        var deuda = Evaluate(Cancelada(fechaFin: new DateTime(2026, 12, 10), cancelacion: new DateTime(2026, 11, 14)), Hoy);
+
+        Assert.False(deuda.AdmitePagos);
+        Assert.Equal(0m, deuda.ValorCuotaCOP);
+        Assert.Equal(0m, deuda.SaldoCuotaCOP);
     }
 
     [Fact]
@@ -399,8 +409,11 @@ public class MembershipDebtRulesTests
         var antes = Evaluate(m, Hoy);
         Assert.Equal((1, 3), (antes.CuotasPorPagar, antes.CuotasVencidas));
 
-        Assert.True(MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.MENSUALIDAD_TOTAL, 100_000m, [], [m], Hoy));
+        var efecto = MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.MENSUALIDAD_TOTAL, 100_000m, [], [m], Hoy);
 
+        Assert.True(efecto.MembresiaCambio);
+        Assert.Equal(0m, efecto.SaldoFavorCOP);
+        Assert.Equal(new DateTime(2026, 8, 20), efecto.CuotaCubierta!.Hasta);
         Assert.Equal(new DateTime(2026, 9, 19), m.FechaFin);
         Assert.Equal(EstadoMembresia.VENCIDA, m.Estado);
         var despues = Evaluate(m, Hoy);
@@ -408,15 +421,63 @@ public class MembershipDebtRulesTests
     }
 
     [Fact]
-    public void ApplyApprovedPayment_AbonoQueSobraSigueConLaCuotaSiguiente()
+    public void ApplyApprovedPayment_LoQueSobraDeLosAbonosEsSaldoAFavor()
     {
+        // Dos abonos enviados a la vez sobre la misma cuota: al aprobar el segundo se pasan del valor
         var m = Membresia(1, EstadoMembresia.ACTIVA, Hoy.Date.AddDays(-10));
 
-        MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.ABONO_PARCIAL, 150_000m, [], [m], Hoy);
+        var primero = MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.ABONO_PARCIAL, 80_000m, [], [m], Hoy);
+        Assert.Equal((true, 0m), (primero.MembresiaCambio, primero.SaldoFavorCOP));
+        Assert.Null(primero.CuotaCubierta);
+        Assert.Equal(80_000m, m.AbonadoPeriodoAbiertoCOP);
 
+        var segundo = MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.ABONO_PARCIAL, 70_000m, [], [m], Hoy);
+        Assert.Equal(50_000m, segundo.SaldoFavorCOP);
+        Assert.Equal(Hoy.Date.AddDays(-10), segundo.CuotaCubierta!.Hasta);
+
+        // No pasa a la cuota siguiente
         Assert.Equal(Hoy.Date.AddDays(20), m.FechaFin);
-        Assert.Equal(50_000m, m.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
         Assert.Equal(EstadoMembresia.ACTIVA, m.Estado);
+    }
+
+    [Fact]
+    public void ApplyApprovedPayment_MensualidadSobreUnaCuotaConAbonos_DejaLosAbonosComoSaldoAFavor()
+    {
+        var m = Membresia(1, EstadoMembresia.ACTIVA, Hoy.Date.AddDays(-10));
+        m.AbonadoPeriodoAbiertoCOP = 30_000m;
+
+        var efecto = MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.MENSUALIDAD_TOTAL, 100_000m, [], [m], Hoy);
+
+        Assert.Equal(30_000m, efecto.SaldoFavorCOP);
+        Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(Hoy.Date.AddDays(20), m.FechaFin);
+    }
+
+    [Fact]
+    public void ApplyApprovedPayment_MensualidadQueYaNoAlcanza_QuedaComoAbono()
+    {
+        // Se envió por los 50.000 de octubre, pero otro pago cubrió octubre primero: la cuota más antigua vale 100.000
+        var m = Membresia(1, EstadoMembresia.ACTIVA, new DateTime(2026, 11, 30));
+
+        var efecto = MembershipDebtRules.ApplyApprovedPayment(
+            m, TipoPago.MENSUALIDAD_TOTAL, 50_000m, [Liquidacion(2026, 10, 50_000m)], [m], new DateTime(2026, 12, 5));
+
+        Assert.Equal((true, 0m), (efecto.MembresiaCambio, efecto.SaldoFavorCOP));
+        Assert.Equal(new DateTime(2026, 11, 30), m.FechaFin);
+        Assert.Equal(50_000m, m.AbonadoPeriodoAbiertoCOP);
+    }
+
+    [Fact]
+    public void ApplyApprovedPayment_MembresiaCanceladaQueYaNoDebeNada_TodoEsSaldoAFavor()
+    {
+        var m = Cancelada(fechaFin: new DateTime(2026, 12, 10), cancelacion: new DateTime(2026, 11, 14));
+
+        var efecto = MembershipDebtRules.ApplyApprovedPayment(m, TipoPago.MENSUALIDAD_TOTAL, 100_000m, [], [m], Hoy);
+
+        Assert.Equal(new PaymentEffect(false, 100_000m, null), efecto);
+        Assert.Equal(new DateTime(2026, 12, 10), m.FechaFin);
+        Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
     }
 
     [Fact]
@@ -469,8 +530,8 @@ public class MembershipDebtRulesTests
     {
         var m = Membresia(1, EstadoMembresia.ACTIVA, new DateTime(2026, 10, 31, 18, 0, 0));
 
-        Assert.True(MembershipDebtRules.ApplyApprovedPayment(
-            m, TipoPago.MENSUALIDAD_TOTAL, 50_000m, OctubreSinCobro, [m], new DateTime(2026, 12, 5)));
+        MembershipDebtRules.ApplyApprovedPayment(
+            m, TipoPago.MENSUALIDAD_TOTAL, 50_000m, OctubreSinCobro, [m], new DateTime(2026, 12, 5));
 
         // Octubre no se cobra y la mensualidad cubre noviembre (la hora se conserva)
         Assert.Equal(new DateTime(2026, 12, 30, 18, 0, 0), m.FechaFin);
@@ -479,16 +540,17 @@ public class MembershipDebtRulesTests
     }
 
     [Fact]
-    public void ApplyApprovedPayment_MensualidadPorElPrecioDelPlanSobreUnaCuotaMenor_AbonaLoQueSobra()
+    public void ApplyApprovedPayment_MensualidadPorElPrecioDelPlanSobreUnaCuotaMenor_DejaSaldoAFavor()
     {
         // La cuota de noviembre vale su liquidación (50.000) y se paga por el precio del plan
         var m = Membresia(1, EstadoMembresia.ACTIVA, new DateTime(2026, 11, 30));
 
-        MembershipDebtRules.ApplyApprovedPayment(
+        var efecto = MembershipDebtRules.ApplyApprovedPayment(
             m, TipoPago.MENSUALIDAD_TOTAL, 100_000m, OctubreSinCobro, [m], new DateTime(2026, 12, 5));
 
+        Assert.Equal(50_000m, efecto.SaldoFavorCOP);
         Assert.Equal(new DateTime(2026, 12, 30), m.FechaFin);
-        Assert.Equal(50_000m, m.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
         Assert.Equal(EstadoMembresia.ACTIVA, m.Estado);
     }
 
@@ -512,9 +574,75 @@ public class MembershipDebtRulesTests
         var m = Membresia(1, EstadoMembresia.VENCIDA, Hoy.Date.AddDays(-10));
         var finAntes = m.FechaFin;
 
-        Assert.False(MembershipDebtRules.ApplyApprovedPayment(m, tipo, 100_000m, [], [m], Hoy));
+        Assert.Equal(default, MembershipDebtRules.ApplyApprovedPayment(m, tipo, 100_000m, [], [m], Hoy));
         Assert.Equal(finAntes, m.FechaFin);
         Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
+    }
+
+    // ─── Abonos cuando cambia la cuota o la membresía deja de seguir ───
+
+    [Theory]
+    [InlineData(40_000, 0, false)]      // No alcanza: sigue abonado
+    [InlineData(50_000, 0, true)]       // Justo
+    [InlineData(80_000, 30_000, true)]  // Sobra
+    public void SettleAdvances_SeLiquidoElMesPorMenos_CubreLaCuotaYLoQueSobraEsSaldoAFavor(
+        decimal abonado, decimal saldoFavor, bool cubierta)
+    {
+        // Abonó a noviembre antes de que se liquidara por medio mes (50.000)
+        var m = Membresia(1, EstadoMembresia.ACTIVA, new DateTime(2026, 11, 30));
+        m.AbonadoPeriodoAbiertoCOP = abonado;
+        var enDiciembre = new DateTime(2026, 12, 5);
+        var noviembre = Liquidacion(2026, 11, 50_000m);
+
+        var efecto = MembershipDebtRules.SettleAdvances(m, [noviembre], [m], enDiciembre);
+
+        Assert.Equal((cubierta, saldoFavor), (efecto.MembresiaCambio, efecto.SaldoFavorCOP));
+        Assert.Equal(cubierta, efecto.CuotaCubierta is not null);
+        Assert.Equal(cubierta ? 0m : abonado, m.AbonadoPeriodoAbiertoCOP);
+        Assert.Equal(new DateTime(2026, cubierta ? 12 : 11, 30), m.FechaFin);
+        Assert.Equal(cubierta ? 0 : 1, Evaluate(m, enDiciembre, noviembre).CuotasPorPagar);
+    }
+
+    [Fact]
+    public void SettleAdvances_CanceladaSinCuotas_DejaLosAbonosComoSaldoAFavor()
+    {
+        var m = Cancelada(fechaFin: new DateTime(2026, 12, 10), cancelacion: new DateTime(2026, 11, 14));
+        m.AbonadoPeriodoAbiertoCOP = 45_000m;
+
+        Assert.Equal(new PaymentEffect(true, 45_000m, null), MembershipDebtRules.SettleAdvances(m, [], [m], Hoy));
+        Assert.Equal(0m, m.AbonadoPeriodoAbiertoCOP);
+    }
+
+    [Fact]
+    public void SettleAdvances_CanceladaConCuotas_LosAbonosSiguenEnLaCuota()
+    {
+        var m = Cancelada(fechaFin: new DateTime(2026, 10, 31), cancelacion: new DateTime(2026, 11, 14));
+        m.AbonadoPeriodoAbiertoCOP = 45_000m;
+
+        Assert.Equal(default, MembershipDebtRules.SettleAdvances(m, [], [m], Hoy));
+        Assert.Equal(45_000m, m.AbonadoPeriodoAbiertoCOP);
+    }
+
+    [Fact]
+    public void SettleAdvances_AccidenteConAbonos_DescuentaLosDiasEntrenados()
+    {
+        var m = Cancelada(fechaFin: new DateTime(2026, 12, 1), cancelacion: new DateTime(2026, 11, 14));
+        m.AbonadoPeriodoAbiertoCOP = 60_000m;
+        var diasEntrenados = Liquidacion(2026, 11, 40_000m, "CASO_ESPECIAL", membresiaId: 1);
+
+        var efecto = MembershipDebtRules.SettleAdvances(m, [diasEntrenados], [m], Hoy);
+
+        Assert.Equal(20_000m, efecto.SaldoFavorCOP);
+        Assert.Equal(EstadoMembresia.SUSPENDIDA, m.Estado);
+        Assert.False(Evaluate(m, Hoy, diasEntrenados).AdmitePagos);
+    }
+
+    [Fact]
+    public void SettleAdvances_SinAbonos_NoCambiaNada()
+    {
+        var m = Cancelada(fechaFin: new DateTime(2026, 12, 10), cancelacion: new DateTime(2026, 11, 14));
+
+        Assert.Equal(default, MembershipDebtRules.SettleAdvances(m, [], [m], Hoy));
     }
 
     // ─── Carnet y liquidación de asistencias ───

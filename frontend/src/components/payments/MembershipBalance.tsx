@@ -58,19 +58,18 @@ export default function MembershipBalance({ debt, autorizadoEntrenarEnMora }: Me
           <dd className="text-right text-slate-200">{formatPeriodDate(debt.fechaLimitePago)}</dd>
           {debt.abonadoCuotaCOP > 0 && (
             <>
-              <dt>Ya abonado</dt>
+              <dt>Abonos aprobados</dt>
               <dd className="text-right text-slate-200">{formatCOP(debt.abonadoCuotaCOP)}</dd>
-            </>
-          )}
-          {debt.abonosPendientesCOP > 0 && (
-            <>
-              <dt>Abonos en revisión</dt>
-              <dd className="text-right text-slate-200">{formatCOP(debt.abonosPendientesCOP)}</dd>
             </>
           )}
           <dt>Falta de esa cuota</dt>
           <dd className="text-right font-semibold text-slate-100">{formatCOP(debt.saldoCuotaCOP)}</dd>
         </dl>
+      )}
+      {debt.abonosPendientesCOP > 0 && (
+        <p className="border-t border-slate-800 pt-1.5 text-slate-300">
+          Abonos en revisión: {formatCOP(debt.abonosPendientesCOP)}. No descuentan de la cuota hasta que se aprueben.
+        </p>
       )}
       {enMora && !debt.moraCongelada && (
         <p className="text-slate-400">

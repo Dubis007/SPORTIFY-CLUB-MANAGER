@@ -104,8 +104,8 @@ public class UserRepository : IUserRepository
             .Select(c => c.RutaArchivo)
             .ToListAsync());
 
-        // En una base existente Program.cs crea FichasMedicas, Acudientes y LiquidacionesMensuales con SQL directo y sin
-        // claves foráneas: la cascada de la base no las alcanza y quedaban registros sin dueño
+        // En una base existente Program.cs crea FichasMedicas, Acudientes, LiquidacionesMensuales y MovimientosSaldoFavor con
+        // SQL directo y sin claves foráneas: la cascada de la base no las alcanza y quedaban registros sin dueño
         var fichas = await _context.FichasMedicas
             .Include(f => f.Acudientes)
             .Where(f => f.UsuarioId == id)
@@ -114,6 +114,8 @@ public class UserRepository : IUserRepository
         _context.FichasMedicas.RemoveRange(fichas);
         _context.LiquidacionesMensuales.RemoveRange(
             await _context.LiquidacionesMensuales.Where(l => l.UsuarioId == id).ToListAsync());
+        _context.MovimientosSaldoFavor.RemoveRange(
+            await _context.MovimientosSaldoFavor.IgnoreQueryFilters().Where(s => s.UsuarioId == id).ToListAsync());
 
         _context.Usuarios.Remove(usuario);
         await _context.SaveChangesAsync();

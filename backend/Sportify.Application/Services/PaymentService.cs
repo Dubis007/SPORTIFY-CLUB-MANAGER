@@ -152,11 +152,11 @@ public class PaymentService : IPaymentService
         }
         else if (tipoPago == TipoPago.ABONO_PARCIAL)
         {
-            // El tope es lo que falta de esa cuota: se descuentan los abonos ya aprobados y los que esperan revisión
+            // El tope es lo que falta de esa cuota después de los abonos aprobados. Los que esperan revisión no descuentan:
+            // si al aprobarlos se pasan del valor, lo que sobra queda como saldo a favor
             if (deuda.SaldoCuotaCOP <= 0)
             {
-                throw new InvalidOperationException(
-                    "La cuota pendiente ya quedó cubierta con abonos aprobados o pendientes de aprobación.");
+                throw new InvalidOperationException("La cuota pendiente ya quedó cubierta con abonos aprobados.");
             }
 
             if (montoCOP > deuda.SaldoCuotaCOP)
@@ -182,22 +182,31 @@ public class PaymentService : IPaymentService
     /// <summary>
     /// Efecto de un pago aprobado sobre su membresía. MENSUALIDAD_TOTAL cubre la cuota sin pagar más antigua y
     /// ABONO_PARCIAL se acumula hasta completarla; COMPETENCIA y OTRO no la tocan. Antes, pagar una membresía vencida
-    /// la reiniciaba desde hoy y borraba las demás cuotas vencidas. Devuelve true si la membresía cambió.
+    /// la reiniciaba desde hoy y borraba las demás cuotas vencidas. Lo que sobra queda como saldo a favor.
     /// </summary>
-    private async Task<bool> ApplyApprovedPaymentToMembershipAsync(Pago pago, Membresia membresia, DateTime now)
+    private async Task<PaymentEffect> ApplyApprovedPaymentToMembershipAsync(Pago pago, Membresia membresia, DateTime now)
     {
         if (pago.TipoPago is not (TipoPago.MENSUALIDAD_TOTAL or TipoPago.ABONO_PARCIAL))
-            return false;
+            return default;
 
         var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(membresia.UsuarioId) ?? [];
         var membresiasDelUsuario = await _paymentRepository.GetMembershipsByUserAsync(membresia.UsuarioId) ?? [];
 
-        var cambio = MembershipDebtRules.ApplyApprovedPayment(
+        var efecto = MembershipDebtRules.ApplyApprovedPayment(
             membresia, pago.TipoPago, pago.MontoCOP, liquidaciones, membresiasDelUsuario, now);
-        if (cambio)
+        if (efecto.MembresiaCambio)
             membresia.ActualizadoEn = now;
 
-        return cambio;
+        return efecto;
+    }
+
+    private async Task RecordSurplusAsync(Pago pago, Membresia membresia, PaymentEffect efecto, DateTime now)
+    {
+        if (efecto.SaldoFavorCOP > 0)
+        {
+            await _paymentRepository.AddCreditMovementAsync(
+                MemberCreditService.BuildSurplus(membresia, pago, efecto, pago.AprobadoPorId, now));
+        }
     }
 
     /// <summary>En los pagos manuales el titular lo elige el contador: un id inexistente terminaba en un 500.</summary>
@@ -242,12 +251,16 @@ public class PaymentService : IPaymentService
 
         // El pago manual nace aprobado y tiene el mismo efecto que aprobar uno enviado por el deportista. Antes solo
         // cambiaba el estado a ACTIVA: con la membresía vencida, FechaFin seguía en el pasado y el carnet quedaba INACTIVO
-        if (membresia is not null && await ApplyApprovedPaymentToMembershipAsync(pago, membresia, now))
+        PaymentEffect efecto = default;
+        if (membresia is not null)
         {
-            await _paymentRepository.UpdateMembresiaAsync(membresia);
+            efecto = await ApplyApprovedPaymentToMembershipAsync(pago, membresia, now);
+            if (efecto.MembresiaCambio)
+                await _paymentRepository.UpdateMembresiaAsync(membresia);
+            await RecordSurplusAsync(pago, membresia, efecto, now);
         }
 
-        return MapToDto(pago, competencia?.Nombre);
+        return MapToDto(pago, competencia?.Nombre, efecto.SaldoFavorCOP);
     }
 
     public async Task<PaymentReceiptResponseDto> ManualWithReceiptAsync(ManualPaymentWithReceiptDto dto)
@@ -348,14 +361,17 @@ public class PaymentService : IPaymentService
 
         // Antes se sumaban todos los pagos aprobados de la membresía desde siempre: una vez cubierto el primer
         // mes, cualquier abono (incluso de 1.000 COP) volvía a extenderla un periodo completo
+        PaymentEffect efecto = default;
         if (pago.MembresiaId.HasValue && pago.Membresia is not null)
         {
-            await ApplyApprovedPaymentToMembershipAsync(pago, pago.Membresia, now);
+            efecto = await ApplyApprovedPaymentToMembershipAsync(pago, pago.Membresia, now);
         }
 
         await _paymentRepository.UpdateAsync(pago);
+        if (pago.Membresia is not null)
+            await RecordSurplusAsync(pago, pago.Membresia, efecto, now);
 
-        return MapToDto(pago);
+        return MapToDto(pago, saldoFavorGenerado: efecto.SaldoFavorCOP);
     }
 
     /// <inheritdoc/>
@@ -396,11 +412,12 @@ public class PaymentService : IPaymentService
 
         var result = new List<OverduePortfolioItemDto>();
         var now = ColombiaClock.Now;
+        var saldosFavor = await _paymentRepository.GetCreditBalancesAsync(filterUserId) ?? [];
 
         foreach (var u in miembros)
         {
             var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(u.Id);
-            result.Add(BuildOverdueItem(u, liquidaciones, now));
+            result.Add(BuildOverdueItem(u, liquidaciones, now, saldosFavor));
         }
 
         return result
@@ -422,7 +439,8 @@ public class PaymentService : IPaymentService
         await _paymentRepository.UpdateUserAsync(usuario);
 
         var liquidaciones = await _paymentRepository.GetLiquidacionesByUserAsync(usuarioId);
-        return BuildOverdueItem(usuario, liquidaciones, ColombiaClock.Now);
+        var saldosFavor = await _paymentRepository.GetCreditBalancesAsync(usuarioId) ?? [];
+        return BuildOverdueItem(usuario, liquidaciones, ColombiaClock.Now, saldosFavor);
     }
 
     /// <summary>
@@ -435,7 +453,8 @@ public class PaymentService : IPaymentService
     public static OverduePortfolioItemDto BuildOverdueItem(
         Usuario u,
         List<LiquidacionMensual> liquidaciones,
-        DateTime nowColombia)
+        DateTime nowColombia,
+        IReadOnlyDictionary<int, decimal>? saldosFavor = null)
     {
         var membresias = u.Membresias?.ToList() ?? [];
         var pagos = u.Pagos?.ToList() ?? [];
@@ -483,6 +502,8 @@ public class PaymentService : IPaymentService
             AutorizadoEntrenarEnMora = u.AutorizadoEntrenarEnMora,
             ValorCuotaCOP = objetivo.Deuda?.ValorCuotaCOP ?? 0m,
             SaldoCuotaCOP = objetivo.Deuda?.SaldoCuotaCOP ?? 0m,
+            SaldoFavorCOP = saldosFavor?.GetValueOrDefault(u.Id) ?? 0m,
+            TieneMovimientosSaldoFavor = saldosFavor?.ContainsKey(u.Id) ?? false,
             Membresias = detalle.Select(d => new OverdueMembershipDetailDto
             {
                 MembresiaId = d.Membresia.Id,
@@ -518,7 +539,7 @@ public class PaymentService : IPaymentService
 
     private static PaymentDto MapToDto(Pago p) => MapToDto(p, null);
 
-    private static PaymentDto MapToDto(Pago p, string? competenciaNombreOverride)
+    private static PaymentDto MapToDto(Pago p, string? competenciaNombreOverride = null, decimal saldoFavorGenerado = 0m)
     {
         var nombreUsuario = p.Usuario is not null
             ? $"{p.Usuario.Nombre} {p.Usuario.Apellido}".Trim()
@@ -544,7 +565,8 @@ public class PaymentService : IPaymentService
             FechaAprobacion = p.FechaAprobacion,
             NombreAprobador = nombreAprobador,
             ComentarioRechazo = p.ComentarioRechazo,
-            TieneComprobante = p.Comprobante != null
+            TieneComprobante = p.Comprobante != null,
+            SaldoFavorGeneradoCOP = saldoFavorGenerado
         };
     }
 }

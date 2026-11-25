@@ -26,4 +26,7 @@ public class PaymentDto
     /// <c>GET /api/receipts/{id}/preview</c>; su ruta interna no forma parte del contrato.
     /// </summary>
     public bool TieneComprobante { get; set; }
+
+    /// <summary>Lo que sobró al aprobarlo y quedó como saldo a favor del deportista.</summary>
+    public decimal SaldoFavorGeneradoCOP { get; set; }
 }

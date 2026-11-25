@@ -12,6 +12,7 @@ import {
 import { OverduePortfolioItem } from '../../models';
 import { paymentService } from '../../services/api/paymentService';
 import { formatPeriodDate } from '../../utils/membershipDebt';
+import MemberCreditDialog from './MemberCreditDialog';
 
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat('es-CO', {
@@ -26,6 +27,7 @@ export default function OverduePortfolioPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [creditUserId, setCreditUserId] = useState<number | null>(null);
 
   const fetchPortfolio = useCallback(async () => {
     if (typeof paymentService.getOverduePortfolio !== 'function') return;
@@ -86,7 +88,7 @@ export default function OverduePortfolioPanel() {
             <ShieldAlert size={18} className="text-amber-400" /> Cartera en Mora Acumulable (Sin Intereses ni Recargos)
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Se paga mes vencido: la cuota de un periodo se paga desde que termina hasta el día 15 siguiente, y desde el 16 queda vencida. Cada cuota vale la mensualidad, sin intereses, impuestos ni recargos. Los pagos cubren primero la cuota más antigua, y al cancelarse una membresía su deuda deja de crecer. Puedes autorizar que el deportista siga entrenando y mantenga activo su Carnet QR mientras se pone al día.
+            Se paga mes vencido: la cuota de un periodo se paga desde que termina hasta el día 15 siguiente, y desde el 16 queda vencida. Cada cuota vale la mensualidad, sin intereses, impuestos ni recargos. Los pagos cubren primero la cuota más antigua y lo que sobra queda como saldo a favor del deportista. Al cancelarse una membresía su deuda deja de crecer. Puedes autorizar que el deportista siga entrenando y mantenga activo su Carnet QR mientras se pone al día.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -128,6 +130,7 @@ export default function OverduePortfolioPanel() {
                 <th scope="col" className="p-4 font-semibold">Total Liquidado</th>
                 <th scope="col" className="p-4 font-semibold">Abonos Aprobados</th>
                 <th scope="col" className="p-4 font-semibold">Deuda Acumulada</th>
+                <th scope="col" className="p-4 font-semibold">Saldo a Favor</th>
                 <th scope="col" className="p-4 font-semibold text-center">Permiso Entrenar / QR</th>
                 <th scope="col" className="p-4 font-semibold text-right">Acción</th>
               </tr>
@@ -136,14 +139,14 @@ export default function OverduePortfolioPanel() {
               {loading && items.length === 0 ? (
                 [1, 2].map((r) => (
                   <tr key={r} className="animate-pulse">
-                    <td colSpan={8} className="p-4">
+                    <td colSpan={9} className="p-4">
                       <div className="h-8 bg-slate-800 rounded-lg" />
                     </td>
                   </tr>
                 ))
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-10 text-center text-slate-400">
+                  <td colSpan={9} className="p-10 text-center text-slate-400">
                     <DollarSign size={24} className="mx-auto text-emerald-400 mb-2" />
                     Excelente: No hay deportistas con cartera en mora ni saldos vencidos pendientes.
                   </td>
@@ -185,6 +188,19 @@ export default function OverduePortfolioPanel() {
                         </p>
                       )}
                     </td>
+                    <td className="p-4 text-slate-300 font-medium">
+                      {formatCurrency(item.saldoFavorCOP)}
+                      {item.tieneMovimientosSaldoFavor && (
+                        <button
+                          type="button"
+                          onClick={() => setCreditUserId(item.usuarioId)}
+                          aria-label={`Ver el saldo a favor de ${item.nombreCompleto}`}
+                          className="mt-1 block whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+                        >
+                          {item.saldoFavorCOP > 0 ? 'Ver o aplicar' : 'Ver movimientos'}
+                        </button>
+                      )}
+                    </td>
                     <td className="p-4 text-center">
                       {item.autorizadoEntrenarEnMora ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
@@ -219,6 +235,12 @@ export default function OverduePortfolioPanel() {
           </table>
         </TableRegion>
       </div>
+
+      <MemberCreditDialog
+        usuarioId={creditUserId}
+        onApplied={fetchPortfolio}
+        onClose={() => setCreditUserId(null)}
+      />
     </div>
   );
 }

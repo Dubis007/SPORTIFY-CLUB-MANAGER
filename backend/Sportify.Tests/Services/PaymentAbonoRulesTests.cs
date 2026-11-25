@@ -15,6 +15,7 @@ public class PaymentAbonoRulesTests
     private const int UsuarioId = 4;
 
     private readonly Mock<IPaymentRepository> _repositoryMock = new();
+    private readonly List<MovimientoSaldoFavor> _movimientos = [];
     private readonly PaymentService _service;
 
     public PaymentAbonoRulesTests()
@@ -24,6 +25,8 @@ public class PaymentAbonoRulesTests
         _repositoryMock.Setup(r => r.GetLiquidacionesByUserAsync(UsuarioId)).ReturnsAsync(new List<LiquidacionMensual>());
         _repositoryMock.Setup(r => r.GetMembershipsByUserAsync(UsuarioId)).ReturnsAsync(new List<Membresia>());
         _repositoryMock.Setup(r => r.UserExistsAsync(UsuarioId)).ReturnsAsync(true);
+        _repositoryMock.Setup(r => r.AddCreditMovementAsync(It.IsAny<MovimientoSaldoFavor>()))
+            .Callback<MovimientoSaldoFavor>(_movimientos.Add).Returns(Task.CompletedTask);
     }
 
     private static Membresia BuildMembership(EstadoMembresia estado, DateTime fechaFin, decimal abonado = 0m) => new()
@@ -52,11 +55,11 @@ public class PaymentAbonoRulesTests
     private void SetupMembershipPayments(params Pago[] pagos) =>
         _repositoryMock.Setup(r => r.GetPaymentsByMembershipAsync(MembresiaId)).ReturnsAsync(pagos.ToList());
 
-    private async Task ApproveAsync(Pago pago, Membresia membresia)
+    private async Task<PaymentDto> ApproveAsync(Pago pago, Membresia membresia)
     {
         pago.Membresia = membresia;
         _repositoryMock.Setup(r => r.GetByIdAsync(pago.Id)).ReturnsAsync(pago);
-        await _service.ApproveAsync(pagoId: pago.Id, aprobadorId: 2);
+        return await _service.ApproveAsync(pagoId: pago.Id, aprobadorId: 2);
     }
 
     [Fact]
@@ -94,6 +97,56 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
+    public async Task ApproveAsync_AbonosQueSePasanDeLaCuota_RegistranElSaldoAFavor()
+    {
+        var membresia = BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Today.AddDays(5), abonado: 70_000m);
+
+        var aprobado = await ApproveAsync(Abono(8, 80_000m, EstadoPago.PENDIENTE), membresia);
+
+        Assert.Equal(30_000m, aprobado.SaldoFavorGeneradoCOP);
+        Assert.Equal(0m, membresia.AbonadoPeriodoAbiertoCOP);
+        var movimiento = Assert.Single(_movimientos);
+        Assert.Equal(TipoMovimientoSaldo.GENERADO, movimiento.Tipo);
+        Assert.Equal(30_000m, movimiento.MontoCOP);
+        Assert.Equal((UsuarioId, (int?)MembresiaId, (int?)8, (int?)2),
+            (movimiento.UsuarioId, movimiento.MembresiaId, movimiento.PagoId, movimiento.RegistradoPorId));
+        Assert.Contains("Pago #8: sobró de la cuota del", movimiento.Detalle);
+    }
+
+    [Fact]
+    public async Task ApproveAsync_PagoDeUnaMembresiaCanceladaQueYaNoDebe_QuedaCompletoComoSaldoAFavor()
+    {
+        // Se envió antes de cancelar: al aprobarlo ya no hay cuota que cubrir
+        var membresia = BuildMembership(EstadoMembresia.SUSPENDIDA, ColombiaClock.Today.AddDays(10));
+        membresia.FechaCancelacion = ColombiaClock.Now;
+
+        var aprobado = await ApproveAsync(Abono(9, 50_000m, EstadoPago.PENDIENTE), membresia);
+
+        Assert.Equal(50_000m, aprobado.SaldoFavorGeneradoCOP);
+        Assert.Equal("Pago #9: la membresía ya no tenía cuotas por pagar", Assert.Single(_movimientos).Detalle);
+        Assert.Equal(EstadoMembresia.SUSPENDIDA, membresia.Estado);
+    }
+
+    [Fact]
+    public async Task ManualRegisterAsync_MensualidadConAbonosPrevios_RegistraElSaldoAFavor()
+    {
+        var membresia = BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Today.AddDays(5), abonado: 20_000m);
+        _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId)).ReturnsAsync(membresia);
+        SetupMembershipPayments();
+
+        var result = await _service.ManualRegisterAsync(aprobadorId: 2, new ManualPaymentDto
+        {
+            UsuarioId = UsuarioId,
+            MembresiaId = MembresiaId,
+            TipoPago = TipoPago.MENSUALIDAD_TOTAL,
+            MontoCOP = 120_000m
+        });
+
+        Assert.Equal(20_000m, result.SaldoFavorGeneradoCOP);
+        Assert.Equal(20_000m, Assert.Single(_movimientos).MontoCOP);
+    }
+
+    [Fact]
     public async Task ApproveAsync_AbonosSobreMembresiaConCuotasVencidas_CubrenLaMasAntiguaYSigueVencida()
     {
         // Terminaron tres periodos sin pagarse: aun con la fecha límite más larga (un mes), al menos dos están vencidos
@@ -108,9 +161,10 @@ public class PaymentAbonoRulesTests
     }
 
     [Fact]
-    public async Task CreateAsync_AbonoQueSuperaElSaldoPendienteDeLaCuota_SeRechaza()
+    public async Task CreateAsync_ElTopeDelAbonoDescuentaSoloLosAprobados()
     {
-        // Caso de la prueba del 23 de noviembre: un abono de 120.000 COP se aceptó encima de uno ya aprobado
+        // Caso de la prueba del 23 de noviembre: un abono de 120.000 COP se aceptó encima de uno ya aprobado. Los que
+        // esperan revisión no descuentan: si se aprueban y sobra, queda como saldo a favor
         _repositoryMock.Setup(r => r.GetMembresiaByIdAsync(MembresiaId))
             .ReturnsAsync(BuildMembership(EstadoMembresia.ACTIVA, ColombiaClock.Now.AddDays(20), abonado: 60_000m));
         SetupMembershipPayments(
@@ -119,13 +173,13 @@ public class PaymentAbonoRulesTests
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(UsuarioId,
             new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 120_000m }));
-        Assert.Contains("30.000", ex.Message.Replace(',', '.'));
+        Assert.Contains("60.000", ex.Message.Replace(',', '.'));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(UsuarioId,
-            new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 30_001m }));
+            new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 60_001m }));
         _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
 
         var created = await _service.CreateAsync(UsuarioId,
-            new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 30_000m });
+            new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 60_000m });
         Assert.Equal("PENDIENTE", created.Estado);
     }
 

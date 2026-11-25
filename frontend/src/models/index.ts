@@ -92,6 +92,32 @@ export interface Payment {
   comentarioRechazo?: string;
   /** El archivo se pide con sesión a `GET /api/receipts/{id}/preview`; no tiene URL pública. */
   tieneComprobante: boolean;
+  /** Lo que sobró al aprobarlo y quedó como saldo a favor del deportista. Solo viene al aprobar o registrar. */
+  saldoFavorGeneradoCOP?: number;
+}
+
+/** Movimiento del saldo a favor: GENERADO (sobró de un pago) o APLICADO (se usó en una cuota). */
+export interface MemberCreditMovement {
+  id: number;
+  tipo: 'GENERADO' | 'APLICADO';
+  /** Siempre positivo: el signo lo da `tipo`. */
+  montoCOP: number;
+  detalle: string;
+  fecha: string;
+}
+
+/** Saldo a favor de un deportista (`MemberCreditDto`) y la cuota a la que se puede aplicar. */
+export interface MemberCredit {
+  usuarioId: number;
+  nombreCompleto: string;
+  saldoFavorCOP: number;
+  /** Lo que se aplicaría ahora a la cuota más antigua: el saldo o lo que falta de ella, lo que sea menor. */
+  aplicableCOP: number;
+  plan?: string | null;
+  periodoDesde?: string | null;
+  periodoHasta?: string | null;
+  saldoCuotaCOP: number;
+  movimientos: MemberCreditMovement[];
 }
 
 export interface OverduePortfolioItem {
@@ -117,8 +143,12 @@ export interface OverduePortfolioItem {
   autorizadoEntrenarEnMora: boolean;
   /** Valor de la cuota que cubre el próximo pago (la más antigua sin pagar de `membresiaId`). */
   valorCuotaCOP: number;
-  /** Lo que falta de esa cuota después de los abonos aprobados y de los que esperan revisión. */
+  /** Lo que falta de esa cuota después de los abonos aprobados. */
   saldoCuotaCOP: number;
+  /** Lo que sobró de sus pagos y todavía no se ha aplicado a una cuota. */
+  saldoFavorCOP: number;
+  /** Tiene o tuvo saldo a favor: hay movimientos que consultar aunque el saldo sea 0. */
+  tieneMovimientosSaldoFavor: boolean;
   membresias: OverdueMembershipDetail[];
 }
 
@@ -145,7 +175,7 @@ export interface OverdueMembershipDetail {
   valorCuotaCOP: number;
   /** Abonos aprobados que todavía no completan esa cuota. */
   abonadoCuotaCOP: number;
-  /** Abonos enviados que el contador aún no revisa. */
+  /** Abonos enviados que el contador aún no revisa: van aparte y no descuentan hasta que se aprueban. */
   abonosPendientesCOP: number;
   saldoCuotaCOP: number;
   /** Hasta qué día se cobra: hoy, o el día de la cancelación o del reemplazo. */

@@ -13,18 +13,25 @@ public class MembershipService : IMembershipService
     private readonly IAuditLogService? _auditLogService;
     private readonly IFileStorageService? _fileStorageService;
     private readonly IMemberAccountLock _accountLock;
+    private readonly IMemberCreditService? _creditService;
 
     public MembershipService(
         IMembershipRepository repository,
         IAuditLogService? auditLogService = null,
         IFileStorageService? fileStorageService = null,
-        IMemberAccountLock? accountLock = null)
+        IMemberAccountLock? accountLock = null,
+        IMemberCreditService? creditService = null)
     {
         _repository = repository;
         _auditLogService = auditLogService;
         _fileStorageService = fileStorageService;
         _accountLock = accountLock ?? NoMemberAccountLock.Instance;
+        _creditService = creditService;
     }
+
+    /// <summary>Lo abonado a una membresía que dejó de seguir y ya no debe cuotas queda como saldo a favor.</summary>
+    private Task ReleaseAdvancesAsync(int usuarioId) =>
+        _creditService?.ReviewAdvancesAsync(usuarioId) ?? Task.CompletedTask;
 
     public async Task<IEnumerable<PlanMembresiaDto>> GetPlansAsync()
     {
@@ -88,6 +95,7 @@ public class MembershipService : IMembershipService
         };
 
         var saved = await _repository.AddAsync(membresia);
+        await ReleaseAdvancesAsync(dto.UsuarioId); // La nueva reemplaza a las anteriores
         return MapToDto(saved);
     }
 
@@ -122,6 +130,7 @@ public class MembershipService : IMembershipService
         membresia.ActualizadoEn = now;
 
         await _repository.UpdateAsync(membresia);
+        await ReleaseAdvancesAsync(membresia.UsuarioId);
         return MapToDto(membresia);
     }
 
@@ -147,6 +156,7 @@ public class MembershipService : IMembershipService
         membresia.ActualizadoEn = now;
 
         await _repository.UpdateAsync(membresia);
+        await ReleaseAdvancesAsync(membresia.UsuarioId);
         return MapToDto(membresia);
     }
 

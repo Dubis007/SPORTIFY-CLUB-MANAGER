@@ -19,7 +19,7 @@ const debt: OverdueMembershipDetail = {
   valorCuotaCOP: 100000,
   abonadoCuotaCOP: 30000,
   abonosPendientesCOP: 20000,
-  saldoCuotaCOP: 50000,
+  saldoCuotaCOP: 70000,
   fechaCorteMora: '2026-11-20T00:00:00',
   moraCongelada: false,
   admitePagos: true,
@@ -73,14 +73,18 @@ describe('MemberPaymentDialog — reporte de pago o abono del deportista', () =>
     expect(dialog).not.toHaveAttribute('aria-modal');
 
     expect(within(dialog).getByText(/Debes 2 cuotas vencidas por \$\s?170\.000/)).toBeInTheDocument();
-    expect(within(dialog).getByText('Falta de esa cuota').nextElementSibling).toHaveTextContent(/50\.000/);
+    expect(within(dialog).getByText('Abonos aprobados').nextElementSibling).toHaveTextContent(/30\.000/);
+    expect(within(dialog).getByText('Falta de esa cuota').nextElementSibling).toHaveTextContent(/70\.000/);
+    // Los abonos por revisar van aparte: no descuentan de la cuota
+    expect(within(dialog).getByText(/Abonos en revisión: \$\s?20\.000\. No descuentan/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/lo que sobre queda como saldo a favor/)).toBeInTheDocument();
 
     const opciones = within(dialog).getByRole('group', { name: '¿Qué vas a pagar?' });
     const mensualidad = within(opciones).getByRole('radio', { name: /Mensualidad completa: \$\s?100\.000/ });
     expect(mensualidad).toBeChecked();
     // showModal() enfoca el control con el atributo autofocus
     expect(mensualidad).toHaveAttribute('autofocus');
-    expect(within(opciones).getByRole('radio', { name: /Abono parcial \(hasta \$\s?50\.000\)/ })).not.toBeChecked();
+    expect(within(opciones).getByRole('radio', { name: /Abono parcial \(hasta \$\s?70\.000\)/ })).not.toBeChecked();
     expect(within(dialog).getByRole('button', { name: /Enviar pago de \$\s?100\.000/ })).toBeInTheDocument();
   });
 
@@ -119,20 +123,20 @@ describe('MemberPaymentDialog — reporte de pago o abono del deportista', () =>
     const { dialog } = renderDialog();
     const monto = chooseAbono(dialog);
     expect(monto).toHaveAttribute('aria-invalid', 'false');
-    expect(monto).toHaveAccessibleDescription(/Entre \$\s?1\.000 y \$\s?50\.000/);
+    expect(monto).toHaveAccessibleDescription(/Entre \$\s?1\.000 y \$\s?70\.000/);
 
-    fireEvent.change(monto, { target: { value: '60000' } });
+    fireEvent.change(monto, { target: { value: '80000' } });
     expect(within(dialog).queryByText(/no puede superar/)).not.toBeInTheDocument();
 
     fireEvent.blur(monto);
     expect(monto).toHaveAttribute('aria-invalid', 'true');
-    expect(monto).toHaveAccessibleDescription(/Error: El abono no puede superar lo que falta de la cuota: \$\s?50\.000/);
+    expect(monto).toHaveAccessibleDescription(/Error: El abono no puede superar lo que falta de la cuota: \$\s?70\.000/);
 
     // Con puntos de miles también vale
-    fireEvent.change(monto, { target: { value: '50.000' } });
+    fireEvent.change(monto, { target: { value: '70.000' } });
     expect(monto).toHaveAttribute('aria-invalid', 'false');
     expect(within(dialog).queryByText(/no puede superar/)).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: /Enviar abono de \$\s?50\.000/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Enviar abono de \$\s?70\.000/ })).toBeInTheDocument();
   });
 
   it('envía el abono con su comprobante y se cierra cuando el servidor lo acepta', async () => {
@@ -185,7 +189,7 @@ describe('MemberPaymentDialog — reporte de pago o abono del deportista', () =>
     const { dialog } = renderDialog({ saldoCuotaCOP: 0 });
     const abono = within(dialog).getByRole('radio', { name: /Abono parcial/ });
     expect(abono).toBeDisabled();
-    expect(abono).toHaveAccessibleDescription(/la cuota ya quedó cubierta con abonos aprobados o en revisión/);
+    expect(abono).toHaveAccessibleDescription(/la cuota ya quedó cubierta con abonos aprobados\./);
   });
 
   it('explica por qué no se puede abonar un saldo menor que el mínimo', () => {

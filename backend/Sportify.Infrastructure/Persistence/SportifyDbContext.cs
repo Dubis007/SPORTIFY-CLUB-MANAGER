@@ -57,6 +57,7 @@ public class SportifyDbContext : DbContext
     public DbSet<FichaMedica> FichasMedicas => Set<FichaMedica>();
     public DbSet<Acudiente> Acudientes => Set<Acudiente>();
     public DbSet<LiquidacionMensual> LiquidacionesMensuales => Set<LiquidacionMensual>();
+    public DbSet<MovimientoSaldoFavor> MovimientosSaldoFavor => Set<MovimientoSaldoFavor>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -348,6 +349,25 @@ public class SportifyDbContext : DbContext
               .WithMany(f => f.Acudientes)
               .HasForeignKey(a => a.FichaMedicaId)
               .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ─── MovimientoSaldoFavor ────────────────────────────────────────────
+        modelBuilder.Entity<MovimientoSaldoFavor>(ms =>
+        {
+            ms.HasKey(s => s.Id);
+            ms.HasIndex(s => s.UsuarioId);
+            ms.Ignore(s => s.MontoConSigno);
+            ms.Property(s => s.Tipo).HasConversion<string>().HasMaxLength(20);
+            ms.Property(s => s.MontoCOP).HasColumnType("decimal(18,2)");
+            ms.Property(s => s.Detalle).IsRequired().HasMaxLength(300);
+
+            // El deportista solo ve el suyo, igual que sus pagos
+            ms.HasQueryFilter(s => (!IsRlsActive || !IsMemberScoped || CurrentUserId == null || s.UsuarioId == CurrentUserId)
+                && (!IsRlsActive || CurrentTenantId == null || s.Usuario.SedeId == CurrentTenantId));
+
+            ms.HasOne(s => s.Usuario).WithMany().HasForeignKey(s => s.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            ms.HasOne(s => s.Membresia).WithMany().HasForeignKey(s => s.MembresiaId).OnDelete(DeleteBehavior.SetNull);
+            ms.HasOne(s => s.Pago).WithMany().HasForeignKey(s => s.PagoId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<LiquidacionMensual>(lm =>

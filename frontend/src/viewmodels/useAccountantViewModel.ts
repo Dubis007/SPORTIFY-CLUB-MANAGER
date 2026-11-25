@@ -55,15 +55,16 @@ export const useAccountantViewModel = () => {
     }
   }, []);
 
-  const approvePayment = async (id: number) => {
+  /** Devuelve el pago ya aprobado (trae lo que sobró como saldo a favor), o null si el servidor lo rechazó. */
+  const approvePayment = async (id: number): Promise<Payment | null> => {
     try {
       const updated = await paymentService.approve(id);
       setPayments(prev => prev.map(p => p.id === id ? updated : p));
       fetchSummary();
-      return true;
+      return updated;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al aprobar pago');
-      return false;
+      return null;
     }
   };
 
@@ -86,16 +87,16 @@ export const useAccountantViewModel = () => {
     tipoPago?: string;
     descripcionConcepto?: string;
     montoCOP: number;
-  }) => {
+  }): Promise<Payment | null> => {
     try {
-      await paymentService.registerManual(data);
+      const created = await paymentService.registerManual(data);
       if (page === 1) fetchPayments();
       else setPage(1);
       fetchSummary();
-      return true;
+      return created;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al registrar pago');
-      return false;
+      return null;
     }
   };
 

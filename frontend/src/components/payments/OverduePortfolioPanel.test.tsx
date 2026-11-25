@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OverduePortfolioPanel from './OverduePortfolioPanel';
 import { paymentService } from '../../services/api/paymentService';
+import { memberCreditService } from '../../services/api/memberCreditService';
 import type { OverdueMembershipDetail, OverduePortfolioItem } from '../../models';
 
 vi.mock('react-hot-toast', () => ({
@@ -13,6 +14,10 @@ vi.mock('../../services/api/paymentService', () => ({
     getOverduePortfolio: vi.fn(),
     authorizeOverdueTraining: vi.fn(),
   },
+}));
+
+vi.mock('../../services/api/memberCreditService', () => ({
+  memberCreditService: { get: vi.fn(), apply: vi.fn() },
 }));
 
 describe('OverduePortfolioPanel — Cartera en Mora Acumulable y Autorización de Entrenamiento', () => {
@@ -57,6 +62,8 @@ describe('OverduePortfolioPanel — Cartera en Mora Acumulable y Autorización d
     autorizadoEntrenarEnMora: false,
     valorCuotaCOP: 120000,
     saldoCuotaCOP: 60000,
+    saldoFavorCOP: 0,
+    tieneMovimientosSaldoFavor: false,
     membresias: [membershipDebt],
   };
 
@@ -106,6 +113,42 @@ describe('OverduePortfolioPanel — Cartera en Mora Acumulable y Autorización d
     const row = (await screen.findByRole('rowheader', { name: /Mario Deudor/ })).closest('tr')!;
     expect(within(row).getByText('Hasta el 15/12/2026')).toBeInTheDocument();
     expect(screen.getByText('Por Pagar a Tiempo:').parentElement).toHaveTextContent(/120\.000/);
+  });
+
+  it('abre el saldo a favor y refresca la cartera al aplicarlo', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([
+      { ...overdueItem, saldoFavorCOP: 50000, tieneMovimientosSaldoFavor: true },
+    ]);
+    const credit = {
+      usuarioId: 4,
+      nombreCompleto: 'Mario Deudor',
+      saldoFavorCOP: 50000,
+      aplicableCOP: 50000,
+      plan: 'Plan Club',
+      periodoDesde: '2026-08-17T00:00:00',
+      periodoHasta: '2026-09-15T00:00:00',
+      saldoCuotaCOP: 60000,
+      movimientos: [],
+    };
+    vi.mocked(memberCreditService.get).mockResolvedValue(credit);
+    vi.mocked(memberCreditService.apply).mockResolvedValue({ ...credit, saldoFavorCOP: 0, aplicableCOP: 0 });
+
+    render(<OverduePortfolioPanel />);
+
+    const row = (await screen.findByRole('rowheader', { name: /Mario Deudor/ })).closest('tr')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Ver el saldo a favor de Mario Deudor' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Saldo a favor · Mario Deudor' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Aplicar \$\s?50\.000 a la cuota/ }));
+
+    await waitFor(() => expect(paymentService.getOverduePortfolio).toHaveBeenCalledTimes(2));
+    expect(memberCreditService.apply).toHaveBeenCalledWith(4);
+  });
+
+  it('no ofrece el saldo a favor de quien nunca lo tuvo', async () => {
+    render(<OverduePortfolioPanel />);
+
+    expect(await screen.findByRole('columnheader', { name: 'Saldo a Favor' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /saldo a favor/ })).not.toBeInTheDocument();
   });
 
   it('señala la deuda congelada de una membresía cancelada o reemplazada', async () => {

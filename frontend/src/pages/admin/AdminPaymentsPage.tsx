@@ -27,6 +27,7 @@ import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
 import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
 import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
+import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 
 export default function AdminPaymentsPage() {
   const captionId = useId();
@@ -81,9 +82,9 @@ export default function AdminPaymentsPage() {
   }, []);
 
   const handleApprove = async (id: number) => {
-    const success = await approvePayment(id);
-    if (success) {
-      toast.success(`Pago #${id} aprobado exitosamente.`);
+    const approved = await approvePayment(id);
+    if (approved) {
+      toast.success(`Pago #${id} aprobado exitosamente.${saldoFavorGeneradoTexto(approved.saldoFavorGeneradoCOP)}`);
     }
   };
 
@@ -130,9 +131,11 @@ export default function AdminPaymentsPage() {
       montoCOP: parseFloat(manualPayment.montoCOP),
     };
 
-    const success = await registerManualPayment(payload);
-    if (success) {
-      toast.success('Pago registrado y aprobado exitosamente.');
+    const created = await registerManualPayment(payload);
+    if (created) {
+      toast.success(
+        `Pago registrado y aprobado exitosamente.${saldoFavorGeneradoTexto(created.saldoFavorGeneradoCOP)}`
+      );
       setManualPayment({
         usuarioId: '',
         membresiaId: '',

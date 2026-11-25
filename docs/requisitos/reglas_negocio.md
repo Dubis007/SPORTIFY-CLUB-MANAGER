@@ -87,8 +87,17 @@ Si `estado != 'ACTIVA'`, rechazar inscripción.
 2. Cambiar estado del pago a `APROBADO`
 3. Cubrir la cuota más antigua: `fecha_fin` avanza un periodo. Un abono se acumula hasta completarla
 4. Cambiar el estado de la membresía a `ACTIVA` si ya no debe cuotas vencidas. Una cancelada o reemplazada no se reactiva
+5. Registrar lo que sobró como saldo a favor del deportista
 
-La regla está en `Sportify.Domain/Rules/MembershipDebtRules.cs`.
+**Abonos y saldo a favor:**
+- Solo los abonos aprobados descuentan de la cuota. Los que esperan revisión se muestran aparte.
+- Lo que sobra de un pago no pasa a la cuota siguiente: queda como saldo a favor. También lo que se había abonado a una cuota
+  cuando la membresía se cancela o se reemplaza sin deber, o cuando el mes se liquida por menos de lo abonado.
+- Administración o contabilidad aplican el saldo a favor a la cuota más antigua (`POST /api/payments/credit/{usuarioId}/apply`),
+  hasta lo que falte de ella. No es un ingreso nuevo: no crea otro pago.
+- El saldo es la suma de los movimientos de `movimientos_saldo_favor`: lo generado menos lo aplicado.
+
+La regla está en `Sportify.Domain/Rules/MembershipDebtRules.cs` y `Sportify.Application/Services/MemberCreditService.cs`.
 
 ---
 

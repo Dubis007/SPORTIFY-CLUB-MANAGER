@@ -31,6 +31,7 @@ import type { OverdueMembershipDetail } from '../../models';
 import type { MemberPaymentReport } from '../../services/api/paymentService';
 import MemberPaymentDialog from '../../components/payments/MemberPaymentDialog';
 import MembershipBalance from '../../components/payments/MembershipBalance';
+import MemberCreditCard from '../../components/payments/MemberCreditCard';
 import { profileService } from '../../services/profile/profileService';
 import ConfirmDialogModal, { useConfirmDialog } from '../../components/common/ConfirmDialogModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
@@ -244,6 +245,11 @@ export default function MemberDashboard() {
       {/* SECCIÓN 1: MEMBRESÍAS Y PAGOS */}
       {activeTab === 'membresias' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {balance?.tieneMovimientosSaldoFavor && (
+            <div className="lg:col-span-2">
+              <MemberCreditCard usuarioId={balance.usuarioId} saldoFavorCOP={balance.saldoFavorCOP} />
+            </div>
+          )}
           <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden">
             <div className="p-4 border-b border-slate-800 bg-slate-950/50">
               <h2 className="font-bold text-slate-100 text-sm flex items-center gap-2">

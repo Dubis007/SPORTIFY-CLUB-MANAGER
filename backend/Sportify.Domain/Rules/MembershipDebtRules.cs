@@ -10,6 +10,12 @@ public sealed record UnpaidPeriod(DateTime Desde, DateTime Hasta, decimal ValorC
     public DateTime FechaLimitePago => MembershipDebtRules.PaymentDeadline(Hasta);
 }
 
+/// <summary>
+/// Efecto de un pago sobre su membresía: si la cambió, cuánto sobró (queda como saldo a favor del deportista) y qué cuota
+/// quedó paga, o null si no completó ninguna.
+/// </summary>
+public readonly record struct PaymentEffect(bool MembresiaCambio, decimal SaldoFavorCOP, UnpaidPeriod? CuotaCubierta);
+
 /// <summary>Estado de cuenta de una membresía, sin intereses, impuestos ni recargos.</summary>
 public sealed record MembershipDebt(
     int MembresiaId,
@@ -35,8 +41,9 @@ public sealed record MembershipDebt(
 /// último día del periodo sin pagar más antiguo (al crear la membresía, el del primero) y cada cuota pagada la mueve un
 /// periodo (<see cref="PlanMembresia.DuracionDias"/>). Un periodo que terminó se paga hasta el día 15 siguiente y desde
 /// el 16 es una cuota vencida, que vale la mensualidad sin impuestos ni recargos. Los pagos cubren siempre la cuota más
-/// antigua. Cuando la membresía se cancela o la reemplaza otra, se cobran los periodos que terminaron hasta ese día; del
-/// periodo en curso, solo los días entrenados que se liquidaron como caso especial (un accidente a mitad de mes).
+/// antigua y lo que sobra es saldo a favor del deportista. Cuando la membresía se cancela o la reemplaza otra, se cobran
+/// los periodos que terminaron hasta ese día; del periodo en curso, solo los días entrenados que se liquidaron como caso
+/// especial (un accidente a mitad de mes).
 /// </summary>
 public static class MembershipDebtRules
 {
@@ -280,11 +287,11 @@ public static class MembershipDebtRules
         var cuotas = OwedPeriods(m, liquidacionesLista, corte, congelada);
         var vencidas = cuotas.Where(c => hoy > c.FechaLimitePago).ToList();
         var porPagar = cuotas.Where(c => hoy <= c.FechaLimitePago).ToList();
-        var proxima = NextPeriodToPay(m, liquidacionesLista, corte, congelada)
-            ?? PeriodEndingAt(m, liquidacionesLista, m.FechaFin.Date);
+        var proxima = NextPeriodToPay(m, liquidacionesLista, corte, congelada);
+        var periodo = proxima ?? PeriodEndingAt(m, liquidacionesLista, m.FechaFin.Date);
 
         // Marcarla VENCIDA a mano exige ya la cuota más antigua, sin esperar a la fecha límite
-        if (vencidas.Count == 0 && !congelada && m.Estado == EstadoMembresia.VENCIDA)
+        if (vencidas.Count == 0 && proxima is not null && !congelada && m.Estado == EstadoMembresia.VENCIDA)
         {
             vencidas.Add(proxima);
             porPagar.Remove(proxima);
@@ -307,17 +314,18 @@ public static class MembershipDebtRules
             ObligacionesVencidasCOP: obligacionesVencidas,
             AbonadoAplicadoCOP: abonadoAplicado,
             DeudaCOP: Math.Max(0m, obligacionesVencidas - abonadoAplicado),
-            ValorCuotaCOP: proxima.ValorCOP,
+            ValorCuotaCOP: proxima?.ValorCOP ?? 0m,
             AbonadoCuotaCOP: abonado,
+            // Los abonos por revisar se informan aparte: no descuentan de la cuota hasta que se aprueban
             AbonosPendientesCOP: abonosPendientes,
-            SaldoCuotaCOP: Math.Max(0m, proxima.ValorCOP - abonado - abonosPendientes),
-            PeriodoDesde: proxima.Desde,
-            PeriodoHasta: proxima.Hasta,
-            FechaLimitePago: proxima.FechaLimitePago,
+            SaldoCuotaCOP: Math.Max(0m, (proxima?.ValorCOP ?? 0m) - abonado),
+            PeriodoDesde: periodo.Desde,
+            PeriodoHasta: periodo.Hasta,
+            FechaLimitePago: periodo.FechaLimitePago,
             FechaCorteMora: corte,
             MoraCongelada: congelada,
             // Una membresía cancelada o reemplazada solo recibe pagos mientras le queden cuotas
-            AdmitePagos: !congelada || cuotas.Count > 0);
+            AdmitePagos: proxima is not null);
     }
 
     /// <summary>Vigente y sin cuotas vencidas: el deportista puede entrenar con el carnet activo.</summary>
@@ -335,11 +343,11 @@ public static class MembershipDebtRules
     }
 
     /// <summary>
-    /// Aplica un pago aprobado. MENSUALIDAD_TOTAL cubre la cuota sin pagar más antigua; ABONO_PARCIAL se acumula y
-    /// cubre esa cuota cuando alcanza su valor (lo que sobra sigue con la siguiente). COMPETENCIA y OTRO no afectan la
-    /// membresía. Devuelve true si la membresía cambió.
+    /// Aplica un pago aprobado a la cuota sin pagar más antigua. MENSUALIDAD_TOTAL la cubre y ABONO_PARCIAL se acumula
+    /// hasta completarla. Lo que sobra no pasa a la cuota siguiente: es saldo a favor del deportista, igual que un pago
+    /// que se aprueba cuando la membresía ya no debe nada. COMPETENCIA y OTRO no afectan la membresía.
     /// </summary>
-    public static bool ApplyApprovedPayment(
+    public static PaymentEffect ApplyApprovedPayment(
         Membresia m,
         TipoPago tipoPago,
         decimal montoCOP,
@@ -348,34 +356,64 @@ public static class MembershipDebtRules
         DateTime ahoraColombia)
     {
         if (tipoPago is not (TipoPago.MENSUALIDAD_TOTAL or TipoPago.ABONO_PARCIAL))
-            return false;
+            return default;
 
         var liquidacionesLista = liquidaciones as IList<LiquidacionMensual> ?? liquidaciones.ToList();
         var (corte, congelada) = ResolveAccrualEnd(m, membresiasDelUsuario, ahoraColombia);
+        if (NextPeriodToPay(m, liquidacionesLista, corte, congelada) is not { } cuota)
+            return new PaymentEffect(false, montoCOP, null);
 
-        m.AbonadoPeriodoAbiertoCOP += montoCOP;
+        var abonado = m.AbonadoPeriodoAbiertoCOP + montoCOP;
 
-        // La mensualidad también se acepta por el precio del plan: si la cuota valía menos (liquidación por
-        // asistencias), lo que sobra queda abonado a la siguiente en lugar de perderse
-        var mensualidad = tipoPago == TipoPago.MENSUALIDAD_TOTAL;
-        var cubrioCuota = false;
-        while (NextPeriodToPay(m, liquidacionesLista, corte, congelada) is { } cuota)
+        // La mensualidad también se acepta por el precio del plan. Si entre el envío y la aprobación la cuota cambió y el
+        // monto ya no la cubre, se toma como un abono: antes la daba por paga aunque valiera el doble
+        if (abonado >= cuota.ValorCOP || (tipoPago == TipoPago.MENSUALIDAD_TOTAL && montoCOP >= PlanPrice(m)))
+            return CoverPeriod(m, cuota, abonado, congelada, ahoraColombia);
+
+        MoveTo(m, cuota.Hasta);
+        m.AbonadoPeriodoAbiertoCOP = abonado;
+        return new PaymentEffect(true, 0m, null);
+    }
+
+    /// <summary>
+    /// Vuelve a mirar lo abonado cuando cambia el valor de la cuota (se liquidó su mes) o la membresía dejó de seguir (se
+    /// canceló o la reemplazó otra). Si ya cubre la cuota, queda paga y lo que sobra es saldo a favor; si no hay cuota que
+    /// cubrir, todo es saldo a favor. Sin esto, una cuota completa con abonos se vencía e inactivaba el carnet.
+    /// </summary>
+    public static PaymentEffect SettleAdvances(
+        Membresia m,
+        IEnumerable<LiquidacionMensual> liquidaciones,
+        IEnumerable<Membresia> membresiasDelUsuario,
+        DateTime ahoraColombia)
+    {
+        var abonado = m.AbonadoPeriodoAbiertoCOP;
+        if (abonado <= 0)
+            return default;
+
+        var liquidacionesLista = liquidaciones as IList<LiquidacionMensual> ?? liquidaciones.ToList();
+        var (corte, congelada) = ResolveAccrualEnd(m, membresiasDelUsuario, ahoraColombia);
+        if (NextPeriodToPay(m, liquidacionesLista, corte, congelada) is not { } cuota)
         {
-            MoveTo(m, cuota.Hasta);
-            if ((!mensualidad || cubrioCuota) && m.AbonadoPeriodoAbiertoCOP < cuota.ValorCOP)
-                break;
-
-            m.AbonadoPeriodoAbiertoCOP = Math.Max(0m, m.AbonadoPeriodoAbiertoCOP - cuota.ValorCOP);
-            m.FechaFin = m.FechaFin.AddDays(PeriodDays(m));
-            cubrioCuota = true;
+            m.AbonadoPeriodoAbiertoCOP = 0m;
+            return new PaymentEffect(true, abonado, null);
         }
+
+        return abonado >= cuota.ValorCOP ? CoverPeriod(m, cuota, abonado, congelada, ahoraColombia) : default;
+    }
+
+    private static PaymentEffect CoverPeriod(
+        Membresia m, UnpaidPeriod cuota, decimal pagado, bool congelada, DateTime ahoraColombia)
+    {
+        MoveTo(m, cuota.Hasta);
+        m.AbonadoPeriodoAbiertoCOP = 0m;
+        m.FechaFin = m.FechaFin.AddDays(PeriodDays(m));
 
         // La cancelada o reemplazada no se reactiva aunque se pague su saldo; las demás se activan solo cuando pagan una
         // cuota y ya no deben otras vencidas. Mientras las deban el carnet sale inactivo, salvo autorización
-        if (cubrioCuota && !congelada && ahoraColombia.Date <= PaymentDeadline(m.FechaFin))
+        if (!congelada && ahoraColombia.Date <= PaymentDeadline(m.FechaFin))
             m.Estado = EstadoMembresia.ACTIVA;
 
-        return true;
+        return new PaymentEffect(true, Math.Max(0m, pagado - cuota.ValorCOP), cuota);
     }
 
     /// <summary>Avanza al periodo que se va a pagar, por encima de los que valen $0, sin cambiar la hora de FechaFin.</summary>

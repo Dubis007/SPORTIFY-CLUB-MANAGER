@@ -194,6 +194,21 @@ El modelo de datos está diseñado para soportar los 13 requisitos funcionales d
 | fecha_carga     | DATETIME     | Cuándo se subió                          |
 | estado          | VARCHAR(50)  | PENDIENTE, REVISADO                      |
 
+### movimientos_saldo_favor
+| Campo           | Tipo          | Descripción                                                        |
+|-----------------|---------------|--------------------------------------------------------------------|
+| id              | INT           | PK                                                                 |
+| usuario_id      | INT           | FK → usuarios                                                      |
+| membresia_id    | INT           | FK → membresias: de la que sobró el dinero o a la que se aplicó (nullable) |
+| pago_id         | INT           | FK → pagos: el pago del que sobró (nullable)                        |
+| tipo            | VARCHAR(20)   | GENERADO (entró) o APLICADO (se usó en una cuota)                   |
+| monto_cop       | DECIMAL(18,2) | Siempre positivo; el signo lo da el tipo                            |
+| detalle         | VARCHAR(300)  | De dónde salió o a qué cuota se aplicó                              |
+| registrado_por  | INT           | Quien aprobó el pago o aplicó el saldo (nullable)                   |
+| fecha           | DATETIME      | Hora de Colombia                                                   |
+
+El saldo a favor es la suma de los movimientos: no se guarda aparte.
+
 ### password_reset_tokens
 | Campo       | Tipo         | Descripción                          |
 |-------------|--------------|--------------------------------------|

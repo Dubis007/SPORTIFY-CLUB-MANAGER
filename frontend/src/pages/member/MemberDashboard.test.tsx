@@ -72,6 +72,8 @@ const balanceWith = (debt: OverdueMembershipDetail, autorizadoEntrenarEnMora = f
   autorizadoEntrenarEnMora,
   valorCuotaCOP: debt.valorCuotaCOP,
   saldoCuotaCOP: debt.saldoCuotaCOP,
+  saldoFavorCOP: 0,
+  tieneMovimientosSaldoFavor: false,
   membresias: [debt],
 });
 
@@ -80,7 +82,7 @@ const enMora = membershipDebt({
   deudaCOP: 220000,
   abonadoCuotaCOP: 20000,
   abonosPendientesCOP: 30000,
-  saldoCuotaCOP: 70000,
+  saldoCuotaCOP: 100000,
 });
 
 const renderAt = (tab: string) =>
@@ -179,11 +181,23 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
     renderAt('membresias');
 
     expect(await screen.findByText(/2 cuotas vencidas: debes \$\s?220\.000 sin recargos/)).toBeInTheDocument();
-    expect(screen.getByText('Ya abonado').nextElementSibling).toHaveTextContent(/20\.000/);
-    expect(screen.getByText('Abonos en revisión').nextElementSibling).toHaveTextContent(/30\.000/);
-    expect(screen.getByText('Falta de esa cuota').nextElementSibling).toHaveTextContent(/70\.000/);
+    expect(screen.getByText('Abonos aprobados').nextElementSibling).toHaveTextContent(/20\.000/);
+    expect(screen.getByText('Falta de esa cuota').nextElementSibling).toHaveTextContent(/100\.000/);
+    // Los abonos por revisar van aparte: no descuentan de la cuota
+    expect(screen.getByText(/Abonos en revisión: \$\s?30\.000\. No descuentan/)).toBeInTheDocument();
+    // Sin saldo a favor no se muestra la tarjeta
+    expect(screen.queryByRole('region', { name: 'Saldo a favor' })).not.toBeInTheDocument();
     // Sin autorización para entrenar en mora el carnet aparece inactivo
     expect(screen.getByText(/tu carnet QR aparece inactivo/)).toBeInTheDocument();
+  });
+
+  it('muestra el saldo a favor que dejaron sus pagos', async () => {
+    vi.mocked(paymentService.getOverduePortfolio).mockResolvedValue([
+      { ...balanceWith(membershipDebt()), saldoFavorCOP: 30000, tieneMovimientosSaldoFavor: true },
+    ]);
+    renderAt('membresias');
+
+    expect(await screen.findByRole('region', { name: 'Saldo a favor' })).toHaveTextContent(/\$\s?30\.000/);
   });
 
   it('indica cuándo dejó de crecer la deuda de una membresía cancelada', async () => {
@@ -232,7 +246,7 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Reportar pago o abono/ }));
     const dialog = screen.getByRole('dialog', { name: /Reportar pago · Plan Premium/ });
-    fireEvent.click(within(dialog).getByRole('radio', { name: /Abono parcial \(hasta \$\s?70\.000\)/ }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Abono parcial \(hasta \$\s?100\.000\)/ }));
     fireEvent.change(within(dialog).getByLabelText(/Valor del abono/), { target: { value: '70.000' } });
     const file = new File(['%PDF-1.4'], 'comprobante.pdf', { type: 'application/pdf' });
     fireEvent.change(within(dialog).getByLabelText(/Comprobante de pago/), { target: { files: [file] } });

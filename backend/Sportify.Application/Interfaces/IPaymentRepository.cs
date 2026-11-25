@@ -26,4 +26,9 @@ public interface IPaymentRepository
     Task<IEnumerable<Membresia>> GetMembershipsForOptionsAsync();
     Task CreateComprobanteAsync(ComprobantePago comprobante);
     Task UpdateMembresiaAsync(Membresia membresia);
+    /// <summary>Saldo a favor por titular (lo generado menos lo aplicado), solo de los que tienen movimientos.</summary>
+    Task<Dictionary<int, decimal>> GetCreditBalancesAsync(int? usuarioId = null);
+    /// <summary>Movimientos del saldo a favor del titular, del más reciente al más antiguo.</summary>
+    Task<List<MovimientoSaldoFavor>> GetCreditMovementsAsync(int usuarioId);
+    Task AddCreditMovementAsync(MovimientoSaldoFavor movimiento);
 }

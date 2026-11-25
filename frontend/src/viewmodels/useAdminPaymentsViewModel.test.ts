@@ -96,6 +96,7 @@ describe('useAdminPaymentsViewModel', () => {
     vi.mocked(paymentService.approve).mockResolvedValue({
       ...samplePayments[0],
       estado: 'APROBADO',
+      saldoFavorGeneradoCOP: 20000,
     });
     vi.mocked(paymentService.reject).mockResolvedValue({
       ...samplePayments[0],
@@ -106,11 +107,12 @@ describe('useAdminPaymentsViewModel', () => {
     const { result } = renderHook(() => useAdminPaymentsViewModel());
     await waitFor(() => expect(result.current.payments).toHaveLength(2));
 
-    let approved = false;
+    let approved: Payment | null = null;
     await act(async () => {
       approved = await result.current.approvePayment(101);
     });
-    expect(approved).toBe(true);
+    // La pantalla avisa con esto lo que quedó como saldo a favor
+    expect(approved).toMatchObject({ id: 101, saldoFavorGeneradoCOP: 20000 });
     expect(result.current.payments.find((p) => p.id === 101)?.estado).toBe('APROBADO');
 
     let rejected = false;

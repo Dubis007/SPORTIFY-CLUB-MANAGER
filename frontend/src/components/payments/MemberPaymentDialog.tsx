@@ -89,7 +89,7 @@ function PaymentForm({ titleId, debt, submitting, onSubmit, onClose }: PaymentFo
     archivoError: `${id}-archivo-error`,
   };
 
-  // El abono no pasa de lo que falta de la cuota: el servidor ya descontó los abonos aprobados y los que esperan revisión
+  // El abono no pasa de lo que falta de la cuota después de los abonos aprobados; los que esperan revisión no descuentan
   const saldo = Math.floor(debt.saldoCuotaCOP);
   const puedeAbonar = saldo >= MIN_PAYMENT_COP;
 
@@ -243,21 +243,21 @@ function PaymentForm({ titleId, debt, submitting, onSubmit, onClose }: PaymentFo
           <dd className="text-right font-semibold text-slate-100">{formatCOP(debt.valorCuotaCOP)}</dd>
           {debt.abonadoCuotaCOP > 0 && (
             <>
-              <dt>Ya abonado</dt>
+              <dt>Abonos aprobados</dt>
               <dd className="text-right text-slate-200">{formatCOP(debt.abonadoCuotaCOP)}</dd>
-            </>
-          )}
-          {debt.abonosPendientesCOP > 0 && (
-            <>
-              <dt>Abonos en revisión</dt>
-              <dd className="text-right text-slate-200">{formatCOP(debt.abonosPendientesCOP)}</dd>
             </>
           )}
           <dt>Falta de esa cuota</dt>
           <dd className="text-right font-semibold text-slate-100">{formatCOP(debt.saldoCuotaCOP)}</dd>
         </dl>
+        {debt.abonosPendientesCOP > 0 && (
+          <p className="border-t border-slate-800 pt-2 text-slate-300">
+            Abonos en revisión: {formatCOP(debt.abonosPendientesCOP)}. No descuentan de la cuota hasta que se aprueben.
+          </p>
+        )}
         <p className="text-slate-400">
-          Sin intereses, impuestos ni recargos. El contador revisa el comprobante y aprueba el pago.
+          Sin intereses, impuestos ni recargos. El contador revisa el comprobante y aprueba el pago. Si sumando lo ya
+          abonado pagas más que la cuota, lo que sobre queda como saldo a favor.
         </p>
       </div>
 
@@ -303,7 +303,7 @@ function PaymentForm({ titleId, debt, submitting, onSubmit, onClose }: PaymentFo
           {!puedeAbonar && (
             <p id={ids.abonoNota} className="text-[11px] text-slate-400">
               {saldo <= 0
-                ? 'No hay saldo para abonar: la cuota ya quedó cubierta con abonos aprobados o en revisión.'
+                ? 'No hay saldo para abonar: la cuota ya quedó cubierta con abonos aprobados.'
                 : `Lo que falta (${formatCOP(saldo)}) es menor que el abono mínimo de ${formatCOP(MIN_PAYMENT_COP)}: paga la mensualidad completa.`}
             </p>
           )}

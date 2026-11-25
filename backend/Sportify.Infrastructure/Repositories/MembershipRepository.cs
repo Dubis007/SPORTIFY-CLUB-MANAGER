@@ -110,8 +110,33 @@ public class MembershipRepository : IMembershipRepository
             _context.LiquidacionesMensuales.RemoveRange(liquidacionesAsociadas);
         }
 
+        await RemoveCreditMovementsAsync(membresia, pagosAsociados.Select(p => p.Id).ToHashSet());
+
         _context.Membresias.Remove(membresia);
         await _context.SaveChangesAsync();
         return rutasComprobantes;
+    }
+
+    /// <summary>
+    /// Borra los movimientos del saldo a favor de la membresía. Si el saldo que generó ya se usó en otra, quitarlo dejaría
+    /// al deportista con saldo negativo y esa cuota pagada con dinero que ya no existe: el borrado se rechaza.
+    /// </summary>
+    private async Task RemoveCreditMovementsAsync(Membresia membresia, HashSet<int> pagosDeLaMembresia)
+    {
+        var movimientos = await _context.MovimientosSaldoFavor
+            .IgnoreQueryFilters()
+            .Where(s => s.UsuarioId == membresia.UsuarioId)
+            .ToListAsync();
+
+        var propios = movimientos
+            .Where(s => s.MembresiaId == membresia.Id || (s.PagoId is int pagoId && pagosDeLaMembresia.Contains(pagoId)))
+            .ToList();
+        if (movimientos.Except(propios).Sum(s => s.MontoConSigno) < 0)
+        {
+            throw new InvalidOperationException(
+                "No se puede eliminar la membresía: el saldo a favor que generó ya se aplicó a una cuota de otra.");
+        }
+
+        _context.MovimientosSaldoFavor.RemoveRange(propios);
     }
 }

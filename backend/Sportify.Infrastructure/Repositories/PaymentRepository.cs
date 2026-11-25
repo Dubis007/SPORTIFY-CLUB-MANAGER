@@ -181,4 +181,34 @@ public class PaymentRepository : IPaymentRepository
         _context.TrackForUpdate(membresia);
         await _context.SaveChangesAsync();
     }
+
+    public async Task<Dictionary<int, decimal>> GetCreditBalancesAsync(int? usuarioId = null)
+    {
+        var totales = await _context.MovimientosSaldoFavor
+            .AsNoTracking()
+            .Where(s => usuarioId == null || s.UsuarioId == usuarioId)
+            .GroupBy(s => new { s.UsuarioId, s.Tipo })
+            .Select(g => new { g.Key.UsuarioId, g.Key.Tipo, Total = g.Sum(s => s.MontoCOP) })
+            .ToListAsync();
+
+        return totales
+            .GroupBy(t => t.UsuarioId)
+            .ToDictionary(g => g.Key, g => g.Sum(t => t.Tipo == TipoMovimientoSaldo.GENERADO ? t.Total : -t.Total));
+    }
+
+    public async Task<List<MovimientoSaldoFavor>> GetCreditMovementsAsync(int usuarioId)
+    {
+        return await _context.MovimientosSaldoFavor
+            .AsNoTracking()
+            .Where(s => s.UsuarioId == usuarioId)
+            .OrderByDescending(s => s.Fecha)
+            .ThenByDescending(s => s.Id)
+            .ToListAsync();
+    }
+
+    public async Task AddCreditMovementAsync(MovimientoSaldoFavor movimiento)
+    {
+        _context.MovimientosSaldoFavor.Add(movimiento);
+        await _context.SaveChangesAsync();
+    }
 }

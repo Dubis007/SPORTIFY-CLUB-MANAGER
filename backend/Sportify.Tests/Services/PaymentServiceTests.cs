@@ -292,12 +292,26 @@ public class PaymentServiceTests
         Assert.Equal(1, item.MembresiaId);
         Assert.Equal(new DateTime(2026, 9, 15), item.FechaLimitePago);
         Assert.Equal(100_000m, item.ValorCuotaCOP);
-        Assert.Equal(50_000m, item.SaldoCuotaCOP); // 100.000 - 40.000 aprobados - 10.000 en revisión
+        Assert.Equal(60_000m, item.SaldoCuotaCOP); // 100.000 - 40.000 aprobados: los 10.000 por revisar van aparte
         Assert.True(item.AutorizadoEntrenarEnMora);
         var detalle = Assert.Single(item.Membresias);
         Assert.Equal(3, detalle.CuotasVencidas);
         Assert.Equal(10_000m, detalle.AbonosPendientesCOP);
         Assert.False(detalle.MoraCongelada);
+    }
+
+    [Fact]
+    public void BuildOverdueItem_IncluyeElSaldoAFavor()
+    {
+        var user = new Usuario { Id = 4, Membresias = [MembresiaMensual(1, EstadoMembresia.ACTIVA, new DateTime(2026, 11, 30))] };
+
+        var conSaldo = PaymentService.BuildOverdueItem(user, [], CorteNoviembre, new Dictionary<int, decimal> { [4] = 30_000m });
+        var yaAplicado = PaymentService.BuildOverdueItem(user, [], CorteNoviembre, new Dictionary<int, decimal> { [4] = 0m });
+        var nunca = PaymentService.BuildOverdueItem(user, [], CorteNoviembre, new Dictionary<int, decimal> { [5] = 10_000m });
+
+        Assert.Equal((30_000m, true), (conSaldo.SaldoFavorCOP, conSaldo.TieneMovimientosSaldoFavor));
+        Assert.Equal((0m, true), (yaAplicado.SaldoFavorCOP, yaAplicado.TieneMovimientosSaldoFavor));
+        Assert.Equal((0m, false), (nunca.SaldoFavorCOP, nunca.TieneMovimientosSaldoFavor));
     }
 
     [Fact]

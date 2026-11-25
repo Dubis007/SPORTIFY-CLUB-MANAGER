@@ -327,6 +327,19 @@ using (var scope = app.Services.CreateScope())
                     LiquidadoPorId INT NULL,
                     FechaLiquidacion DATETIME NOT NULL,
                     UNIQUE KEY IX_Liquidacion_Usuario_Anio_Mes (UsuarioId, Anio, Mes)
+                );
+
+                CREATE TABLE IF NOT EXISTS MovimientosSaldoFavor (
+                    Id INT AUTO_INCREMENT PRIMARY KEY,
+                    UsuarioId INT NOT NULL,
+                    MembresiaId INT NULL,
+                    PagoId INT NULL,
+                    Tipo VARCHAR(20) NOT NULL,
+                    MontoCOP DECIMAL(18,2) NOT NULL,
+                    Detalle VARCHAR(300) NOT NULL DEFAULT '',
+                    RegistradoPorId INT NULL,
+                    Fecha DATETIME(6) NOT NULL,
+                    KEY IX_MovimientosSaldoFavor_UsuarioId (UsuarioId)
                 );";
             backfillCmd.ExecuteNonQuery();
 

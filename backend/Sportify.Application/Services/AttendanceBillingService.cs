@@ -14,10 +14,17 @@ public class AttendanceBillingService : IAttendanceBillingService
     public const decimal DefaultBasePlanPriceCOP = 50_000m;
 
     private readonly IAttendanceBillingRepository _repository;
+    private readonly IMemberAccountLock _accountLock;
+    private readonly IMemberCreditService? _creditService;
 
-    public AttendanceBillingService(IAttendanceBillingRepository repository)
+    public AttendanceBillingService(
+        IAttendanceBillingRepository repository,
+        IMemberAccountLock? accountLock = null,
+        IMemberCreditService? creditService = null)
     {
         _repository = repository;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
+        _creditService = creditService;
     }
 
     public static (string TipoSugerido, decimal MontoSugeridoCOP, decimal MontoCasoEspecialCOP) CalculateSuggestedBilling(
@@ -77,7 +84,13 @@ public class AttendanceBillingService : IAttendanceBillingService
         return items.OrderByDescending(i => i.AsistenciasEfectivas).ThenBy(i => i.NombreCompleto).ToList();
     }
 
-    public async Task<AttendanceBillingAuditItemDto> SettleMonthlyBillingAsync(
+    /// <summary>Con la cuenta bloqueada: liquidar cambia el valor de una cuota que otro podría estar aprobando.</summary>
+    public Task<AttendanceBillingAuditItemDto> SettleMonthlyBillingAsync(
+        int liquidadoPorId,
+        SettleMonthlyAttendanceDto dto) =>
+        _accountLock.ForMemberAsync(dto.UsuarioId, () => SettleLockedAsync(liquidadoPorId, dto));
+
+    private async Task<AttendanceBillingAuditItemDto> SettleLockedAsync(
         int liquidadoPorId,
         SettleMonthlyAttendanceDto dto)
     {
@@ -154,6 +167,11 @@ public class AttendanceBillingService : IAttendanceBillingService
         };
 
         var saved = await _repository.UpsertLiquidacionAsync(liquidacion);
+
+        // Si la cuota quedó valiendo menos que lo ya abonado, queda paga y lo que sobra es saldo a favor
+        if (_creditService is not null)
+            await _creditService.ReviewAdvancesAsync(miembro.Id, liquidadoPorId);
+
         return BuildAuditItem(miembro, dto.Anio, dto.Mes, asistenciasUsuario, saved);
     }
 
