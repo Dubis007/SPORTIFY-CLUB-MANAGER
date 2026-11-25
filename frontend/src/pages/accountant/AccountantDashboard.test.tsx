@@ -86,6 +86,19 @@ describe('AccountantDashboard · pagos', () => {
     expect(fila('#13')).not.toHaveTextContent('Motivo:');
     viewModel.payments = [];
   });
+
+  it('los botones de revisión dicen de qué pago y de quién son', () => {
+    viewModel.payments = [31, 32].map((id) => ({
+      id, nombreUsuario: `Deportista ${id}`, tipoPago: 'ABONO_PARCIAL', montoCOP: 20000, estado: 'PENDIENTE', fechaPago: '2026-11-20T08:00:00',
+    }));
+    renderAt('/accountant/dashboard?tab=pagos');
+
+    for (const id of [31, 32]) {
+      expect(screen.getByRole('button', { name: `Aprobar pago #${id} de Deportista ${id}` })).toHaveTextContent(/^Aprobar$/);
+      expect(screen.getByRole('button', { name: `Rechazar pago #${id} de Deportista ${id}` })).toHaveTextContent(/^Rechazar$/);
+    }
+    viewModel.payments = [];
+  });
 });
 
 describe('AccountantDashboard · rechazo', () => {

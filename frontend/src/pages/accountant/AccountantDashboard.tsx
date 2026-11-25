@@ -482,6 +482,7 @@ export default function AccountantDashboard() {
                             <>
                               <button
                                 type="button"
+                                aria-label={`Aprobar pago #${payment.id} de ${payment.nombreUsuario}`}
                                 disabled={saving}
                                 onClick={() => handleApprove(payment.id)}
                                 className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors"
@@ -490,6 +491,7 @@ export default function AccountantDashboard() {
                               </button>
                               <button
                                 type="button"
+                                aria-label={`Rechazar pago #${payment.id} de ${payment.nombreUsuario}`}
                                 onClick={() => openReject(payment)}
                                 className="px-3 py-1 bg-rose-600/90 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold transition-colors"
                               >
