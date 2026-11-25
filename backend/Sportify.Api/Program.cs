@@ -67,6 +67,18 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 2
             }));
 
+    // Token anti-CSRF de una sesión abierta: cupo por usuario, porque todo el club puede salir por la misma dirección IP
+    options.AddPolicy("SessionRateLimit", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
     // Verificación pública del carnet (sin sesión): cupo por dirección IP para frenar el barrido de tokens
     // y la descarga masiva de fotografías. Un comercio que escanea carnets no se acerca a este límite.
     options.AddPolicy("PublicCarnetRateLimit", httpContext =>
@@ -534,7 +546,8 @@ app.UseCors("AllowFrontend");
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseMiddleware<CsrfValidationMiddleware>(); app.UseMiddleware<TenantRlsMiddleware>();
+app.UseMiddleware<CsrfValidationMiddleware>();
+app.UseMiddleware<TenantRlsMiddleware>();
 app.UseRateLimiter();
 
 // Mapear Health Checks consistente en /api/health con salida JSON estructurada

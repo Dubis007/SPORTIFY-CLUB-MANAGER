@@ -11,14 +11,6 @@ export const authService = {
     return response.data;
   },
 
-  refreshCsrfToken: async (): Promise<string> => {
-    const response = await apiClient.get<{ csrfToken: string }>('/api/auth/csrf-token');
-    if (response.data?.csrfToken) {
-      setStoredCsrfToken(response.data.csrfToken);
-    }
-    return response.data.csrfToken;
-  },
-
   forgotPassword: async (correo: string): Promise<void> => {
     await apiClient.post('/api/auth/forgot-password', { correo });
   },

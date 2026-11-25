@@ -5,6 +5,9 @@
 
 const CSRF_STORAGE_KEY = 'csrf_token';
 
+/** Código del 403 que responde la API cuando el token falta, venció o es de otra sesión. */
+const CSRF_REJECTED_CODE = 'CSRF_TOKEN_INVALID';
+
 const STATE_CHANGING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
 export function getStoredCsrfToken(): string | null {
@@ -38,6 +41,16 @@ export function clearStoredCsrfToken(): void {
 export function isStateChangingMethod(method?: string): boolean {
   if (!method) return false;
   return STATE_CHANGING_METHODS.has(method.toLowerCase());
+}
+
+/** Distingue ese 403 de uno por permisos, que no se arregla con otro token. */
+export function isCsrfRejection(status: number | undefined, data: unknown): boolean {
+  return (
+    status === 403 &&
+    typeof data === 'object' &&
+    data !== null &&
+    (data as { code?: unknown }).code === CSRF_REJECTED_CODE
+  );
 }
 
 /**

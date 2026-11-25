@@ -78,10 +78,6 @@ public class AuthService : IAuthService
 
         var token = _jwtTokenService.GenerateToken(usuario.Id, usuario.Correo, rol);
         var csrfToken = _jwtTokenService.GenerateCsrfToken(usuario.Id);
-        if (string.IsNullOrWhiteSpace(csrfToken))
-        {
-            csrfToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        }
         var expiracion = now.AddHours(8);
 
         var modalidad = Sportify.Domain.Rules.SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);

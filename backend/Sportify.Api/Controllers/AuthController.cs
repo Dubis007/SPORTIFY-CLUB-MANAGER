@@ -16,10 +16,10 @@ public class AuthController : ControllerBase
     private readonly IAuthService _authService;
     private readonly IJwtTokenService _jwtTokenService;
 
-    public AuthController(IAuthService authService, IJwtTokenService? jwtTokenService = null)
+    public AuthController(IAuthService authService, IJwtTokenService jwtTokenService)
     {
         _authService = authService;
-        _jwtTokenService = jwtTokenService!;
+        _jwtTokenService = jwtTokenService;
     }
 
     /// <summary>Inicia sesion y retorna un token JWT junto con su token anti-CSRF.</summary>
@@ -56,22 +56,21 @@ public class AuthController : ControllerBase
         return Ok(response);
     }
 
-    /// <summary>Emite o renueva un token CSRF firmado para el cliente o usuario autenticado.</summary>
+    /// <summary>Entrega un token anti-CSRF nuevo a quien tiene la sesión abierta.</summary>
     [HttpGet("csrf-token")]
-    [AllowAnonymous]
+    [Authorize]
+    [EnableRateLimiting("SessionRateLimit")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public IActionResult GetCsrfToken()
     {
-        var userIdClaim = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                       ?? User?.FindFirst("sub")?.Value;
-        var userId = int.TryParse(userIdClaim, out var uid) ? uid : 0;
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        if (!int.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
 
-        var csrfToken = _jwtTokenService?.GenerateCsrfToken(userId) ?? Guid.NewGuid().ToString("N");
-        if (Response != null)
-        {
-            Response.Headers["X-CSRF-TOKEN"] = csrfToken;
-        }
-
+        var csrfToken = _jwtTokenService.GenerateCsrfToken(userId);
+        Response.Headers["X-CSRF-TOKEN"] = csrfToken;
+        Response.Headers.CacheControl = "no-store";
         return Ok(new { csrfToken });
     }
 

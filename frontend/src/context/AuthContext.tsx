@@ -22,17 +22,11 @@ import {
   subscribeToSystemColorScheme,
   THEME_STORAGE_KEY,
 } from '../utils/colorScheme';
-import {
-  clearStoredCsrfToken,
-  getStoredCsrfToken,
-  isJwtTokenValid,
-  setStoredCsrfToken,
-} from '../utils/csrfTokenManager';
+import { clearStoredCsrfToken, isJwtTokenValid, setStoredCsrfToken } from '../utils/csrfTokenManager';
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  csrfToken: string | null;
   isAuthenticated: boolean;
   /** Tema elegido: claro, oscuro o según el sistema. */
   themePreference: ThemePreference;
@@ -51,19 +45,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Se lee al crear el estado (no en un useEffect) para que ProtectedRoute vea la sesión
 // desde el primer render y no mande a /login al recargar una página protegida.
-const readStoredSession = (): {
-  token: string | null;
-  user: User | null;
-  csrfToken: string | null;
-} => {
+const readStoredSession = (): { token: string | null; user: User | null } => {
   const storedToken = localStorage.getItem('token');
   const storedUser = localStorage.getItem('user');
-  const storedCsrf = getStoredCsrfToken();
 
   if (storedToken && storedUser && isJwtTokenValid(storedToken)) {
     try {
       const parsedUser: User = JSON.parse(storedUser);
-      return { token: storedToken, user: parsedUser, csrfToken: storedCsrf };
+      return { token: storedToken, user: parsedUser };
     } catch (e) {
       console.error('Failed to parse user from localStorage', e);
       localStorage.removeItem('token');
@@ -71,13 +60,12 @@ const readStoredSession = (): {
       clearStoredCsrfToken();
     }
   }
-  return { token: null, user: null, csrfToken: null };
+  return { token: null, user: null };
 };
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => readStoredSession().user);
   const [token, setToken] = useState<string | null>(() => readStoredSession().token);
-  const [csrfToken, setCsrfToken] = useState<string | null>(() => readStoredSession().csrfToken);
   // El mismo valor que el script en línea de index.html aplicó antes del primer pintado
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>(readStoredThemePreference);
   const [systemTheme, setSystemTheme] = useState<ColorScheme>(getSystemColorScheme);
@@ -116,7 +104,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     // El tema de la cuenta: las cuentas nuevas traen "system" y las existentes conservan "light" o "dark"
     applyThemePreference(normalizeThemePreference(newUser.preferenciaTema));
     if (newCsrfToken) {
-      setCsrfToken(newCsrfToken);
       setStoredCsrfToken(newCsrfToken);
     }
   };
@@ -153,7 +140,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
-    setCsrfToken(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     clearStoredCsrfToken();
@@ -174,7 +160,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       value={{
         user,
         token,
-        csrfToken,
         isAuthenticated: !!token && isJwtTokenValid(token),
         themePreference,
         resolvedTheme,

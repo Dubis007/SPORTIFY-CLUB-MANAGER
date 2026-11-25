@@ -1,12 +1,20 @@
-import axios from 'axios';
+import axios, { type InternalAxiosRequestConfig } from 'axios';
 import toast from 'react-hot-toast';
 import { sanitizePayloadObject } from '../../utils/xssSanitizer';
 import { normalizeApiErrorData } from '../../utils/apiError';
 import {
   getStoredCsrfToken,
+  isCsrfRejection,
   isStateChangingMethod,
   setStoredCsrfToken,
 } from '../../utils/csrfTokenManager';
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** La petición ya se repitió con un token anti-CSRF nuevo. */
+    csrfRetried?: boolean;
+  }
+}
 
 // En Docker/nube se define al compilar con VITE_API_URL; en desarrollo se usa .env.development o la API local
 const rawApiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:5000').replace(/\/+$/, '');
@@ -18,6 +26,25 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// En estas rutas el 401 significa credenciales inválidas: lo muestra la propia pantalla
+const CREDENTIAL_URLS = ['/api/auth/login', '/api/auth/forgot-password', '/api/auth/reset-password'];
+
+// Varias peticiones pueden encontrar el token vencido a la vez: se pide uno solo para todas
+let pendingCsrfToken: Promise<boolean> | null = null;
+
+const requestCsrfToken = () => {
+  pendingCsrfToken ??= apiClient
+    .get('/api/auth/csrf-token') // El interceptor de respuesta lo guarda
+    .then(
+      () => true,
+      () => false
+    )
+    .finally(() => {
+      pendingCsrfToken = null;
+    });
+  return pendingCsrfToken;
+};
 
 // AuthContext registra aquí cómo cerrar sesión y navegar a /login sin recargar la página
 let onUnauthorized: (() => void) | null = null;
@@ -34,7 +61,7 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
-  // En peticiones mutadoras (POST, PUT, PATCH, DELETE), enviar token anti-CSRF si existe
+  // La API lo exige en las peticiones mutadoras (POST, PUT, PATCH, DELETE)
   if (isStateChangingMethod(config.method)) {
     const csrfToken = getStoredCsrfToken();
     if (csrfToken) {
@@ -62,17 +89,21 @@ apiClient.interceptors.response.use(
 
     return response;
   },
-  (error) => {
+  async (error) => {
     // El backend informa los errores de negocio como ProblemDetails ({ detail }); las pantallas leen `message`
     if (error.response) {
       error.response.data = normalizeApiErrorData(error.response.data);
     }
 
     const status: number | undefined = error.response?.status;
-    const url: string = error.config?.url ?? '';
+    const config: InternalAxiosRequestConfig | undefined = error.config;
 
-    // En /api/auth/* el 401 significa credenciales inválidas: lo muestra la propia pantalla
-    if (status === 401 && !url.startsWith('/api/auth/')) {
+    // La API lo rechaza antes de ejecutar nada, así que repetir la petición no la duplica
+    if (config && !config.csrfRetried && isCsrfRejection(status, error.response?.data) && (await requestCsrfToken())) {
+      return apiClient.request({ ...config, csrfRetried: true });
+    }
+
+    if (status === 401 && !CREDENTIAL_URLS.includes(config?.url ?? '')) {
       // Varias peticiones pueden fallar a la vez con el token vencido: redirigir una sola vez
       if (!handlingUnauthorized) {
         handlingUnauthorized = true;

@@ -13,5 +13,5 @@ public interface IJwtTokenService
 
     string GenerateCsrfToken(int userId) => string.Empty;
 
-    bool ValidateCsrfToken(string? csrfToken, int? expectedUserId = null) => false;
+    bool ValidateCsrfToken(string? csrfToken, int expectedUserId) => false;
 }

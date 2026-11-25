@@ -113,9 +113,10 @@ public class JwtTokenService : IJwtTokenService
         return $"{Base64UrlEncoder.Encode(payloadBytes)}.{Base64UrlEncoder.Encode(signature)}";
     }
 
-    public bool ValidateCsrfToken(string? csrfToken, int? expectedUserId = null)
+    public bool ValidateCsrfToken(string? csrfToken, int expectedUserId)
     {
-        if (string.IsNullOrWhiteSpace(csrfToken))
+        // Un token sin usuario no identifica ninguna sesión: antes servía para cualquiera
+        if (string.IsNullOrWhiteSpace(csrfToken) || expectedUserId <= 0)
             return false;
 
         var parts = csrfToken.Split('.');
@@ -144,7 +145,7 @@ public class JwtTokenService : IJwtTokenService
             if (!int.TryParse(segments[0], out var tokenUserId) || !long.TryParse(segments[1], out var issuedUnix))
                 return false;
 
-            if (expectedUserId.HasValue && expectedUserId.Value > 0 && tokenUserId != 0 && tokenUserId != expectedUserId.Value)
+            if (tokenUserId != expectedUserId)
                 return false;
 
             var ageSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - issuedUnix;

@@ -1,21 +1,23 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
 using Sportify.Application.Interfaces;
 
 namespace Sportify.Api.Middlewares;
 
 /// <summary>
-/// Middleware de validación anti-CSRF que verifica la firma e integridad del encabezado X-CSRF-TOKEN
-/// en peticiones mutadoras (POST, PUT, PATCH, DELETE) y adjunta tokens de renovación cuando corresponde.
+/// Exige el encabezado X-CSRF-TOKEN en toda petición con sesión que no sea de lectura. El token va firmado y solo le sirve
+/// al usuario al que se le entregó. Antes se revisaba únicamente si el cliente lo enviaba: bastaba con omitirlo.
 /// </summary>
-public class CsrfValidationMiddleware
+public sealed class CsrfValidationMiddleware
 {
-    private static readonly HashSet<string> StateChangingMethods = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Con este código el cliente distingue el rechazo de uno por permisos: pide un token nuevo y repite.</summary>
+    public const string InvalidTokenCode = "CSRF_TOKEN_INVALID";
+
+    // No usan la sesión, aunque el navegador envíe una que tenía guardada
+    private static readonly HashSet<string> SessionlessPaths = new(StringComparer.OrdinalIgnoreCase)
     {
-        HttpMethods.Post,
-        HttpMethods.Put,
-        HttpMethods.Patch,
-        HttpMethods.Delete
+        "/api/auth/login",
+        "/api/auth/forgot-password",
+        "/api/auth/reset-password"
     };
 
     private readonly RequestDelegate _next;
@@ -27,32 +29,36 @@ public class CsrfValidationMiddleware
 
     public async Task InvokeAsync(HttpContext context, IJwtTokenService jwtTokenService)
     {
-        var path = context.Request.Path.Value ?? string.Empty;
-
-        if (StateChangingMethods.Contains(context.Request.Method) &&
-            !path.StartsWith("/api/auth/", StringComparison.OrdinalIgnoreCase))
+        if (RequiresToken(context) && !HasValidToken(context, jwtTokenService))
         {
-            var csrfHeader = context.Request.Headers["X-CSRF-TOKEN"].FirstOrDefault()
-                          ?? context.Request.Headers["X-XSRF-TOKEN"].FirstOrDefault();
-
-            if (!string.IsNullOrWhiteSpace(csrfHeader))
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new
             {
-                var userIdClaim = context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                               ?? context.User?.FindFirst("sub")?.Value;
-                int? expectedUserId = int.TryParse(userIdClaim, out var uid) ? uid : null;
-
-                if (!jwtTokenService.ValidateCsrfToken(csrfHeader, expectedUserId))
-                {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsJsonAsync(new
-                    {
-                        message = "Token CSRF inválido, expirado o no coincidente con la sesión activa."
-                    });
-                    return;
-                }
-            }
+                code = InvalidTokenCode,
+                message = "La petición no trae un token de seguridad válido para esta sesión. Intenta de nuevo."
+            });
+            return;
         }
 
         await _next(context);
+    }
+
+    // Sin sesión no hay nada que proteger: [Authorize] ya respondió 401 donde hace falta
+    private static bool RequiresToken(HttpContext context) =>
+        context.User.Identity?.IsAuthenticated == true
+        && !IsReadOnly(context.Request.Method)
+        && !SessionlessPaths.Contains((context.Request.Path.Value ?? string.Empty).TrimEnd('/'));
+
+    private static bool IsReadOnly(string method) =>
+        HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method);
+
+    private static bool HasValidToken(HttpContext context, IJwtTokenService jwtTokenService)
+    {
+        var token = context.Request.Headers["X-CSRF-TOKEN"].FirstOrDefault()
+                 ?? context.Request.Headers["X-XSRF-TOKEN"].FirstOrDefault();
+        var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                       ?? context.User.FindFirst("sub")?.Value;
+
+        return int.TryParse(userIdClaim, out var userId) && jwtTokenService.ValidateCsrfToken(token, userId);
     }
 }
