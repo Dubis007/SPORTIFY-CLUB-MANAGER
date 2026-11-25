@@ -27,8 +27,9 @@ public class DashboardController : ControllerBase
         return Ok(stats);
     }
 
+    /// <summary>Incluye los ingresos del club: solo lo consultan administración y contabilidad (por el microservicio 2).</summary>
     [HttpGet("metrics")]
-    [Authorize(Roles = "ADMIN,CONTADOR,ENTRENADOR,MIEMBRO")]
+    [Authorize(Roles = "ADMIN,CONTADOR")]
     [ProducesResponseType(typeof(DashboardLiveMetricsDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLiveMetrics()
     {

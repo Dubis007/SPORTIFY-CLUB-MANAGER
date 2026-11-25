@@ -24,6 +24,18 @@ public class AccessControlAuthorizationTests
     }
 
     [Theory]
+    [InlineData(nameof(DashboardController.GetStats))]
+    [InlineData(nameof(DashboardController.GetLiveMetrics))]
+    public void DashboardController_LosIngresosDelClub_NoLosVenDeportistasNiEntrenadores(string methodName)
+    {
+        var roles = typeof(DashboardController).GetMethod(methodName)!.GetCustomAttribute<AuthorizeAttribute>()!.Roles!;
+
+        Assert.Contains("ADMIN", roles);
+        Assert.DoesNotContain("MIEMBRO", roles);
+        Assert.DoesNotContain("ENTRENADOR", roles);
+    }
+
+    [Theory]
     [InlineData(nameof(UsersController.Create))]
     [InlineData(nameof(UsersController.Update))]
     [InlineData(nameof(UsersController.Delete))]
