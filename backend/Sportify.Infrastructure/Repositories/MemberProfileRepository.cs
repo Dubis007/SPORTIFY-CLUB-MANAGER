@@ -25,7 +25,7 @@ public class MemberProfileRepository : IMemberProfileRepository
 
     public async Task UpdateUserAsync(Usuario user)
     {
-        _context.Usuarios.Update(user);
+        _context.TrackForUpdate(user);
         await _context.SaveChangesAsync();
     }
 

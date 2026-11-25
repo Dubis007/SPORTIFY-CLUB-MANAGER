@@ -69,7 +69,7 @@ public class PaymentRepository : IPaymentRepository
 
     public async Task UpdateAsync(Pago pago)
     {
-        _context.Pagos.Update(pago);
+        _context.TrackForUpdate(pago);
         await _context.SaveChangesAsync();
     }
 
@@ -149,7 +149,7 @@ public class PaymentRepository : IPaymentRepository
 
     public async Task UpdateUserAsync(Usuario usuario)
     {
-        _context.Usuarios.Update(usuario);
+        _context.TrackForUpdate(usuario);
         await _context.SaveChangesAsync();
     }
 
@@ -178,7 +178,7 @@ public class PaymentRepository : IPaymentRepository
 
     public async Task UpdateMembresiaAsync(Membresia membresia)
     {
-        _context.Membresias.Update(membresia);
+        _context.TrackForUpdate(membresia);
         await _context.SaveChangesAsync();
     }
 }

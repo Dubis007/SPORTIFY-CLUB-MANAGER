@@ -81,7 +81,7 @@ public class UserRepository : IUserRepository
 
     public async Task UpdateAsync(Usuario usuario)
     {
-        _context.Usuarios.Update(usuario);
+        _context.TrackForUpdate(usuario);
         await _context.SaveChangesAsync();
     }
 

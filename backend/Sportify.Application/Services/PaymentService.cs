@@ -15,11 +15,16 @@ public class PaymentService : IPaymentService
 {
     private readonly IPaymentRepository _paymentRepository;
     private readonly IFileStorageService _fileStorageService;
+    private readonly IMemberAccountLock _accountLock;
 
-    public PaymentService(IPaymentRepository paymentRepository, IFileStorageService fileStorageService)
+    public PaymentService(
+        IPaymentRepository paymentRepository,
+        IFileStorageService fileStorageService,
+        IMemberAccountLock? accountLock = null)
     {
         _paymentRepository = paymentRepository;
         _fileStorageService = fileStorageService;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     /// <inheritdoc/>
@@ -202,7 +207,11 @@ public class PaymentService : IPaymentService
             throw new KeyNotFoundException($"El usuario con Id={usuarioId} no existe.");
     }
 
-    public async Task<PaymentDto> ManualRegisterAsync(int aprobadorId, ManualPaymentDto dto)
+    /// <summary>El pago y su efecto en la membresía se registran juntos, con la cuenta del titular bloqueada.</summary>
+    public Task<PaymentDto> ManualRegisterAsync(int aprobadorId, ManualPaymentDto dto) =>
+        _accountLock.ForMemberAsync(dto.UsuarioId, () => ManualRegisterLockedAsync(aprobadorId, dto));
+
+    private async Task<PaymentDto> ManualRegisterLockedAsync(int aprobadorId, ManualPaymentDto dto)
     {
         await EnsureTitularExistsAsync(dto.UsuarioId);
 
@@ -320,8 +329,12 @@ public class PaymentService : IPaymentService
     }
 
     /// <inheritdoc/>
-    public async Task<PaymentDto> ApproveAsync(int pagoId, int aprobadorId)
+    public Task<PaymentDto> ApproveAsync(int pagoId, int aprobadorId) =>
+        _accountLock.ForPaymentAsync(pagoId, () => ApproveLockedAsync(pagoId, aprobadorId));
+
+    private async Task<PaymentDto> ApproveLockedAsync(int pagoId, int aprobadorId)
     {
+        // Se lee con la cuenta ya bloqueada: si otra petición lo aprobó mientras esta esperaba, aquí ya no está PENDIENTE
         var pago = await _paymentRepository.GetByIdAsync(pagoId)
             ?? throw new KeyNotFoundException($"Pago con Id={pagoId} no encontrado");
 
@@ -352,6 +365,11 @@ public class PaymentService : IPaymentService
         if (string.IsNullOrWhiteSpace(cleanComentario) || cleanComentario.Length < 10)
             throw new InvalidOperationException("El comentario de rechazo es obligatorio y debe tener al menos 10 caracteres (RN-05)");
 
+        return await _accountLock.ForPaymentAsync(pagoId, () => RejectLockedAsync(pagoId, aprobadorId, cleanComentario));
+    }
+
+    private async Task<PaymentDto> RejectLockedAsync(int pagoId, int aprobadorId, string comentario)
+    {
         var pago = await _paymentRepository.GetByIdAsync(pagoId)
             ?? throw new KeyNotFoundException($"Pago con Id={pagoId} no encontrado");
 
@@ -359,7 +377,7 @@ public class PaymentService : IPaymentService
             throw new InvalidOperationException("Solo se pueden rechazar pagos en estado PENDIENTE");
 
         pago.Estado = EstadoPago.RECHAZADO;
-        pago.ComentarioRechazo = cleanComentario;
+        pago.ComentarioRechazo = comentario;
         pago.AprobadoPorId = aprobadorId;
         pago.FechaAprobacion = ColombiaClock.Now;
 
@@ -391,7 +409,10 @@ public class PaymentService : IPaymentService
             .ToList();
     }
 
-    public async Task<OverduePortfolioItemDto> SetOverdueTrainingAuthorizationAsync(int usuarioId, bool autorizado)
+    public Task<OverduePortfolioItemDto> SetOverdueTrainingAuthorizationAsync(int usuarioId, bool autorizado) =>
+        _accountLock.ForMemberAsync(usuarioId, () => SetOverdueTrainingAuthorizationLockedAsync(usuarioId, autorizado));
+
+    private async Task<OverduePortfolioItemDto> SetOverdueTrainingAuthorizationLockedAsync(int usuarioId, bool autorizado)
     {
         var usuario = await _paymentRepository.GetUserWithFinancialHistoryAsync(usuarioId)
             ?? throw new KeyNotFoundException($"El miembro con Id={usuarioId} no existe.");

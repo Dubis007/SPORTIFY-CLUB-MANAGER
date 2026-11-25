@@ -78,7 +78,7 @@ public class MembershipRepository : IMembershipRepository
 
     public async Task UpdateAsync(Membresia membresia)
     {
-        _context.Membresias.Update(membresia);
+        _context.TrackForUpdate(membresia);
         await _context.SaveChangesAsync();
     }
 

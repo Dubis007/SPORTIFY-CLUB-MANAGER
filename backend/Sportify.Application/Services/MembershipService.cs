@@ -12,15 +12,18 @@ public class MembershipService : IMembershipService
     private readonly IMembershipRepository _repository;
     private readonly IAuditLogService? _auditLogService;
     private readonly IFileStorageService? _fileStorageService;
+    private readonly IMemberAccountLock _accountLock;
 
     public MembershipService(
         IMembershipRepository repository,
         IAuditLogService? auditLogService = null,
-        IFileStorageService? fileStorageService = null)
+        IFileStorageService? fileStorageService = null,
+        IMemberAccountLock? accountLock = null)
     {
         _repository = repository;
         _auditLogService = auditLogService;
         _fileStorageService = fileStorageService;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     public async Task<IEnumerable<PlanMembresiaDto>> GetPlansAsync()
@@ -50,7 +53,11 @@ public class MembershipService : IMembershipService
         return membresias.Select(MapToDto);
     }
 
-    public async Task<MembershipDto> CreateMembershipAsync(CreateMembershipDto dto)
+    /// <summary>Con la cuenta bloqueada: dos altas simultáneas no pueden dejar dos membresías vigentes.</summary>
+    public Task<MembershipDto> CreateMembershipAsync(CreateMembershipDto dto) =>
+        _accountLock.ForMemberAsync(dto.UsuarioId, () => CreateMembershipLockedAsync(dto));
+
+    private async Task<MembershipDto> CreateMembershipLockedAsync(CreateMembershipDto dto)
     {
         var userExists = await _repository.UserExistsAsync(dto.UsuarioId);
         if (!userExists)
@@ -82,7 +89,10 @@ public class MembershipService : IMembershipService
         return MapToDto(saved);
     }
 
-    public async Task<MembershipDto> UpdateMembershipStatusAsync(int id, UpdateMembershipStatusDto dto)
+    public Task<MembershipDto> UpdateMembershipStatusAsync(int id, UpdateMembershipStatusDto dto) =>
+        _accountLock.ForMembershipAsync(id, () => UpdateMembershipStatusLockedAsync(id, dto));
+
+    private async Task<MembershipDto> UpdateMembershipStatusLockedAsync(int id, UpdateMembershipStatusDto dto)
     {
         var membresia = await _repository.GetByIdWithDetailsAsync(id);
         if (membresia == null)
@@ -103,7 +113,10 @@ public class MembershipService : IMembershipService
     }
 
     /// <inheritdoc/>
-    public async Task<MembershipDto> CancelOwnMembershipAsync(int membershipId, int userId)
+    public Task<MembershipDto> CancelOwnMembershipAsync(int membershipId, int userId) =>
+        _accountLock.ForMembershipAsync(membershipId, () => CancelOwnMembershipLockedAsync(membershipId, userId));
+
+    private async Task<MembershipDto> CancelOwnMembershipLockedAsync(int membershipId, int userId)
     {
         var membresia = await _repository.GetByIdWithDetailsAsync(membershipId);
 
@@ -127,15 +140,12 @@ public class MembershipService : IMembershipService
     /// <inheritdoc/>
     public async Task<bool> HardDeleteByAdminAsync(int membershipId, int adminUserId, string adminEmail)
     {
-        var membresia = await _repository.GetByIdWithDetailsAsync(membershipId);
-        if (membresia is null)
+        var borrada = await _accountLock.ForMembershipAsync(membershipId, () => HardDeleteLockedAsync(membershipId));
+        if (borrada is null)
             return false;
 
-        var titularId = membresia.UsuarioId;
-        var titularNombre = $"{membresia.Usuario?.Nombre} {membresia.Usuario?.Apellido}".Trim();
-        var planNombre = membresia.PlanMembresia?.Nombre ?? $"Plan #{membresia.PlanMembresiaId}";
-
-        var rutasComprobantes = await _repository.HardDeleteAsync(membresia) ?? [];
+        // Los archivos se borran cuando la base ya confirmó: si el borrado se deshace, los comprobantes siguen ahí
+        var (titularId, titularNombre, planNombre, rutasComprobantes) = borrada;
         var (archivosBorrados, archivosFallidos) = StoredFileCleanup.DeleteStoredFiles(_fileStorageService, rutasComprobantes);
         var detalleArchivos = archivosFallidos > 0
             ? $" Comprobantes borrados del disco: {archivosBorrados}; no se pudieron borrar: {archivosFallidos}."
@@ -160,6 +170,22 @@ public class MembershipService : IMembershipService
         }
 
         return true;
+    }
+
+    private sealed record DeletedMembership(
+        int TitularId, string TitularNombre, string PlanNombre, IReadOnlyList<string> RutasComprobantes);
+
+    private async Task<DeletedMembership?> HardDeleteLockedAsync(int membershipId)
+    {
+        var membresia = await _repository.GetByIdWithDetailsAsync(membershipId);
+        if (membresia is null)
+            return null;
+
+        var titularNombre = $"{membresia.Usuario?.Nombre} {membresia.Usuario?.Apellido}".Trim();
+        var planNombre = membresia.PlanMembresia?.Nombre ?? $"Plan #{membresia.PlanMembresiaId}";
+        var rutas = await _repository.HardDeleteAsync(membresia) ?? [];
+
+        return new DeletedMembership(membresia.UsuarioId, titularNombre, planNombre, rutas);
     }
 
     private static MembershipDto MapToDto(Membresia m)
