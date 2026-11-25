@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
 using Sportify.Infrastructure.Persistence;
 
@@ -33,17 +34,21 @@ public class DashboardRepository : IDashboardRepository
             !u.Asistencias.Any(a => a.Presente && a.FechaRegistro >= sinceUtc));
     }
 
-    public Task<int> CountMembershipsByStatusAsync(EstadoMembresia estado)
+    public async Task<IReadOnlyList<Membresia>> GetActiveMembersMembershipsAsync()
     {
-        return _context.Membresias.CountAsync(m => m.Estado == estado);
+        return await _context.Membresias
+            .AsNoTracking()
+            .Include(m => m.PlanMembresia)
+            .Where(m => m.Usuario.Activo && m.Usuario.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
+            .ToListAsync();
     }
 
-    public Task<int> CountActiveMembershipsEndedBetweenAsync(DateTime desde, DateTime hasta)
+    public async Task<IReadOnlyList<LiquidacionMensual>> GetActiveMembersSettlementsAsync()
     {
-        return _context.Membresias.CountAsync(m =>
-            m.Estado == EstadoMembresia.ACTIVA &&
-            m.FechaFin >= desde &&
-            m.FechaFin < hasta);
+        return await _context.LiquidacionesMensuales
+            .AsNoTracking()
+            .Where(l => l.Usuario.Activo && l.Usuario.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
+            .ToListAsync();
     }
 
     public Task<int> CountPaymentsByStatusAsync(EstadoPago estado)

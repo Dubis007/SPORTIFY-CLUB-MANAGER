@@ -501,7 +501,7 @@ export interface MembresiasPorEstado {
 export interface DashboardAlerts {
   miembrosSinAsistencia21Dias: number;
   membresiasPorVencer7Dias: number;
-  membresiasVencidas: number;
+  deportistasEnMora: number;
   pagosPendientesRevision: number;
   totalAlertas?: number;
 }
@@ -509,6 +509,7 @@ export interface DashboardAlerts {
 export interface DashboardStats {
   usuariosActivos: number;
   membresiasActivas: number;
+  miembrosAlDia?: number;
   totalMiembrosDeportivos?: number;
   tasaMembresiasAlDiaPct?: number;
   ingresosMesCOP: number;

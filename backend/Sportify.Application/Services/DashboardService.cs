@@ -1,5 +1,6 @@
 using Sportify.Application.DTOs.Dashboard;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
 using Sportify.Domain.Rules;
 
@@ -28,7 +29,6 @@ public class DashboardService : IDashboardService
 
         var usuariosActivos = await _dashboardRepository.CountActiveUsersAsync();
         var totalMiembrosDeportivos = await _dashboardRepository.CountActiveSportMembersAsync();
-        var membresiasActivas = await _dashboardRepository.CountMembershipsByStatusAsync(EstadoMembresia.ACTIVA);
         var pagosPendientes = await _dashboardRepository.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE);
         var ingresosMes = await _dashboardRepository.SumApprovedPaymentsSinceAsync(inicioMes);
         var ingresosAgrupados12 = await _dashboardRepository.GetMonthlyApprovedPaymentsSinceAsync(inicioSerie12);
@@ -37,8 +37,10 @@ public class DashboardService : IDashboardService
 
         var sinAsistencia21Dias = await _dashboardRepository.CountActiveMembersWithoutAttendanceSinceAsync(
             ahora.AddDays(-DiasAlertaInasistencia));
-        var porPagar7Dias = await CountFeesDueSoonAsync(ahora.Date);
-        var membresiasVencidas = membresiasAgrupadas.FirstOrDefault(g => g.Estado == EstadoMembresia.VENCIDA).Count;
+        var (miembrosAlDia, deportistasEnMora, porPagar7Dias) = CountByAccountStatus(
+            await _dashboardRepository.GetActiveMembersMembershipsAsync(),
+            await _dashboardRepository.GetActiveMembersSettlementsAsync(),
+            ahora);
 
         var meses12 = Enumerable.Range(0, MesesSerieAnual).Select(i => inicioSerie12.AddMonths(i)).ToList();
         var meses6 = Enumerable.Range(0, MesesSerieCorta).Select(i => inicioSerie6.AddMonths(i)).ToList();
@@ -54,13 +56,14 @@ public class DashboardService : IDashboardService
 
         // Protección explícita contra división 0/0 (VID2-RNF-005): retorna 0% cuando no hay miembros deportivos.
         var tasaMembresiasAlDiaPct = totalMiembrosDeportivos > 0
-            ? Math.Round((decimal)Math.Min(membresiasActivas, totalMiembrosDeportivos) / totalMiembrosDeportivos * 100m, 1)
+            ? Math.Round((decimal)miembrosAlDia / totalMiembrosDeportivos * 100m, 1)
             : 0m;
 
         return new DashboardStatsDto
         {
             UsuariosActivos = usuariosActivos,
-            MembresiasActivas = membresiasActivas,
+            MembresiasActivas = membresiasAgrupadas.FirstOrDefault(g => g.Estado == EstadoMembresia.ACTIVA).Count,
+            MiembrosAlDia = miembrosAlDia,
             TotalMiembrosDeportivos = totalMiembrosDeportivos,
             TasaMembresiasAlDiaPct = tasaMembresiasAlDiaPct,
             IngresosMesCOP = ingresosMes,
@@ -83,7 +86,7 @@ public class DashboardService : IDashboardService
             {
                 MiembrosSinAsistencia21Dias = sinAsistencia21Dias,
                 MembresiasPorVencer7Dias = porPagar7Dias,
-                MembresiasVencidas = membresiasVencidas,
+                DeportistasEnMora = deportistasEnMora,
                 PagosPendientesRevision = pagosPendientes
             },
             GeneradoEn = ahora
@@ -91,15 +94,30 @@ public class DashboardService : IDashboardService
     }
 
     /// <summary>
-    /// Membresías con una cuota que se debe pagar en los próximos 7 días. Se paga mes vencido: la cuota de un periodo se
-    /// puede pagar desde que termina hasta el día 15 siguiente, así que todas las de esa ventana comparten fecha límite.
+    /// Con las mismas reglas del carnet y de la cartera. El estado guardado no sirve: una membresía en mora sigue ACTIVA
+    /// hasta que alguien la marca VENCIDA a mano.
     /// </summary>
-    private async Task<int> CountFeesDueSoonAsync(DateTime hoy)
+    private static (int AlDia, int EnMora, int PorPagarPronto) CountByAccountStatus(
+        IReadOnlyList<Membresia> membresias, IReadOnlyList<LiquidacionMensual> liquidaciones, DateTime ahora)
     {
-        var limite = MembershipDebtRules.UpcomingPaymentDeadline(hoy);
-        return (limite - hoy).Days <= DiasAlertaPorVencer
-            ? await _dashboardRepository.CountActiveMembershipsEndedBetweenAsync(limite.AddMonths(-1), hoy)
-            : 0;
+        int alDia = 0, enMora = 0, porPagarPronto = 0;
+        var liquidacionesPorTitular = liquidaciones.ToLookup(l => l.UsuarioId);
+
+        foreach (var titular in membresias.GroupBy(m => m.UsuarioId))
+        {
+            var suyas = titular.ToList();
+            var susLiquidaciones = liquidacionesPorTitular[titular.Key].ToList();
+            var cuentas = suyas.Select(m => MembershipDebtRules.Evaluate(m, suyas, [], susLiquidaciones, ahora)).ToList();
+
+            if (suyas.Any(m => MembershipDebtRules.IsInGoodStanding(m, suyas, susLiquidaciones, ahora)))
+                alDia++;
+            if (cuentas.Any(c => c.CuotasVencidas > 0))
+                enMora++;
+            porPagarPronto += cuentas.Count(c => c.CuotasPorPagar > 0 && c.CuotasVencidas == 0
+                && (c.FechaLimitePago.Date - ahora.Date).Days is >= 0 and <= DiasAlertaPorVencer);
+        }
+
+        return (alDia, enMora, porPagarPronto);
     }
 
     public async Task<DashboardLiveMetricsDto> GetLiveMetricsAsync()

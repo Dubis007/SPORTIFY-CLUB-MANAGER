@@ -171,10 +171,7 @@ export default function DashboardPage() {
 
   // Protección explícita contra división 0/0 en cliente (VID2-RNF-005)
   const totalMiembrosDeportivos = stats?.totalMiembrosDeportivos ?? 0;
-  const membresiasAlDiaCount = Math.min(
-    stats?.membresiasActivas ?? 0,
-    totalMiembrosDeportivos > 0 ? totalMiembrosDeportivos : stats?.membresiasActivas ?? 0
-  );
+  const membresiasAlDiaCount = stats?.miembrosAlDia ?? 0;
   const tasaAlDiaPct =
     stats?.tasaMembresiasAlDiaPct ??
     (totalMiembrosDeportivos > 0
@@ -184,14 +181,14 @@ export default function DashboardPage() {
   const alertas = stats?.alertasAccionables ?? {
     miembrosSinAsistencia21Dias: 0,
     membresiasPorVencer7Dias: 0,
-    membresiasVencidas: 0,
+    deportistasEnMora: 0,
     pagosPendientesRevision: stats?.pagosPendientes ?? 0,
   };
   const totalAlertas =
     alertas.totalAlertas ??
     alertas.miembrosSinAsistencia21Dias +
       alertas.membresiasPorVencer7Dias +
-      alertas.membresiasVencidas +
+      alertas.deportistasEnMora +
       alertas.pagosPendientesRevision;
 
   const ingresosAnualesCOP =
@@ -217,13 +214,14 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs">
-          <span className="flex items-center text-slate-300 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg" aria-live="polite">
+          <span className="flex items-center text-slate-300 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
             <span
               className={`inline-block w-2 h-2 rounded-full mr-2 ${
                 error ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'
               }`}
             />
-            {error ? 'Modo Caché' : 'Telemetría en vivo'}
+            {/* Solo el estado: el "hace N s" cambia cada 5 segundos y el lector de pantalla lo repetía siempre */}
+            <span role="status">{error ? 'Modo Caché' : 'Telemetría en vivo'}</span>
             {lastUpdated && (
               <span className="text-slate-500 ml-1.5">
                 · {timeAgo(lastUpdated, now)}
@@ -376,7 +374,7 @@ export default function DashboardPage() {
               <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex items-center gap-3 text-xs text-emerald-300">
                 <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
                 <span>
-                  Operación al día: no existen deportistas con más de 21 días de inasistencia, membresías vencidas ni pagos pendientes de conciliación.
+                  Operación al día: no existen deportistas con más de 21 días de inasistencia, cuotas vencidas ni pagos pendientes de conciliación.
                 </span>
               </div>
             ) : (
@@ -414,7 +412,7 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5">
-                      Membresías activas con una cuota cuya fecha límite llega en los próximos 7 días.
+                      Membresías con una cuota cuya fecha límite llega en los próximos 7 días.
                     </p>
                   </div>
                   <Link
@@ -429,14 +427,14 @@ export default function DashboardPage() {
                   <div>
                     <div className="flex items-center justify-between text-xs text-slate-400">
                       <span className="flex items-center gap-1.5 font-medium">
-                        <ShieldAlert size={14} className="text-rose-400" /> Membresías Vencidas
+                        <ShieldAlert size={14} className="text-rose-400" /> Cartera en Mora
                       </span>
                       <span className="text-lg font-bold text-slate-100">
-                        {alertas.membresiasVencidas}
+                        {alertas.deportistasEnMora}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5">
-                      Registros en mora que requieren renovación o gestión de cobro.
+                      Deportistas con cuotas vencidas sin pagar.
                     </p>
                   </div>
                   <Link
@@ -590,6 +588,7 @@ export default function DashboardPage() {
                 <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-1 text-xs">
                   <button
                     type="button"
+                    aria-pressed={revenueWindow === '12M'}
                     onClick={() => setRevenueWindow('12M')}
                     className={`px-3 py-1 rounded-md font-semibold transition-colors ${
                       revenueWindow === '12M'
@@ -601,6 +600,7 @@ export default function DashboardPage() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={revenueWindow === '6M'}
                     onClick={() => setRevenueWindow('6M')}
                     className={`px-3 py-1 rounded-md font-semibold transition-colors ${
                       revenueWindow === '6M'

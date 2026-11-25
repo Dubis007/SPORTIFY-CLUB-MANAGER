@@ -1,3 +1,4 @@
+using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
 
 namespace Sportify.Application.Interfaces;
@@ -7,9 +8,10 @@ public interface IDashboardRepository
     Task<int> CountActiveUsersAsync();
     Task<int> CountActiveSportMembersAsync();
     Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime sinceUtc);
-    Task<int> CountMembershipsByStatusAsync(EstadoMembresia estado);
-    /// <summary>Membresías activas cuyo periodo sin pagar más antiguo terminó desde <paramref name="desde"/> y antes de <paramref name="hasta"/>.</summary>
-    Task<int> CountActiveMembershipsEndedBetweenAsync(DateTime desde, DateTime hasta);
+    /// <summary>Membresías de los deportistas activos, con su plan.</summary>
+    Task<IReadOnlyList<Membresia>> GetActiveMembersMembershipsAsync();
+    /// <summary>Liquidaciones mensuales de los deportistas activos.</summary>
+    Task<IReadOnlyList<LiquidacionMensual>> GetActiveMembersSettlementsAsync();
     Task<int> CountPaymentsByStatusAsync(EstadoPago estado);
     Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde);
     Task<decimal> SumAllApprovedPaymentsAsync();

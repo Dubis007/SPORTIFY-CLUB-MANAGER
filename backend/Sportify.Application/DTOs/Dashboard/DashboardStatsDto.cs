@@ -6,6 +6,9 @@ public class DashboardStatsDto
     public int UsuariosActivos { get; set; }
     public int MembresiasActivas { get; set; }
 
+    /// <summary>Deportistas activos con una membresía vigente y sin cuotas vencidas.</summary>
+    public int MiembrosAlDia { get; set; }
+
     /// <summary>Total de usuarios activos con rol deportivo MIEMBRO.</summary>
     public int TotalMiembrosDeportivos { get; set; }
 
@@ -63,11 +66,11 @@ public class DashboardAlertsDto
     /// <summary>Miembros activos sin registro de asistencia presente en los últimos 21 días (&gt; 3 semanas).</summary>
     public int MiembrosSinAsistencia21Dias { get; set; }
 
-    /// <summary>Membresías activas con una cuota por pagar cuya fecha límite llega en los próximos 7 días.</summary>
+    /// <summary>Membresías con una cuota por pagar cuya fecha límite llega en los próximos 7 días.</summary>
     public int MembresiasPorVencer7Dias { get; set; }
 
-    /// <summary>Membresías vencidas o en mora registradas en el padrón.</summary>
-    public int MembresiasVencidas { get; set; }
+    /// <summary>Deportistas activos con cuotas vencidas, los mismos de la cartera en mora.</summary>
+    public int DeportistasEnMora { get; set; }
 
     /// <summary>Pagos radicados en estado PENDIENTE de conciliación contable.</summary>
     public int PagosPendientesRevision { get; set; }
@@ -75,7 +78,7 @@ public class DashboardAlertsDto
     public int TotalAlertas =>
         MiembrosSinAsistencia21Dias +
         MembresiasPorVencer7Dias +
-        MembresiasVencidas +
+        DeportistasEnMora +
         PagosPendientesRevision;
 }
 
