@@ -100,6 +100,114 @@ describe('TrainingsPage — Estados de Asistencia y Comentarios Opcionales (TARE
   });
 });
 
+describe('TrainingsPage — lo que se ve es lo que quedó guardado', () => {
+  const member = (id: number, nombre: string) => ({
+    id, nombre, apellido: 'Prueba', edad: 10 + id, asistio: false, estado: null, observaciones: null,
+  });
+  const training = (id: number, titulo: string) => ({
+    id, titulo, entrenadorId: 3, sedeId: 1, descripcion: '', fechaHora: '2026-11-20T16:00:00',
+    fechaFin: '2026-11-20T18:00:00', capacidadMaxima: 22, estado: 'PENDIENTE',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUser = ENTRENADOR;
+    vi.mocked(trainingService.getFormOptions).mockResolvedValue({ sedes: [], entrenadores: [] });
+    vi.mocked(trainingService.getAll).mockResolvedValue([training(10, 'Curvas'), training(11, 'Fondo')]);
+    vi.mocked(trainingService.getAttendance).mockResolvedValue([member(1, 'Ana'), member(2, 'Bruno')]);
+    vi.mocked(trainingService.markAttendance).mockReset().mockResolvedValue(undefined);
+  });
+
+  const open = async (index = 0) => {
+    fireEvent.click(screen.getAllByRole('button', { name: /Asistencia/ })[index]);
+    await screen.findByText('Ana Prueba');
+  };
+  const start = async () => {
+    render(<TrainingsPage />);
+    await screen.findByText('Curvas');
+    await open();
+  };
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+
+  it('una nota no marca la asistencia de quien está sin marcar', async () => {
+    await start();
+    fireEvent.click(screen.getByRole('button', { name: 'Comentario opcional para Ana Prueba' }));
+    fireEvent.change(screen.getByLabelText('Texto de comentario para Ana Prueba'), { target: { value: 'Llega tarde' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nota' }));
+
+    expect(screen.getByText(/Marca primero Presente, Ausente, Tarde o Excusa/)).toBeInTheDocument();
+    expect(trainingService.markAttendance).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByLabelText('Marcar Tarde a Ana Prueba'));
+    await waitFor(() => expect(trainingService.markAttendance).toHaveBeenCalledWith(10, 1, 'TARDE', 'Llega tarde'));
+    expect(screen.queryByText(/Marca primero/)).not.toBeInTheDocument();
+  });
+
+  it('si una de varias marcas falla, solo esa vuelve atrás', async () => {
+    vi.mocked(trainingService.markAttendance).mockImplementation((_id, userId) =>
+      userId === 2 ? Promise.reject(new Error('sin red')) : Promise.resolve()
+    );
+    await start();
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar pendientes como Presente' }));
+
+    await waitFor(() => expect(pressed('Marcar Presente a Bruno Prueba')).toBe('false'));
+    expect(pressed('Marcar Presente a Ana Prueba')).toBe('true');
+  });
+
+  it('las marcas de un deportista se envían en orden y queda la última', async () => {
+    let finishFirst: () => void = () => {};
+    vi.mocked(trainingService.markAttendance).mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve)));
+    await start();
+    fireEvent.click(screen.getByLabelText('Marcar Presente a Ana Prueba'));
+    fireEvent.click(screen.getByLabelText('Marcar Ausente a Ana Prueba'));
+    await waitFor(() => expect(trainingService.markAttendance).toHaveBeenCalledTimes(1));
+    finishFirst();
+
+    await waitFor(() => expect(trainingService.markAttendance).toHaveBeenLastCalledWith(10, 1, 'AUSENTE', ''));
+    await waitFor(() => expect(screen.queryByText('Guardando...')).not.toBeInTheDocument());
+    expect(pressed('Marcar Ausente a Ana Prueba')).toBe('true');
+  });
+
+  it('si la lista de otra sesión no carga, no muestra la anterior y deja reintentar', async () => {
+    await start();
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+    vi.mocked(trainingService.getAttendance).mockRejectedValueOnce(new Error('sin red'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Asistencia/ })[1]);
+
+    expect(await screen.findByText('No fue posible cargar la lista de asistencia.')).toBeInTheDocument();
+    expect(screen.queryByText('Ana Prueba')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Ana Prueba')).toBeInTheDocument();
+  });
+
+  it('el llamado a lista que abre el enlace del panel no vuelve a abrirse al cerrar la sesión', async () => {
+    window.history.replaceState({}, '', '/coach/trainings?attendance=10');
+    vi.mocked(trainingService.closeTraining).mockResolvedValue({ ...training(10, 'Curvas'), estado: 'CERRADO' });
+    render(<TrainingsPage />);
+    expect(await screen.findByText('Control de Asistencia · Curvas')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión Curvas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+    expect(await screen.findByText('CERRADO')).toBeInTheDocument();
+    expect(screen.queryByText('Control de Asistencia · Curvas')).not.toBeInTheDocument();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('filtra por las edades que hay en el club y dice qué categorías están elegidas', async () => {
+    await start();
+    const age = screen.getByLabelText('Filtrar planilla por edad exacta');
+    expect([...age.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Todas las edades', '11 años', '12 años']);
+
+    vi.mocked(trainingService.getAttendance).mockResolvedValueOnce([]);
+    fireEvent.click(screen.getByRole('button', { name: 'MAYORES' }));
+    expect(screen.getByRole('button', { name: 'MAYORES' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByText('Ningún deportista activo cumple con esos filtros.')).toBeInTheDocument();
+    expect(trainingService.getAttendance).toHaveBeenLastCalledWith(10, { categorias: 'MAYORES', edad: undefined });
+  });
+});
+
 describe('TrainingsPage — sede y entrenador de la sesión', () => {
   const sesionGuardada = {
     id: 11,

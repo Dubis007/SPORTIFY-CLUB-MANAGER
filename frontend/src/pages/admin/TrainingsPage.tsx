@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import TableRegion from '../../components/common/TableRegion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -26,6 +26,7 @@ import {
   Tags,
 } from 'lucide-react';
 import { useTrainingsViewModel } from '../../viewmodels/useTrainingsViewModel';
+import { useAttendanceSheet } from '../../viewmodels/useAttendanceSheet';
 import FieldError from '../../components/common/FieldError';
 import { trainingSchema } from '../../validations/schemas';
 import {
@@ -109,6 +110,9 @@ const ATTENDANCE_OPTIONS: Array<{
   },
 ];
 
+// Con el mismo identificador, varias marcas fallidas dejan un solo aviso
+const ATTENDANCE_ERROR_TOAST = 'attendance-error';
+
 export default function TrainingsPage() {
   const captionId = useId();
   const { user } = useAuth();
@@ -134,15 +138,22 @@ export default function TrainingsPage() {
   const [showAttendance, setShowAttendance] = useState(false);
   const [editingTraining, setEditingTraining] = useState<Training | null>(null);
   const [selectedTraining, setSelectedTraining] = useState<Training | null>(null);
-  const [attendanceList, setAttendanceList] = useState<AttendanceMember[]>([]);
-  const [attendanceLoading, setAttendanceLoading] = useState(false);
-  const [savingMemberIds, setSavingMemberIds] = useState<Record<number, boolean>>({});
+  const {
+    members: attendanceList,
+    ages: sheetAges,
+    filter: sheetFilter,
+    loading: attendanceLoading,
+    failed: attendanceFailed,
+    savingIds: savingMemberIds,
+    load: loadAttendance,
+    mark: markAttendance,
+  } = useAttendanceSheet();
   const [openNotes, setOpenNotes] = useState<Record<number, boolean>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
-
-  // Filtros multi-categoría y edad para planilla de asistencia y descarga PDF
-  const [selectedSheetCategories, setSelectedSheetCategories] = useState<string[]>([]);
-  const [selectedSheetAge, setSelectedSheetAge] = useState<string>('');
+  // Deportistas sin marcar a los que se les intentó guardar una nota
+  const [noteErrors, setNoteErrors] = useState<Record<number, boolean>>({});
+  const sheetFilterLabelId = useId();
+  const isSheetFiltered = sheetFilter.categorias.length > 0 || sheetFilter.edad !== '';
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   // Buscador mensual de asistencias por deportista (ej. "camilo" en noviembre)
@@ -247,81 +258,39 @@ export default function TrainingsPage() {
     }
   }, [watchFechaHora, editingTraining, setValue]);
 
-  const openAttendance = async (training: Training) => {
+  const loadSheet = async (training: Training) => {
+    setNoteErrors({});
+    const list = await loadAttendance(training.id);
+    if (!list) return;
+    setNoteDrafts(Object.fromEntries(list.map((m) => [m.id, m.observaciones || ''])));
+    setOpenNotes(Object.fromEntries(list.filter((m) => m.observaciones).map((m) => [m.id, true])));
+  };
+
+  const openAttendance = (training: Training) => {
     setSelectedTraining(training);
-    setSelectedSheetCategories([]);
-    setSelectedSheetAge('');
     setShowAttendance(true);
-    setAttendanceLoading(true);
-    try {
-      const list = await trainingService.getAttendance(training.id);
-      const normalized = list.map((m) => ({
-        ...m,
-        estado: m.estado ?? (m.asistio ? 'PRESENTE' : null),
-      }));
-      setAttendanceList(normalized);
-      const drafts: Record<number, string> = {};
-      const expanded: Record<number, boolean> = {};
-      normalized.forEach((m) => {
-        drafts[m.id] = m.observaciones || '';
-        if (m.observaciones) expanded[m.id] = true;
-      });
-      setNoteDrafts(drafts);
-      setOpenNotes(expanded);
-    } catch {
-      toast.error('No fue posible cargar la lista de asistencia.');
-    } finally {
-      setAttendanceLoading(false);
-    }
+    return loadSheet(training);
   };
 
-  const applyAttendanceSheetFilter = async (
-    nextCategories: string[],
-    nextAgeStr: string
-  ) => {
-    if (!selectedTraining) return;
-    setSelectedSheetCategories(nextCategories);
-    setSelectedSheetAge(nextAgeStr);
-    setAttendanceLoading(true);
-    try {
-      const catsParam = nextCategories.length > 0 ? nextCategories.join(',') : undefined;
-      const ageParam = nextAgeStr ? Number(nextAgeStr) : undefined;
-      const list =
-        catsParam || ageParam
-          ? await trainingService.getAttendance(selectedTraining.id, {
-              categorias: catsParam,
-              edad: ageParam,
-            })
-          : await trainingService.getAttendance(selectedTraining.id);
-      const normalized = list.map((m) => ({
-        ...m,
-        estado: m.estado ?? (m.asistio ? 'PRESENTE' : null),
-      }));
-      setAttendanceList(normalized);
-    } catch {
-      toast.error('No fue posible filtrar la planilla de asistencia.');
-    } finally {
-      setAttendanceLoading(false);
-    }
+  const applySheetFilter = (categorias: string[], edad: string) => {
+    if (selectedTraining) void loadAttendance(selectedTraining.id, { categorias, edad });
   };
 
-  const toggleSheetCategory = (cat: string) => {
-    const next = selectedSheetCategories.includes(cat)
-      ? selectedSheetCategories.filter((c) => c !== cat)
-      : [...selectedSheetCategories, cat];
-    void applyAttendanceSheetFilter(next, selectedSheetAge);
-  };
+  const toggleSheetCategory = (cat: string) =>
+    applySheetFilter(
+      sheetFilter.categorias.includes(cat)
+        ? sheetFilter.categorias.filter((c) => c !== cat)
+        : [...sheetFilter.categorias, cat],
+      sheetFilter.edad
+    );
 
   const handleDownloadAttendancePdf = async () => {
     if (!selectedTraining || typeof trainingService.downloadAttendancePdf !== 'function') return;
     setDownloadingPdf(true);
     try {
-      const catsParam =
-        selectedSheetCategories.length > 0 ? selectedSheetCategories.join(',') : undefined;
-      const ageParam = selectedSheetAge ? Number(selectedSheetAge) : undefined;
       await trainingService.downloadAttendancePdf(selectedTraining.id, {
-        categorias: catsParam,
-        edad: ageParam,
+        categorias: sheetFilter.categorias.join(',') || undefined,
+        edad: sheetFilter.edad ? Number(sheetFilter.edad) : undefined,
       });
       toast.success('Planilla PDF de asistencia descargada.');
     } catch {
@@ -331,9 +300,12 @@ export default function TrainingsPage() {
     }
   };
 
-  // Permite abrir directamente el llamado a lista si llega ?attendance=<id> desde el panel del entrenador
+  // Permite abrir directamente el llamado a lista si llega ?attendance=<id> desde el panel del entrenador. Una sola vez:
+  // al cerrar o eliminar una sesión la lista cambia y volvía a abrirse
+  const openedFromLink = useRef(false);
   useEffect(() => {
-    if (loading || trainings.length === 0 || showAttendance) return;
+    if (loading || trainings.length === 0 || openedFromLink.current) return;
+    openedFromLink.current = true;
     const targetId = Number(new URLSearchParams(window.location.search).get('attendance'));
     if (targetId > 0) {
       const target = trainings.find((t) => t.id === targetId);
@@ -418,55 +390,39 @@ export default function TrainingsPage() {
     }
   };
 
-  const saveMemberAttendance = async (
-    member: AttendanceMember,
-    nextEstado: AttendanceStatus,
-    customComment?: string
-  ) => {
-    if (!selectedTraining || selectedTraining.estado === 'CERRADO') return;
+  const noteOf = (member: AttendanceMember) => noteDrafts[member.id] ?? member.observaciones ?? '';
 
-    const commentToSave =
-      customComment !== undefined ? customComment : (noteDrafts[member.id] ?? member.observaciones ?? '');
-    const previousList = attendanceList;
-    const asistioEfectivo = nextEstado === 'PRESENTE' || nextEstado === 'TARDE';
+  const handleMark = async (member: AttendanceMember, estado: AttendanceStatus) => {
+    setNoteErrors((prev) => ({ ...prev, [member.id]: false }));
+    const reason = await markAttendance(member, estado, noteOf(member));
+    if (reason) toast.error(reason, { id: ATTENDANCE_ERROR_TOAST });
+    return !reason;
+  };
 
-    // Actualización optimista inmediata para que la interfaz responda sin bloqueo por latencia
-    setAttendanceList((prev) =>
-      prev.map((m) =>
-        m.id === member.id
-          ? {
-              ...m,
-              estado: nextEstado,
-              asistio: asistioEfectivo,
-              observaciones: commentToSave.trim() || null,
-            }
-          : m
-      )
-    );
-    setSavingMemberIds((prev) => ({ ...prev, [member.id]: true }));
-
-    try {
-      await trainingService.markAttendance(
-        selectedTraining.id,
-        member.id,
-        nextEstado,
-        commentToSave
-      );
-    } catch (err: any) {
-      setAttendanceList(previousList);
-      toast.error(err.response?.data?.message || 'No se pudo guardar la asistencia.');
-    } finally {
-      setSavingMemberIds((prev) => ({ ...prev, [member.id]: false }));
+  // Una nota no marca la asistencia: de ella depende cuánto se cobra, así que la marca la elige quien pasa lista
+  const handleSaveNote = async (e: React.FormEvent, member: AttendanceMember) => {
+    e.preventDefault();
+    if (!member.estado) {
+      setNoteErrors((prev) => ({ ...prev, [member.id]: true }));
+      return;
     }
+    if (await handleMark(member, member.estado)) toast.success('Comentario guardado.');
   };
 
   const handleMarkRemainingPresent = async () => {
-    if (!selectedTraining || selectedTraining.estado === 'CERRADO') return;
     const unmarked = attendanceList.filter((m) => !m.estado);
-    if (unmarked.length === 0) return;
-
-    await Promise.all(unmarked.map((m) => saveMemberAttendance(m, 'PRESENTE')));
-    toast.success(`${unmarked.length} deportista(s) marcados como Presente.`);
+    setNoteErrors({});
+    const reasons = await Promise.all(unmarked.map((m) => markAttendance(m, 'PRESENTE', noteOf(m))));
+    const failed = reasons.filter(Boolean).length;
+    const marked = unmarked.length - failed;
+    if (marked > 0) {
+      toast.success(marked === 1 ? '1 deportista marcado como Presente.' : `${marked} deportistas marcados como Presente.`);
+    }
+    if (failed > 0) {
+      toast.error(`No se guardó la asistencia de ${failed === 1 ? '1 deportista' : `${failed} deportistas`}. Intenta de nuevo.`, {
+        id: ATTENDANCE_ERROR_TOAST,
+      });
+    }
   };
 
   const handleCloseTraining = (training: Training) => {
@@ -1125,29 +1081,30 @@ export default function TrainingsPage() {
             {/* Filtro multi-categoría (ej. MENORES, TRANSICION, MAYORES) y edad para la planilla */}
             <div className="py-2.5 border-b border-slate-800 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span
+                  id={sheetFilterLabelId}
+                  className="text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+                >
                   Filtrar planilla por categorías (puedes elegir una o varias):
                 </span>
                 <div className="flex items-center gap-2">
                   <select
                     aria-label="Filtrar planilla por edad exacta"
-                    value={selectedSheetAge}
-                    onChange={(e) =>
-                      void applyAttendanceSheetFilter(selectedSheetCategories, e.target.value)
-                    }
+                    value={sheetFilter.edad}
+                    onChange={(e) => applySheetFilter(sheetFilter.categorias, e.target.value)}
                     className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200"
                   >
                     <option value="">Todas las edades</option>
-                    {[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map((age) => (
+                    {sheetAges.map((age) => (
                       <option key={age} value={String(age)}>
                         {age} años
                       </option>
                     ))}
                   </select>
-                  {(selectedSheetCategories.length > 0 || selectedSheetAge) && (
+                  {isSheetFiltered && (
                     <button
                       type="button"
-                      onClick={() => void applyAttendanceSheetFilter([], '')}
+                      onClick={() => applySheetFilter([], '')}
                       className="text-xs text-blue-400 hover:text-blue-300 font-semibold"
                     >
                       Ver planilla completa
@@ -1155,13 +1112,14 @@ export default function TrainingsPage() {
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div role="group" aria-labelledby={sheetFilterLabelId} className="flex flex-wrap gap-1.5">
                 {ALL_SPORT_CATEGORIES.map((cat) => {
-                  const active = selectedSheetCategories.includes(cat);
+                  const active = sheetFilter.categorias.includes(cat);
                   return (
                     <button
                       key={cat}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleSheetCategory(cat)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                         active
@@ -1225,9 +1183,29 @@ export default function TrainingsPage() {
                     />
                   ))}
                 </div>
+              ) : attendanceFailed ? (
+                <div role="alert" className="text-center text-rose-300 py-8 text-sm space-y-3">
+                  <p className="flex items-center justify-center gap-1.5">
+                    <AlertTriangle size={16} aria-hidden="true" className="shrink-0" />
+                    No fue posible cargar la lista de asistencia.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isSheetFiltered
+                        ? applySheetFilter(sheetFilter.categorias, sheetFilter.edad)
+                        : void loadSheet(selectedTraining)
+                    }
+                    className="underline font-semibold hover:text-rose-200"
+                  >
+                    Reintentar
+                  </button>
+                </div>
               ) : attendanceList.length === 0 ? (
                 <p className="text-center text-slate-400 py-8 text-sm">
-                  No hay deportistas activos registrados en el club.
+                  {isSheetFiltered
+                    ? 'Ningún deportista activo cumple con esos filtros.'
+                    : 'No hay deportistas activos registrados en el club.'}
                 </p>
               ) : (
                 attendanceList.map((member) => {
@@ -1235,6 +1213,8 @@ export default function TrainingsPage() {
                   const isSaving = !!savingMemberIds[member.id];
                   const isNoteOpen = !!openNotes[member.id];
                   const fullName = `${member.nombre} ${member.apellido}`;
+                  const noteErrorId = `attendance-note-error-${member.id}`;
+                  const hasNoteError = !!noteErrors[member.id];
 
                   return (
                     <div
@@ -1269,7 +1249,7 @@ export default function TrainingsPage() {
                                 disabled={isClosed}
                                 aria-pressed={isActive}
                                 aria-label={`Marcar ${opt.label} a ${fullName}`}
-                                onClick={() => saveMemberAttendance(member, opt.value)}
+                                onClick={() => void handleMark(member, opt.value)}
                                 className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                                   isActive
                                     ? opt.activeClass
@@ -1290,6 +1270,7 @@ export default function TrainingsPage() {
                                 [member.id]: !prev[member.id],
                               }))
                             }
+                            aria-expanded={isNoteOpen}
                             aria-label={`Comentario opcional para ${fullName}`}
                             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                               isNoteOpen || member.observaciones
@@ -1304,50 +1285,44 @@ export default function TrainingsPage() {
                       </div>
 
                       {isNoteOpen && (
-                        <div className="flex items-center gap-2 pt-1">
-                          <input
-                            type="text"
-                            disabled={isClosed}
-                            value={noteDrafts[member.id] ?? ''}
-                            onChange={(e) =>
-                              setNoteDrafts((prev) => ({
-                                ...prev,
-                                [member.id]: e.target.value,
-                              }))
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                void saveMemberAttendance(
-                                  member,
-                                  member.estado ?? 'PRESENTE',
-                                  noteDrafts[member.id] ?? ''
-                                );
-                                toast.success('Comentario guardado.');
+                        <form onSubmit={(e) => void handleSaveNote(e, member)} className="pt-1">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              disabled={isClosed}
+                              value={noteDrafts[member.id] ?? ''}
+                              onChange={(e) =>
+                                setNoteDrafts((prev) => ({
+                                  ...prev,
+                                  [member.id]: e.target.value,
+                                }))
                               }
-                            }}
-                            placeholder="Comentario opcional (ej. excusa médica, llegó 10 min tarde)..."
-                            aria-label={`Texto de comentario para ${fullName}`}
-                            maxLength={300}
-                            className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-blue-500"
-                          />
-                          {!isClosed && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void saveMemberAttendance(
-                                  member,
-                                  member.estado ?? 'PRESENTE',
-                                  noteDrafts[member.id] ?? ''
-                                );
-                                toast.success('Comentario guardado.');
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors"
-                            >
-                              Guardar nota
-                            </button>
-                          )}
-                        </div>
+                              placeholder="Comentario opcional (ej. excusa médica, llegó 10 min tarde)..."
+                              aria-label={`Texto de comentario para ${fullName}`}
+                              aria-describedby={hasNoteError ? noteErrorId : undefined}
+                              maxLength={300}
+                              className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-blue-500"
+                            />
+                            {!isClosed && (
+                              <button
+                                type="submit"
+                                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors"
+                              >
+                                Guardar nota
+                              </button>
+                            )}
+                          </div>
+                          <div aria-live="polite">
+                            <FieldError
+                              id={noteErrorId}
+                              message={
+                                hasNoteError
+                                  ? 'Marca primero Presente, Ausente, Tarde o Excusa: la nota se guarda con la marca.'
+                                  : undefined
+                              }
+                            />
+                          </div>
+                        </form>
                       )}
                     </div>
                   );
