@@ -29,6 +29,7 @@ export interface UpdateUserDto {
   tipoDocumento?: DocumentType | string;
   numeroDocumento?: string | null;
   sedeId?: number | null;
+  /** Sin enviar conserva la que tiene; vacía la deja automática (por edad en CLUB, PRINCIPIANTE en ESCUELA). */
   categoria?: string | null;
   preferenciaTema?: string;
   fechaNacimiento?: string | null;

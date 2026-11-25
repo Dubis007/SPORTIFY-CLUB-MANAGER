@@ -86,8 +86,12 @@ public class UserService : IUserService
         var modalidad = sedeElegida is not null
             ? SportifyCategoryRules.ResolveModalityFromSede(sedeElegida.Id, sedeElegida.Nombre)
             : SportifyCategoryRules.ModalidadEscuela;
-        var categoria = SportifyCategoryRules.ValidateAndResolveCategory(modalidad, dto.Categoria, fechaNacimiento);
-        var asignadaManualmente = !string.IsNullOrWhiteSpace(dto.Categoria);
+        // La categoría es de los deportistas: una cuenta del personal no lleva
+        var esDeportista = rol == MemberRole;
+        var categoria = esDeportista
+            ? SportifyCategoryRules.ValidateAndResolveCategory(modalidad, dto.Categoria, fechaNacimiento)
+            : null;
+        var asignadaManualmente = esDeportista && !string.IsNullOrWhiteSpace(dto.Categoria);
 
         var usuario = new Usuario
         {
@@ -155,6 +159,7 @@ public class UserService : IUserService
             usuario.PreferenciaTema = SportifyCategoryRules.NormalizeThemePreference(dto.PreferenciaTema);
         }
 
+        var modalidadAnterior = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
         if (dto.SedeId.HasValue && dto.SedeId != usuario.SedeId)
         {
             // La sede nueva se valida y se cuelga completa: la modalidad se calcula con su nombre, no con el de la anterior
@@ -168,14 +173,22 @@ public class UserService : IUserService
             usuario.FechaNacimiento = SportifyCategoryRules.ValidateBirthDate(fecha);
 
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
-        if (!string.IsNullOrWhiteSpace(dto.Categoria))
+        if (rol is null ? IsStaff(usuario) : rol != MemberRole)
+        {
+            usuario.Categoria = null;
+            usuario.CategoriaAsignadaManualmente = false;
+        }
+        else if (!string.IsNullOrWhiteSpace(dto.Categoria))
         {
             usuario.Categoria = SportifyCategoryRules.ValidateAndResolveCategory(modalidad, dto.Categoria, usuario.FechaNacimiento);
             usuario.CategoriaAsignadaManualmente = true;
         }
-        else if (!usuario.CategoriaAsignadaManualmente && modalidad == SportifyCategoryRules.ModalidadClub)
+        else if (dto.Categoria is not null // Vacía: automática
+            || modalidad != modalidadAnterior // La de la otra modalidad ya no sirve
+            || (!usuario.CategoriaAsignadaManualmente && modalidad == SportifyCategoryRules.ModalidadClub))
         {
-            usuario.Categoria = SportifyCategoryRules.ResolveClubCategoryByBirthDate(usuario.FechaNacimiento);
+            usuario.Categoria = SportifyCategoryRules.ValidateAndResolveCategory(modalidad, null, usuario.FechaNacimiento);
+            usuario.CategoriaAsignadaManualmente = false;
         }
 
         usuario.ActualizadoEn = ColombiaClock.Now;
@@ -393,6 +406,8 @@ public class UserService : IUserService
         return rol;
     }
 
+    private static bool IsStaff(Usuario usuario) => StaffRoles.Any(rol => HasRole(usuario, rol));
+
     private static bool HasRole(Usuario usuario, string rol) =>
         usuario.UsuarioRoles?.Any(ur => string.Equals(ur.Rol?.Nombre, rol, StringComparison.OrdinalIgnoreCase)) == true;
 
@@ -417,10 +432,7 @@ public class UserService : IUserService
     /// </summary>
     private static void EnsureIsAthlete(Usuario usuario)
     {
-        var tieneRolDePersonal = usuario.UsuarioRoles?.Any(ur =>
-            ur.Rol?.Nombre is { } nombre && StaffRoles.Contains(nombre, StringComparer.OrdinalIgnoreCase)) == true;
-
-        if (tieneRolDePersonal)
+        if (IsStaff(usuario))
         {
             throw new InvalidOperationException(
                 "La modalidad y la categoría deportiva solo se asignan a deportistas (rol MIEMBRO).");
@@ -435,11 +447,11 @@ public class UserService : IUserService
     {
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
         var edad = SportifyCategoryRules.CalculateAge(u.FechaNacimiento);
-        var categoria = !string.IsNullOrWhiteSpace(u.Categoria)
-            ? u.Categoria
-            : (modalidad == SportifyCategoryRules.ModalidadClub
-                ? SportifyCategoryRules.ResolveClubCategoryByBirthDate(u.FechaNacimiento)
-                : "PRINCIPIANTE");
+        var categoria = IsStaff(u)
+            ? null
+            : !string.IsNullOrWhiteSpace(u.Categoria)
+                ? u.Categoria
+                : SportifyCategoryRules.ValidateAndResolveCategory(modalidad, null, u.FechaNacimiento);
 
         var (numDoc, esProv) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(u.NumeroDocumento, u.Id);
 

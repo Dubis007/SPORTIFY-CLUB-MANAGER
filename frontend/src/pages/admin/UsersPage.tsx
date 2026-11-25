@@ -43,7 +43,8 @@ import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const ESCUELA_CATEGORIES = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO'];
 const CLUB_CATEGORIES = ['PRECLUB', 'MENORES', 'TRANSICION', 'PREJUVENIL', 'JUVENIL', 'MAYORES'];
-const ALL_CATEGORIES = [...ESCUELA_CATEGORIES, ...CLUB_CATEGORIES];
+/** En CLUB la categoría sale de la edad, salvo que se elija una. */
+const AUTOMATIC_CATEGORY = '';
 const EXACT_AGES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 export default function UsersPage() {
@@ -110,6 +111,7 @@ export default function UsersPage() {
 
   const closeCategoryDialog = () => categoryDialogRef.current?.close();
 
+  const [initialCategory, setInitialCategory] = useState('');
   const [formData, setFormData] = useState({
     nombre: '',
     apellido: '',
@@ -123,9 +125,25 @@ export default function UsersPage() {
     fechaNacimiento: '' as string,
   });
 
+  // Misma regla que SportifyCategoryRules.ResolveModalityFromSede: el nombre de la sede y, si no lo dice, la 2 es CLUB
+  const isClubSede = (sedeId: string) => {
+    const nombre = (locationsMap.get(Number(sedeId)) ?? '').toUpperCase();
+    if (nombre.includes('CLUB')) return true;
+    if (nombre.includes('ESCUELA')) return false;
+    return sedeId === '2';
+  };
+
+  const defaultCategory = (sedeId: string) => (isClubSede(sedeId) ? AUTOMATIC_CATEGORY : 'PRINCIPIANTE');
+
   const handleOpenModal = (user?: User) => {
     if (user) {
+      const sedeId = user.sedeId ? String(user.sedeId) : '1';
+      const categoria =
+        user.categoria && (user.categoriaAsignadaManualmente || !isClubSede(sedeId))
+          ? user.categoria
+          : defaultCategory(sedeId);
       setEditingUser(user);
+      setInitialCategory(categoria);
       setFormData({
         nombre: user.nombre,
         apellido: user.apellido,
@@ -134,8 +152,8 @@ export default function UsersPage() {
         tipoDocumento: user.tipoDocumento === 'TI' ? 'TI' : 'CC',
         numeroDocumento: user.numeroDocumento || '',
         rolNombre: user.rol,
-        sedeId: user.sedeId ? String(user.sedeId) : '1',
-        categoria: user.categoria || (user.sedeId === 2 ? 'MENORES' : 'PRINCIPIANTE'),
+        sedeId,
+        categoria,
         fechaNacimiento: user.fechaNacimiento ? user.fechaNacimiento.slice(0, 10) : '',
       });
     } else {
@@ -244,6 +262,7 @@ export default function UsersPage() {
     let success = false;
     const parsedSedeId = formData.sedeId ? Number(formData.sedeId) : null;
     const parsedBirthDate = formData.fechaNacimiento || null;
+    const isAthlete = formData.rolNombre === UserRole.MIEMBRO;
 
     if (editingUser) {
       const updateDto: UpdateUserDto = {
@@ -254,7 +273,11 @@ export default function UsersPage() {
         numeroDocumento: formData.numeroDocumento.trim() || undefined,
         rolNombre: formData.rolNombre,
         sedeId: parsedSedeId,
-        categoria: formData.categoria || undefined,
+        // Solo si se cambió: enviar la misma la dejaba como asignada a mano y ya no seguía la edad
+        categoria:
+          isAthlete && (formData.categoria !== initialCategory || parsedSedeId !== editingUser.sedeId)
+            ? formData.categoria
+            : undefined,
         fechaNacimiento: parsedBirthDate,
       };
       success = await updateUser(editingUser.id, updateDto);
@@ -268,7 +291,7 @@ export default function UsersPage() {
         numeroDocumento: formData.numeroDocumento.trim() || undefined,
         rolNombre: formData.rolNombre,
         sedeId: parsedSedeId,
-        categoria: formData.categoria || undefined,
+        categoria: (isAthlete && formData.categoria) || undefined,
         fechaNacimiento: parsedBirthDate,
       };
       success = await createUser(createDto);
@@ -1046,7 +1069,7 @@ export default function UsersPage() {
                       setFormData({
                         ...formData,
                         sedeId: e.target.value,
-                        categoria: e.target.value === '2' ? 'MENORES' : 'PRINCIPIANTE',
+                        categoria: defaultCategory(e.target.value),
                       })
                     }
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
@@ -1069,23 +1092,35 @@ export default function UsersPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="user-form-categoria" className="block text-xs font-semibold text-slate-300 mb-1">
-                    Categoría Deportiva
-                  </label>
-                  <select
-                    id="user-form-categoria"
-                    value={formData.categoria}
-                    onChange={(e) => setFormData({ ...formData, categoria: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
-                  >
-                    {ALL_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* La categoría es de los deportistas; en CLUB sale de la edad si no se elige una */}
+                {formData.rolNombre === UserRole.MIEMBRO && (
+                  <div>
+                    <label htmlFor="user-form-categoria" className="block text-xs font-semibold text-slate-300 mb-1">
+                      Categoría Deportiva
+                    </label>
+                    <select
+                      id="user-form-categoria"
+                      value={formData.categoria}
+                      aria-describedby={isClubSede(formData.sedeId) ? 'user-form-categoria-hint' : undefined}
+                      onChange={(e) => setFormData({ ...formData, categoria: e.target.value })}
+                      className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
+                    >
+                      {isClubSede(formData.sedeId) && (
+                        <option value={AUTOMATIC_CATEGORY}>Según la edad (automática)</option>
+                      )}
+                      {(isClubSede(formData.sedeId) ? CLUB_CATEGORIES : ESCUELA_CATEGORIES).map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                    {isClubSede(formData.sedeId) && (
+                      <p id="user-form-categoria-hint" className="mt-1 text-[11px] text-slate-400">
+                        Se calcula con la fecha de nacimiento; sin ella queda en MAYORES.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="user-form-fecha-nacimiento" className="block text-xs font-semibold text-slate-300 mb-1">

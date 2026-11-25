@@ -124,6 +124,24 @@ public class CarnetQrTokenGeneratorTests
     }
 
     [Fact]
+    public async Task PersonalConCategoriaGuardadaDeAntes_ElCarnetNoLaMuestraNiDependeDeElla()
+    {
+        var sofia = Titular(u => u.UsuarioRoles = [new UsuarioRol { Rol = new Rol { Nombre = "ENTRENADOR" } }]);
+        sofia.CarnetQrHuella = VirtualCarnetService.FingerprintOf(sofia);
+        sofia.Categoria = null;
+
+        var verificacion = await Service().VerifyByQrTokenAsync("token-vigente");
+        Assert.NotNull(verificacion);
+
+        sofia.Categoria = "MENORES";
+        var carnet = await Service().GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "ENTRENADOR");
+
+        Assert.Equal("token-vigente", carnet!.QrToken);
+        Assert.Null(carnet.Categoria);
+        Assert.Null((await Service().VerifyByQrTokenAsync("token-vigente"))!.Categoria);
+    }
+
+    [Fact]
     public async Task UnCodigoAnteriorSinHuella_NoSirveYSeReemplaza()
     {
         Titular(u => u.CarnetQrHuella = null);

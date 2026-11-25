@@ -26,6 +26,7 @@ public class UpdateUserDto
 
     public int? SedeId { get; set; }
 
+    /// <summary>Nula conserva la que tiene; vacía la deja automática (por edad en CLUB, PRINCIPIANTE en ESCUELA).</summary>
     public string? Categoria { get; set; }
 
     public string? PreferenciaTema { get; set; }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import UsersPage from './UsersPage';
 import { userService } from '../../services/users/userService';
 import { locationService } from '../../services/api/locationService';
@@ -172,6 +172,105 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
     await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
     expect(userService.assignCategory).toHaveBeenCalledWith(4, 'TRANSICION', 2);
     expect(toast.success).toHaveBeenCalledWith('Categoría actualizada a TRANSICION.');
+  });
+
+  describe('categoría en el formulario', () => {
+    const hugo = {
+      ...sampleUsers[0],
+      id: 8,
+      nombre: 'Hugo',
+      apellido: 'Herrera',
+      correo: 'hugo@sportify.com',
+      roles: ['MIEMBRO'],
+      rol: UserRole.MIEMBRO,
+      sedeId: 2,
+      sedeNombre: 'CLUB',
+      categoria: 'MENORES',
+      fechaNacimiento: '2013-08-08T00:00:00',
+    };
+
+    const abrir = async (user?: typeof hugo & { categoriaAsignadaManualmente?: boolean }) => {
+      vi.mocked(userService.getAllUsers).mockResolvedValue(user ? [user as never] : []);
+      vi.mocked(userService.createUser).mockResolvedValue(hugo as never);
+      vi.mocked(userService.updateUser).mockResolvedValue(hugo as never);
+      vi.mocked(locationService.getAll).mockResolvedValue([
+        { id: 1, nombre: 'ESCUELA' },
+        { id: 2, nombre: 'CLUB' },
+      ] as never);
+      render(<UsersPage />);
+      if (user) {
+        fireEvent.click(await screen.findByRole('button', { name: 'Editar usuario Hugo Herrera' }));
+      } else {
+        await waitFor(() => expect(locationService.getAll).toHaveBeenCalled());
+        fireEvent.click(screen.getByRole('button', { name: 'Nuevo Usuario' }));
+        // El filtro de modalidad también tiene una opción CLUB
+        await within(document.getElementById('user-form-sede')!).findByRole('option', { name: 'CLUB' });
+      }
+    };
+
+    const escribir = (id: string, value: string) =>
+      fireEvent.change(document.getElementById(id)!, { target: { value } });
+    const opciones = () =>
+      Array.from(screen.getByLabelText<HTMLSelectElement>('Categoría Deportiva').options, (o) => o.text);
+
+    it('en CLUB queda según la edad si no se elige una, y solo ofrece las de esa modalidad', async () => {
+      await abrir();
+      escribir('user-form-nombre', 'Hugo');
+      escribir('user-form-apellido', 'Herrera');
+      escribir('user-form-email', 'hugo@sportify.com');
+      escribir('user-form-password', 'Club2026!');
+      expect(opciones()).toEqual(['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO']);
+
+      escribir('user-form-sede', '2');
+      expect(opciones()).toEqual([
+        'Según la edad (automática)',
+        'PRECLUB',
+        'MENORES',
+        'TRANSICION',
+        'PREJUVENIL',
+        'JUVENIL',
+        'MAYORES',
+      ]);
+      expect(screen.getByLabelText('Categoría Deportiva')).toHaveAccessibleDescription(/fecha de nacimiento/);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Crear Usuario' }));
+      await waitFor(() => expect(userService.createUser).toHaveBeenCalled());
+      expect(vi.mocked(userService.createUser).mock.calls[0][0]).toMatchObject({ sedeId: 2, categoria: undefined });
+    });
+
+    it('una cuenta del personal no lleva categoría', async () => {
+      await abrir();
+      escribir('user-form-nombre', 'Sofía');
+      escribir('user-form-apellido', 'Suárez');
+      escribir('user-form-email', 'sofia@sportify.com');
+      escribir('user-form-password', 'Club2026!');
+      escribir('user-form-rol', UserRole.ENTRENADOR);
+
+      expect(screen.queryByLabelText('Categoría Deportiva')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Crear Usuario' }));
+      await waitFor(() => expect(userService.createUser).toHaveBeenCalled());
+      expect(vi.mocked(userService.createUser).mock.calls[0][0].categoria).toBeUndefined();
+    });
+
+    it('al editar otro dato no envía la categoría, para no dejarla como asignada a mano', async () => {
+      await abrir(hugo);
+      expect(screen.getByLabelText('Categoría Deportiva')).toHaveValue('');
+
+      escribir('user-form-apellido', 'Herrera Díaz');
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar Cambios' }));
+      await waitFor(() => expect(userService.updateUser).toHaveBeenCalled());
+      expect(vi.mocked(userService.updateUser).mock.calls[0][1].categoria).toBeUndefined();
+    });
+
+    it('una asignada a mano se puede volver a dejar según la edad', async () => {
+      await abrir({ ...hugo, categoriaAsignadaManualmente: true });
+      expect(screen.getByLabelText('Categoría Deportiva')).toHaveValue('MENORES');
+
+      escribir('user-form-categoria', '');
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar Cambios' }));
+      await waitFor(() => expect(userService.updateUser).toHaveBeenCalled());
+      expect(vi.mocked(userService.updateUser).mock.calls[0][1].categoria).toBe('');
+    });
   });
 
   it('anuncia la promoción a CLUB con un texto que vale para cualquier deportista', async () => {

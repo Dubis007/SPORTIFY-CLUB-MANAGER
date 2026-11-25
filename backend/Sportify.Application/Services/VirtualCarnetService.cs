@@ -88,7 +88,7 @@ public class VirtualCarnetService : IVirtualCarnetService
             NombreCompleto = $"{user.Nombre} {user.Apellido}".Trim(),
             Rol = primaryRole,
             Modalidad = modalidad,
-            Categoria = user.Categoria,
+            Categoria = CategoryOf(user, primaryRole),
             EstadoCarnet = estado,
             AptoBeneficiosComerciales = estado == "ACTIVO",
             TieneFoto = tieneFoto,
@@ -168,12 +168,19 @@ public class VirtualCarnetService : IVirtualCarnetService
         return user is not null && user.CarnetQrHuella == FingerprintOf(user) ? user : null;
     }
 
-    public static string FingerprintOf(Usuario u) => CarnetQrTokenGenerator.Fingerprint(
-        $"{u.Nombre} {u.Apellido}".Trim(),
-        ResolvePrimaryRole(u),
-        SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre),
-        u.Categoria,
-        u.FotoCarnetRuta);
+    public static string FingerprintOf(Usuario u)
+    {
+        var rol = ResolvePrimaryRole(u);
+        return CarnetQrTokenGenerator.Fingerprint(
+            $"{u.Nombre} {u.Apellido}".Trim(),
+            rol,
+            SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre),
+            CategoryOf(u, rol),
+            u.FotoCarnetRuta);
+    }
+
+    /// <summary>El carnet del personal no lleva categoría deportiva, aunque la cuenta la tenga guardada de antes.</summary>
+    private static string? CategoryOf(Usuario u, string primaryRole) => primaryRole == "MIEMBRO" ? u.Categoria : null;
 
     private static string ResolvePrimaryRole(Usuario u) =>
         u.UsuarioRoles?
@@ -200,7 +207,7 @@ public class VirtualCarnetService : IVirtualCarnetService
             NombreCompleto = $"{user.Nombre} {user.Apellido}".Trim(),
             Rol = primaryRole,
             Modalidad = modalidad,
-            Categoria = user.Categoria,
+            Categoria = CategoryOf(user, primaryRole),
             EstadoCarnet = estado,
             MotivoEstado = motivo,
             AutorizadoEntrenarEnMora = user.AutorizadoEntrenarEnMora,

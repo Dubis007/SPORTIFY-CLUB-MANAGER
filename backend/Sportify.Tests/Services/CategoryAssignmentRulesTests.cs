@@ -3,6 +3,7 @@ using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Time;
 
 namespace Sportify.Tests.Services;
 
@@ -28,6 +29,131 @@ public class CategoryAssignmentRulesTests
         repo.Setup(r => r.GetSedeByIdAsync(1)).ReturnsAsync(Escuela);
         repo.Setup(r => r.GetSedeByIdAsync(2)).ReturnsAsync(Club);
         return repo;
+    }
+
+    private static async Task<UserDto> CrearAsync(string rol, int sedeId, DateTime? nacimiento, string? categoria = null)
+    {
+        var repo = new Mock<IUserRepository>();
+        repo.Setup(r => r.GetSedeByIdAsync(1)).ReturnsAsync(Escuela);
+        repo.Setup(r => r.GetSedeByIdAsync(2)).ReturnsAsync(Club);
+        repo.Setup(r => r.CreateAsync(It.IsAny<Usuario>(), It.IsAny<string>()))
+            .Callback((Usuario u, string r) =>
+            {
+                u.UsuarioRoles = [new UsuarioRol { Rol = new Rol { Nombre = r } }];
+                u.Sede = u.SedeId == 2 ? Club : Escuela;
+            })
+            .ReturnsAsync((Usuario u, string _) => u);
+
+        return await new UserService(repo.Object).CreateAsync(new CreateUserDto
+        {
+            Nombre = "Nueva",
+            Apellido = "Cuenta",
+            Correo = "nueva@sportify.com",
+            Contrasena = "Password2026!",
+            RolNombre = rol,
+            SedeId = sedeId,
+            Categoria = categoria,
+            FechaNacimiento = nacimiento
+        });
+    }
+
+    [Fact]
+    public async Task CreateAsync_SinCategoria_LaDeClubSaleDeLaEdadYLaDeEscuelaEsPrincipiante()
+    {
+        var de13 = await CrearAsync("MIEMBRO", sedeId: 2, ColombiaClock.Today.AddYears(-13));
+        var de26 = await CrearAsync("MIEMBRO", sedeId: 2, ColombiaClock.Today.AddYears(-26));
+        var deEscuela = await CrearAsync("MIEMBRO", sedeId: 1, ColombiaClock.Today.AddYears(-13));
+        var elegida = await CrearAsync("MIEMBRO", sedeId: 2, ColombiaClock.Today.AddYears(-9), "TRANSICION");
+
+        Assert.Equal(("TRANSICION", false), (de13.Categoria, de13.CategoriaAsignadaManualmente));
+        Assert.Equal(("MAYORES", false), (de26.Categoria, de26.CategoriaAsignadaManualmente));
+        Assert.Equal(("PRINCIPIANTE", false), (deEscuela.Categoria, deEscuela.CategoriaAsignadaManualmente));
+        Assert.Equal(("TRANSICION", true), (elegida.Categoria, elegida.CategoriaAsignadaManualmente));
+    }
+
+    [Theory]
+    [InlineData("ADMIN")]
+    [InlineData("CONTADOR")]
+    [InlineData("ENTRENADOR")]
+    public async Task CreateAsync_PersonalDelClub_NoLlevaCategoria(string rol)
+    {
+        var cuenta = await CrearAsync(rol, sedeId: 2, ColombiaClock.Today.AddYears(-30), "MENORES");
+
+        Assert.Null(cuenta.Categoria);
+        Assert.False(cuenta.CategoriaAsignadaManualmente);
+        Assert.Equal("CLUB", cuenta.Modalidad);
+    }
+
+    private static UpdateUserDto Edicion(string? categoria = null, int? sedeId = null, string? rol = null) => new()
+    {
+        Nombre = "Usuario",
+        Apellido = "Editado",
+        Correo = "usuario@sportify.com",
+        Categoria = categoria,
+        SedeId = sedeId,
+        RolNombre = rol
+    };
+
+    private static Usuario Deportista(Sede sede, string categoria, bool manual)
+    {
+        var usuario = BuildUser(4, "MIEMBRO", sede);
+        usuario.Correo = "usuario@sportify.com";
+        usuario.Categoria = categoria;
+        usuario.CategoriaAsignadaManualmente = manual;
+        usuario.FechaNacimiento = ColombiaClock.Today.AddYears(-13); // TRANSICION en CLUB
+        return usuario;
+    }
+
+    [Theory]
+    // Sin tocar la categoría: la asignada a mano se conserva y la automática se recalcula
+    [InlineData("MAYORES", true, null, "MAYORES", true)]
+    [InlineData("MENORES", false, null, "TRANSICION", false)]
+    // Vacía: vuelve a ser automática, que es como se corrigen las cuentas que quedaron en MENORES
+    [InlineData("MENORES", true, "", "TRANSICION", false)]
+    [InlineData("MENORES", false, "JUVENIL", "JUVENIL", true)]
+    public async Task UpdateAsync_EnClub_RespetaLaManualYRecalculaLaAutomatica(
+        string guardada, bool manual, string? enviada, string esperada, bool quedaManual)
+    {
+        var usuario = Deportista(Club, guardada, manual);
+
+        await new UserService(BuildRepo(usuario).Object).UpdateAsync(4, Edicion(enviada));
+
+        Assert.Equal((esperada, quedaManual), (usuario.Categoria, usuario.CategoriaAsignadaManualmente));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AlCambiarDeModalidad_NoConservaLaCategoriaDeLaOtra()
+    {
+        var haciaClub = Deportista(Escuela, "INTERMEDIO", manual: true);
+        await new UserService(BuildRepo(haciaClub).Object).UpdateAsync(4, Edicion(sedeId: 2));
+
+        var haciaEscuela = Deportista(Club, "JUVENIL", manual: true);
+        await new UserService(BuildRepo(haciaEscuela).Object).UpdateAsync(4, Edicion(sedeId: 1));
+
+        Assert.Equal(("TRANSICION", false), (haciaClub.Categoria, haciaClub.CategoriaAsignadaManualmente));
+        Assert.Equal(("PRINCIPIANTE", false), (haciaEscuela.Categoria, haciaEscuela.CategoriaAsignadaManualmente));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AlPasarAlPersonal_RetiraLaCategoria_YAlVolverLaCalcula()
+    {
+        var usuario = Deportista(Club, "TRANSICION", manual: true);
+        var service = new UserService(BuildRepo(usuario).Object);
+
+        await service.UpdateAsync(4, Edicion(rol: "ENTRENADOR"));
+        Assert.Null(usuario.Categoria);
+
+        await service.UpdateAsync(4, Edicion(rol: "MIEMBRO"));
+        Assert.Equal("TRANSICION", usuario.Categoria);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_PersonalConCategoriaGuardadaDeAntes_NoLaMuestra()
+    {
+        var entrenadora = BuildUser(6, "ENTRENADOR", Club);
+        entrenadora.Categoria = "MENORES";
+
+        Assert.Null((await new UserService(BuildRepo(entrenadora).Object).GetByIdAsync(6))!.Categoria);
     }
 
     [Theory]
