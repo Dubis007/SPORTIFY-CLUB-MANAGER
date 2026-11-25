@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
@@ -5,6 +6,8 @@ using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
 using Sportify.Domain.Rules;
 using Sportify.Domain.Time;
+using Sportify.Infrastructure.Persistence;
+using Sportify.Infrastructure.Repositories;
 
 namespace Sportify.Tests.Services;
 
@@ -99,6 +102,18 @@ public class DashboardServiceTests
         Assert.Equal(2, stats.AlertasAccionables.DeportistasEnMora);
         Assert.Equal(2, stats.AlertasAccionables.PagosPendientesRevision);
         Assert.Equal(7, stats.AlertasAccionables.TotalAlertas);
+    }
+
+    [Fact]
+    public void Inasistencia_SeMidePorLaFechaDelEntrenamientoYNoPorLaDelRegistro()
+    {
+        using var context = new SportifyDbContext(
+            new DbContextOptionsBuilder<SportifyDbContext>().UseMySQL("Server=localhost;Database=sin_conexion").Options);
+
+        var sql = DashboardRepository.ActiveMembersWithoutAttendanceSince(context, new DateTime(2026, 11, 4)).ToQueryString();
+
+        Assert.Contains("FechaHora", sql);
+        Assert.DoesNotContain("FechaRegistro", sql);
     }
 
     [Fact]

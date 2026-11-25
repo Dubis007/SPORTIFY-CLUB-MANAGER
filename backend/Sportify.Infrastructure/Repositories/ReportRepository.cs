@@ -84,7 +84,7 @@ public class ReportRepository : IReportRepository
         var ultimasAsistencias = await _context.Asistencias
             .Where(a => userIds.Contains(a.UsuarioId) && a.Presente)
             .GroupBy(a => a.UsuarioId)
-            .Select(g => new { UsuarioId = g.Key, Ultima = g.Max(a => a.FechaRegistro) })
+            .Select(g => new { UsuarioId = g.Key, Ultima = g.Max(a => a.Entrenamiento.FechaHora) })
             .ToDictionaryAsync(x => x.UsuarioId, x => (DateTime?)x.Ultima);
 
         return evaluaciones.Select(eval => new PerformanceReportItemDto

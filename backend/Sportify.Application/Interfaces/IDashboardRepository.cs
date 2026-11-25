@@ -7,7 +7,8 @@ public interface IDashboardRepository
 {
     Task<int> CountActiveUsersAsync();
     Task<int> CountActiveSportMembersAsync();
-    Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime sinceUtc);
+    /// <summary>Deportistas activos que no asisten a un entrenamiento desde <paramref name="desde"/>, en hora de Colombia.</summary>
+    Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime desde);
     /// <summary>Membresías de los deportistas activos, con su plan.</summary>
     Task<IReadOnlyList<Membresia>> GetActiveMembersMembershipsAsync();
     /// <summary>Liquidaciones mensuales de los deportistas activos.</summary>

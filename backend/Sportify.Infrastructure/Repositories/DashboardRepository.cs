@@ -26,13 +26,15 @@ public class DashboardRepository : IDashboardRepository
             u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"));
     }
 
-    public Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime sinceUtc)
-    {
-        return _context.Usuarios.CountAsync(u =>
+    public Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime desde) =>
+        ActiveMembersWithoutAttendanceSince(_context, desde).CountAsync();
+
+    /// <summary>Por la fecha del entrenamiento: una planilla vieja que se llena hoy no es una asistencia de hoy.</summary>
+    public static IQueryable<Usuario> ActiveMembersWithoutAttendanceSince(SportifyDbContext context, DateTime desde) =>
+        context.Usuarios.Where(u =>
             u.Activo &&
             u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO") &&
-            !u.Asistencias.Any(a => a.Presente && a.FechaRegistro >= sinceUtc));
-    }
+            !u.Asistencias.Any(a => a.Presente && a.Entrenamiento.FechaHora >= desde));
 
     public async Task<IReadOnlyList<Membresia>> GetActiveMembersMembershipsAsync()
     {
