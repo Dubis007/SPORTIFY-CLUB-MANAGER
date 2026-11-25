@@ -26,9 +26,13 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/microservice/package-lock.json
       - run: npm ci && npm run test
         working-directory: frontend
+      - run: npm ci && npm run typecheck && npm test
+        working-directory: backend/microservice
 
   publish:
     name: Publicar imágenes y Release

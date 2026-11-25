@@ -9,6 +9,7 @@
     "ms2:start": "npm --prefix backend/microservice run start:ms2",
     "ms:start": "npm --prefix backend/microservice run start:all",
     "ms:typecheck": "npm --prefix backend/microservice run typecheck",
+    "ms:test": "npm --prefix backend/microservice test",
     "api:start": "dotnet run --project backend/Sportify.Api/Sportify.Api.csproj --urls http://localhost:5000",
     "api:build": "dotnet build backend/Sportify.Api/Sportify.Api.csproj",
     "api:audit": "dotnet list backend/Sportify.slnx package --vulnerable",

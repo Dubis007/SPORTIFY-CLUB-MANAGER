@@ -1,4 +1,4 @@
-# Integración continua: construye y prueba backend y frontend en cada push y pull request
+# Integración continua: construye y prueba backend, microservicios y frontend en cada push y pull request
 name: CI
 
 on:
@@ -37,6 +37,30 @@ jobs:
           name: backend-test-results
           path: backend/TestResults
 
+  microservices:
+    name: Microservicios (Node) - tipos y pruebas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/microservice
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/microservice/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Comprobar tipos (TypeScript)
+        run: npm run typecheck
+
+      - name: Pruebas (node:test)
+        run: npm test
+
   frontend:
     name: Frontend (React) - lint, pruebas y build
     runs-on: ubuntu-latest
@@ -74,7 +98,7 @@ jobs:
   docker:
     name: Docker - validar imágenes
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [backend, microservices, frontend]
     steps:
       - uses: actions/checkout@v4
 

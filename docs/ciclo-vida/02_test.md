@@ -2,7 +2,7 @@
 
 **Objetivo:** verificar automáticamente que el sistema funciona en cada cambio y medir cuánto código cubren las pruebas.
 
-**Herramientas:** xUnit + Moq + Coverlet (backend), Vitest + Testing Library (frontend), GitHub Actions (ejecución automática).
+**Herramientas:** xUnit + Moq + Coverlet (backend), `node:test` (microservicios), Vitest + Testing Library (frontend), GitHub Actions (ejecución automática).
 
 ---
 
@@ -50,11 +50,12 @@ Resultado: `Correctas! - Con error: 0, Superado: 3, Total: 3` y el reporte `cove
 
 **Por qué:** cubre construcción, test, liberación e implementación con un mismo formato y sin servidor propio.
 
-El workflow **CI** se ejecuta en cada `push`, `pull_request` o manualmente (`workflow_dispatch`) y tiene tres jobs:
+El workflow **CI** se ejecuta en cada `push`, `pull_request` o manualmente (`workflow_dispatch`) y tiene cuatro jobs (el de microservicios se agregó el 2026-11-25):
 
 | Job | Pasos |
 |---|---|
 | `backend` | `setup-dotnet 10.0.x` → `dotnet restore` → `dotnet build -c Release` → `dotnet test` con cobertura y logger `trx` → sube `backend/TestResults` como artefacto |
+| `microservices` | `setup-node 22` con caché npm → `npm ci` → `npm run typecheck` → `npm test` en `backend/microservice` |
 | `frontend` | `setup-node 22` con caché npm → `npm ci` → `npm run lint` → `npm run test:coverage` → `npm run build` → sube `frontend/coverage` como artefacto |
 | `docker` | (si los anteriores pasan) copia `.env.example` a `.env` y ejecuta `docker compose build` para validar los Dockerfiles |
 
@@ -67,6 +68,12 @@ El workflow **CI** se ejecuta en cada `push`, `pull_request` o manualmente (`wor
 | Backend (.NET) - build y pruebas | ✅ success (restore, build, 3 pruebas xUnit, artefactos publicados) |
 | Frontend (React) - lint, pruebas y build | ✅ success (ESLint, 7 pruebas Vitest con cobertura, build) |
 | Docker - validar imágenes | ✅ success (`docker compose build`) |
+
+**Microservicios (2026-11-25):** `npm run ms:test` (o `npm test` en `backend/microservice`) corre 44 pruebas con `node:test`, el ejecutor que trae Node, sin dependencias nuevas:
+
+- `microservicio1.test.ts` y `microservicio2.test.ts`: la lógica (firma y vigencia del JWT, sesiones simultáneas, indicadores).
+- `microservicio1.http.test.ts` y `microservicio2.http.test.ts`: las rutas por HTTP en un puerto libre, con la API principal simulada (permisos, datos inválidos, errores, peticiones cortadas).
+- `arranque.test.ts`: cada microservicio arranca en el puerto configurado y el 1 se niega a hacerlo en producción sin un secreto propio.
 
 ## 2.4 Demostración visual: Vitest UI
 

@@ -21,7 +21,7 @@ Se dispara **solo al subir un tag** con forma `v*.*.*`. Permisos: `contents: wri
 
 | Job | Qué hace |
 |---|---|
-| `test` | Vuelve a ejecutar `dotnet test` y `npm run test`: no se libera nada que no pase las pruebas |
+| `test` | Vuelve a ejecutar `dotnet test`, `npm run test` del frontend y los tipos y pruebas de los microservicios: no se libera nada que no pase las pruebas |
 | `publish` | Calcula la versión desde el tag; inicia sesión en `ghcr.io` con el `GITHUB_TOKEN` automático; construye y publica `ghcr.io/dubis007/sportify-api:<versión>` y `sportify-web:<versión>` (más `latest`); crea el **GitHub Release** con notas generadas automáticamente y enlace a `CHANGELOG.md` |
 | `deploy` | Llama a los Deploy Hooks de Render (ver [04_implementacion.md](04_implementacion.md)) |
 
