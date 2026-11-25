@@ -266,7 +266,7 @@ public class UserService : IUserService
         if (dto.SedeId.HasValue)
         {
             // Antes un id de sede inexistente terminaba en un 500 por la clave foránea
-            var sede = await RequireSedeAsync(dto.SedeId.Value);
+            var sede = await RequireSedeAsync(dto.SedeId.Value, usuario.SedeId);
             var modalidadSede = SportifyCategoryRules.ResolveModalityFromSede(sede.Id, sede.Nombre);
             if (modalidadSede != modalidadCategoria)
             {
@@ -461,9 +461,17 @@ public class UserService : IUserService
         }
     }
 
-    private async Task<Sede> RequireSedeAsync(int sedeId) =>
-        await _userRepository.GetSedeByIdAsync(sedeId)
-        ?? throw new ArgumentException($"La sede con Id={sedeId} no existe.");
+    /// <summary>Quien ya está en una sede inactiva la conserva; una nueva tiene que estar activa.</summary>
+    private async Task<Sede> RequireSedeAsync(int sedeId, int? sedeActualId = null)
+    {
+        var sede = await _userRepository.GetSedeByIdAsync(sedeId)
+            ?? throw new ArgumentException($"La sede con Id={sedeId} no existe.");
+
+        if (!sede.Activo && sede.Id != sedeActualId)
+            throw new ArgumentException($"La sede '{sede.Nombre}' está inactiva. Elige una sede activa.");
+
+        return sede;
+    }
 
     private static UserDto MapToDto(Usuario u)
     {

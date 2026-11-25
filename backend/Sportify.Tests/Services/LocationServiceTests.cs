@@ -92,15 +92,39 @@ public class LocationServiceTests
     [Fact]
     public async Task DeleteAsync_ExistingLocation_PerformsSoftDeactivation()
     {
-        var sede = new Sede { Id = 2, Nombre = "Sede Sur", Activo = true };
+        var sede = new Sede { Id = 3, Nombre = "Sede Sur", Activo = true };
         var mockRepo = new Mock<ILocationRepository>();
-        mockRepo.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(sede);
+        mockRepo.Setup(r => r.GetByIdAsync(3)).ReturnsAsync(sede);
 
         var service = new LocationService(mockRepo.Object);
-        var deleted = await service.DeleteAsync(2);
+        var deleted = await service.DeleteAsync(3);
 
         Assert.True(deleted);
         Assert.False(sede.Activo);
         mockRepo.Verify(r => r.UpdateAsync(sede), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(1, "ESCUELA")]
+    [InlineData(2, "CLUB")]
+    public async Task LasModalidadesOficiales_NoSeDesactivan(int id, string nombre)
+    {
+        var sede = new Sede { Id = id, Nombre = nombre, Activo = true };
+        var mockRepo = new Mock<ILocationRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(id)).ReturnsAsync(sede);
+        var service = new LocationService(mockRepo.Object);
+        var dto = SedeValida();
+        dto.Activo = false;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(id, dto));
+        Assert.True(sede.Activo);
+        Assert.Equal(nombre, sede.Nombre);
+        mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Sede>()), Times.Never);
+
+        dto.Activo = true;
+        var actualizada = await service.UpdateAsync(id, dto);
+        Assert.True(actualizada!.EsModalidadOficial);
+        Assert.False(new LocationDto { Id = 3 }.EsModalidadOficial);
     }
 }

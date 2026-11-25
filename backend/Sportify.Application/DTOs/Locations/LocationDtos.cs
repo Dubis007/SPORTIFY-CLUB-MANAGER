@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Sportify.Domain.Rules;
 
 namespace Sportify.Application.DTOs.Locations;
 
@@ -13,6 +14,7 @@ public class LocationDto
     public DateTime CreadoEn { get; set; }
     public int UsuariosActivos { get; set; }
     public int Empleados { get; set; }
+    public bool EsModalidadOficial => SportifyCategoryRules.IsOfficialSede(Id);
 }
 
 public class SaveLocationDto

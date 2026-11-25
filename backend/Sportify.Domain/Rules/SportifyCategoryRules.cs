@@ -11,6 +11,9 @@ public static class SportifyCategoryRules
     public const int EscuelaSedeId = 1;
     public const int ClubSedeId = 2;
 
+    /// <summary>De ESCUELA y CLUB salen las categorías, la promoción y los carnets: siempre están activas.</summary>
+    public static bool IsOfficialSede(int sedeId) => sedeId is EscuelaSedeId or ClubSedeId;
+
     public const string ModalidadEscuela = "ESCUELA";
     public const string ModalidadClub = "CLUB";
 

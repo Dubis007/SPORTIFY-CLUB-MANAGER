@@ -57,7 +57,7 @@ export default function LocationsPage() {
       direccion: loc.direccion,
       ciudad: loc.ciudad,
       telefono: loc.telefono || '',
-      activo: loc.activo,
+      activo: loc.esModalidadOficial || loc.activo,
     });
     setShowModal(true);
   };
@@ -196,7 +196,7 @@ export default function LocationsPage() {
                 >
                   <Edit2 size={13} /> Editar
                 </button>
-                {loc.activo && (
+                {loc.activo && !loc.esModalidadOficial && (
                   <button
                     type="button"
                     onClick={() => handleDelete(loc)}
@@ -299,15 +299,21 @@ export default function LocationsPage() {
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 outline-none focus:border-blue-500"
                 />
               </div>
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={formData.activo}
-                  onChange={(e) => setFormData({ ...formData, activo: e.target.checked })}
-                  className="rounded border-slate-700 bg-slate-950 text-blue-600 focus:ring-blue-500"
-                />
-                Sede habilitada operativamente
-              </label>
+              {editingLocation?.esModalidadOficial ? (
+                <p className="text-xs text-slate-300 pt-1">
+                  Es una modalidad oficial del club: siempre está habilitada.
+                </p>
+              ) : (
+                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={formData.activo}
+                    onChange={(e) => setFormData({ ...formData, activo: e.target.checked })}
+                    className="rounded border-slate-700 bg-slate-950 text-blue-600 focus:ring-blue-500"
+                  />
+                  Sede habilitada operativamente
+                </label>
+              )}
 
               <FormError message={formError} />
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">

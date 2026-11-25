@@ -194,8 +194,8 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
       vi.mocked(userService.createUser).mockResolvedValue(hugo as never);
       vi.mocked(userService.updateUser).mockResolvedValue(hugo as never);
       vi.mocked(locationService.getAll).mockResolvedValue([
-        { id: 1, nombre: 'ESCUELA' },
-        { id: 2, nombre: 'CLUB' },
+        { id: 1, nombre: 'ESCUELA', activo: true },
+        { id: 2, nombre: 'CLUB', activo: true },
       ] as never);
       render(<UsersPage />);
       if (user) {
@@ -303,6 +303,24 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Crear Usuario' })).toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Crear Usuario' }));
     expect(userService.createUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('solo ofrece sedes activas, y la inactiva en la que ya está el usuario', async () => {
+    vi.mocked(locationService.getAll).mockResolvedValue([
+      { id: 1, nombre: 'Sede Norte', direccion: 'Calle 100', ciudad: 'Bogotá', activo: true },
+      { id: 2, nombre: 'Sede Sur', direccion: 'Cra 30', ciudad: 'Bogotá', activo: false },
+      { id: 3, nombre: 'Sede Cerrada', direccion: 'Cra 40', ciudad: 'Bogotá', activo: false },
+    ]);
+    render(<UsersPage />);
+    await screen.findByText('Lucía Peña');
+    const ofrecidas = () =>
+      [...document.querySelectorAll('#user-form-sede option')].map((o) => o.textContent);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo Usuario' }));
+    await waitFor(() => expect(ofrecidas()).toEqual(['Sin sede', 'Sede Norte']));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar usuario Lucía Peña' }));
+    expect(ofrecidas()).toEqual(['Sin sede', 'Sede Norte', 'Sede Sur (inactiva)']);
   });
 
   it('anuncia la promoción a CLUB con un texto que vale para cualquier deportista', async () => {

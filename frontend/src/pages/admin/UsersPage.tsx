@@ -1094,11 +1094,13 @@ export default function UsersPage() {
                   >
                     <option value="">Sin sede</option>
                     {locations.length > 0 ? (
-                      locations.map((loc) => (
-                        <option key={loc.id} value={String(loc.id)}>
-                          {loc.nombre}
-                        </option>
-                      ))
+                      locations
+                        .filter((loc) => loc.activo || loc.id === editingUser?.sedeId)
+                        .map((loc) => (
+                          <option key={loc.id} value={String(loc.id)}>
+                            {loc.activo ? loc.nombre : `${loc.nombre} (inactiva)`}
+                          </option>
+                        ))
                     ) : (
                       <>
                         <option value="1">ESCUELA (Id=1)</option>

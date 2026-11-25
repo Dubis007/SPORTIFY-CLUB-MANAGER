@@ -11,6 +11,7 @@ public class CategoryAssignmentRulesTests
 {
     private static readonly Sede Escuela = new() { Id = 1, Nombre = "ESCUELA" };
     private static readonly Sede Club = new() { Id = 2, Nombre = "CLUB" };
+    private static readonly Sede Cerrada = new() { Id = 3, Nombre = "CLUB Cerrada", Activo = false };
 
     private static Usuario BuildUser(int id, string role, Sede? sede) => new()
     {
@@ -31,11 +32,37 @@ public class CategoryAssignmentRulesTests
         return repo;
     }
 
+    [Fact]
+    public async Task UnaSedeInactiva_NoSeAsignaPeroSeConserva()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => CrearAsync("MIEMBRO", 3, null));
+
+        var enEscuela = BuildUser(30, "MIEMBRO", Escuela);
+        var repo = BuildRepo(enEscuela);
+        repo.Setup(r => r.GetSedeByIdAsync(3)).ReturnsAsync(Cerrada);
+        var service = new UserService(repo.Object);
+        var cambio = new UpdateUserDto { Nombre = "Usuario", Apellido = "Nuevo", Correo = "u@sportify.com", SedeId = 3 };
+        var categoria = new AssignCategoryDto { Categoria = "MAYORES", SedeId = 3 };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateAsync(30, cambio));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AssignCategoryAsync(30, categoria));
+        Assert.Equal(1, enEscuela.SedeId);
+
+        var enCerrada = BuildUser(31, "MIEMBRO", Cerrada);
+        repo.Setup(r => r.GetByIdAsync(31)).ReturnsAsync(enCerrada);
+        await service.UpdateAsync(31, cambio);
+        await service.AssignCategoryAsync(31, categoria);
+        Assert.Equal("Nuevo", enCerrada.Apellido);
+        Assert.Equal("MAYORES", enCerrada.Categoria);
+        Assert.Equal(3, enCerrada.SedeId);
+    }
+
     private static async Task<UserDto> CrearAsync(string rol, int sedeId, DateTime? nacimiento, string? categoria = null)
     {
         var repo = new Mock<IUserRepository>();
         repo.Setup(r => r.GetSedeByIdAsync(1)).ReturnsAsync(Escuela);
         repo.Setup(r => r.GetSedeByIdAsync(2)).ReturnsAsync(Club);
+        repo.Setup(r => r.GetSedeByIdAsync(3)).ReturnsAsync(Cerrada);
         repo.Setup(r => r.CreateAsync(It.IsAny<Usuario>(), It.IsAny<string>()))
             .Callback((Usuario u, string r) =>
             {

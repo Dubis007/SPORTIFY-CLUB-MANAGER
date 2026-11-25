@@ -4,7 +4,7 @@ import LocationsPage from './LocationsPage';
 import PlansPage from './PlansPage';
 
 const locations = {
-  locations: [],
+  locations: [] as object[],
   loading: false,
   error: null,
   formError: null,
@@ -55,6 +55,22 @@ describe('formularios de sedes y planes', () => {
     expect(locations.createLocation).toHaveBeenCalledWith({
       nombre: 'Sede Norte', ciudad: 'Bogotá', telefono: '3001234567', direccion: 'Calle 100', activo: true,
     });
+  });
+
+  it('las modalidades oficiales no se pueden desactivar', async () => {
+    const sede = { direccion: 'Calle 100', ciudad: 'Bogotá', telefono: '', usuariosActivos: 0, empleados: 0 };
+    locations.locations = [
+      { ...sede, id: 2, nombre: 'CLUB', activo: true, esModalidadOficial: true },
+      { ...sede, id: 3, nombre: 'Sede Norte', activo: true, esModalidadOficial: false },
+    ];
+    render(<LocationsPage />);
+    expect(screen.queryByRole('button', { name: 'Desactivar sede CLUB' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desactivar sede Sede Norte' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar sede CLUB' }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByText(/modalidad oficial del club: siempre está habilitada/)).toBeInTheDocument();
+    locations.locations = [];
   });
 
   it('cada campo del plan tiene su etiqueta y los límites del servidor', async () => {

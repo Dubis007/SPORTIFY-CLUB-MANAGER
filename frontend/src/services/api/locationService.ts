@@ -9,6 +9,8 @@ export interface LocationDto {
   activo: boolean;
   usuariosActivos?: number;
   empleados?: number;
+  /** ESCUELA y CLUB: siempre están habilitadas */
+  esModalidadOficial?: boolean;
 }
 
 export const locationService = {
