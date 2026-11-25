@@ -9,7 +9,7 @@ import { usePaymentList } from './usePaymentList';
 export const useAccountantViewModel = () => {
   const list = usePaymentList();
   const { page, setPage, setError, fetchPayments, replacePayment } = list;
-  const [summary, setSummary] = useState<PaymentSummary>({ pendientes: 0, totalAprobadoCOP: 0 });
+  const [summary, setSummary] = useState<PaymentSummary>({ pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 });
   const [options, setOptions] = useState<PaymentOptionsDto>({ members: [], memberships: [] });
   const [profile, setProfile] = useState<any>(null);
 

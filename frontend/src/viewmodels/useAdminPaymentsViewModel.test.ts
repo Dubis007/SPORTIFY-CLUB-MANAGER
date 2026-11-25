@@ -53,6 +53,7 @@ describe('useAdminPaymentsViewModel', () => {
     vi.mocked(paymentService.getSummary).mockResolvedValue({
       pendientes: 1,
       totalAprobadoCOP: 50000,
+      totalPendienteCOP: 120000,
     });
     // Mismo contrato camelCase que devuelve GET /api/payments/options
     vi.mocked(paymentService.getOptions).mockResolvedValue({

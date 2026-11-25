@@ -6,7 +6,7 @@ import { usePaymentList } from './usePaymentList';
 export const useAdminPaymentsViewModel = () => {
   const list = usePaymentList();
   const { page, setPage, setError, fetchPayments, replacePayment } = list;
-  const [summary, setSummary] = useState<PaymentSummary>({ pendientes: 0, totalAprobadoCOP: 0 });
+  const [summary, setSummary] = useState<PaymentSummary>({ pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 });
   const [options, setOptions] = useState<PaymentOptionsDto>({ members: [], memberships: [] });
 
   const fetchSummary = useCallback(async () => {

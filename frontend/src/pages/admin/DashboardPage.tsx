@@ -529,13 +529,7 @@ export default function DashboardPage() {
                       Motor Analítico Desacoplado · Microservicio 2 (Puerto 5102)
                     </h2>
                     <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                      {ms2Report
-                        ? ms2Report.dataSource === 'CORE_API_LIVE'
-                          ? 'LIVE SYNC · ZOD'
-                          : 'CACHE · ZOD'
-                        : ms2Loading
-                          ? 'SINCRONIZANDO'
-                          : 'STANDBY'}
+                      {ms2Report ? 'LIVE SYNC · ZOD' : ms2Loading ? 'SINCRONIZANDO' : 'STANDBY'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-400">
@@ -567,7 +561,7 @@ export default function DashboardPage() {
                   <CheckCircle2 size={14} className="text-emerald-400" /> Eficiencia de Cobranza
                 </span>
                 <p className="text-xl font-bold text-emerald-400 mt-1">
-                  {ms2Report?.financialSummary.collectionEfficiencyPct ?? 0}%
+                  {ms2Report ? `${ms2Report.financialSummary.collectionEfficiencyPct}%` : 'Sin datos'}
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/90">
@@ -575,7 +569,7 @@ export default function DashboardPage() {
                   <Users size={14} className="text-blue-400" /> Asistencia Deportiva Promedio
                 </span>
                 <p className="text-xl font-bold text-slate-100 mt-1">
-                  {ms2Report?.sportsOperations.averageAttendancePct ?? 0}%
+                  {ms2Report ? `${ms2Report.sportsOperations.averageAttendancePct}%` : 'Sin datos'}
                 </p>
               </div>
             </div>

@@ -77,8 +77,16 @@ public class PaymentRepository : IPaymentRepository
         var totalAprobado = await _context.Pagos
             .Where(p => p.Estado == EstadoPago.APROBADO)
             .SumAsync(p => p.MontoCOP);
+        var totalPendiente = await _context.Pagos
+            .Where(p => p.Estado == EstadoPago.PENDIENTE)
+            .SumAsync(p => p.MontoCOP);
 
-        return new PaymentSummaryDto { Pendientes = pendientes, TotalAprobadoCOP = totalAprobado };
+        return new PaymentSummaryDto
+        {
+            Pendientes = pendientes,
+            TotalAprobadoCOP = totalAprobado,
+            TotalPendienteCOP = totalPendiente
+        };
     }
 
     public async Task<Pago?> GetByIdAsync(int id)

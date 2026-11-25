@@ -477,6 +477,7 @@ export interface PagedResult<T> {
 export interface PaymentSummary {
   pendientes: number;
   totalAprobadoCOP: number;
+  totalPendienteCOP: number;
 }
 
 export interface IngresoMensual {

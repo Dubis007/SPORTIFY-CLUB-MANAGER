@@ -127,22 +127,16 @@ export default function AccountantDashboard() {
     }
   }, []);
 
+  // Con los pagos de la página a la vista, las cifras salían de esos diez y no de todos: el informe se calcula con la API
   useEffect(() => {
-    microserviceClient
-      .getAnalyticalAggregation({
-        requestedByRole: 'CONTADOR',
-        rawPayments: payments.map((p) => ({
-          id: p.id,
-          membresiaId: 1,
-          monto: p.montoCOP,
-          estado: p.estado,
-          fechaPago: p.fechaPago,
-        })),
-      })
-      .then((res) => {
-        if (res) setMs2Report(res);
-      });
-  }, [payments]);
+    let active = true;
+    microserviceClient.getAnalyticalAggregation({ requestedByRole: 'CONTADOR' }).then((report) => {
+      if (active) setMs2Report(report);
+    });
+    return () => {
+      active = false;
+    };
+  }, [summary]);
 
   const handleApprove = async (id: number) => {
     const approved = await approvePayment(id);
@@ -273,6 +267,13 @@ export default function AccountantDashboard() {
       minimumFractionDigits: 0,
     }).format(amount);
 
+  // De lo recibido, qué parte ya está aprobada
+  const recibido = summary.totalAprobadoCOP + summary.totalPendienteCOP;
+  const eficiencia =
+    recibido > 0
+      ? `${((summary.totalAprobadoCOP / recibido) * 100).toLocaleString('es-CO', { maximumFractionDigits: 1 })} %`
+      : 'Sin pagos';
+
   if (loading && !loaded) {
     return (
       <div className="space-y-4">
@@ -376,7 +377,7 @@ export default function AccountantDashboard() {
                   Eficiencia de Cobranza
                 </p>
                 <h3 className="text-2xl font-bold text-emerald-400">
-                  {ms2Report?.financialSummary.collectionEfficiencyPct ?? 100}%
+                  {eficiencia}
                 </h3>
               </div>
             </div>
@@ -677,7 +678,7 @@ export default function AccountantDashboard() {
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              {ms2Report ? 'Sincronizado' : 'En línea'}
+              {ms2Report ? 'Sincronizado' : 'Sin conexión con la analítica'}
             </span>
           </div>
 
@@ -685,24 +686,19 @@ export default function AccountantDashboard() {
             <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
               <p className="text-xs text-slate-400">Recaudo Aprobado</p>
               <p className="text-2xl font-bold text-slate-100 mt-1">
-                {formatCurrency(
-                  ms2Report?.financialSummary.approvedRevenue ?? summary.totalAprobadoCOP
-                )}
+                {formatCurrency(summary.totalAprobadoCOP)}
               </p>
             </div>
             <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
-              <p className="text-xs text-slate-400">Recaudo en Cola Estimado</p>
+              <p className="text-xs text-slate-400">Recaudo en Cola de Revisión</p>
               <p className="text-2xl font-bold text-amber-400 mt-1">
-                {formatCurrency(ms2Report?.financialSummary.estimatedPendingRevenue ?? 0)}
+                {formatCurrency(summary.totalPendienteCOP)}
               </p>
             </div>
             <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
               <p className="text-xs text-slate-400">Proyección Mensual Consolidada</p>
               <p className="text-2xl font-bold text-blue-400 mt-1">
-                {formatCurrency(
-                  ms2Report?.financialSummary.projectedMonthlyRevenue ??
-                    summary.totalAprobadoCOP
-                )}
+                {ms2Report ? formatCurrency(ms2Report.financialSummary.projectedMonthlyRevenue) : 'Sin datos'}
               </p>
             </div>
           </div>

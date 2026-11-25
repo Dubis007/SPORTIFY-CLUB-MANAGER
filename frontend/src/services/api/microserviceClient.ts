@@ -190,7 +190,8 @@ export const microserviceClient = {
   },
 
   /**
-   * MS2 (:5102) - Obtiene agregación analítica financiera y operativa validada con Zod
+   * MS2 (:5102) - Obtiene agregación analítica financiera y operativa validada con Zod.
+   * Sin datos de la API, MS2 responde con cifras de ejemplo (ANALYTICAL_CACHE): no se muestran como si fueran del club.
    */
   async getAnalyticalAggregation(params?: {
     periodPreset?: 'CURRENT_MONTH' | 'LAST_QUARTER' | 'YEAR_TO_DATE' | 'ALL_TIME';
@@ -229,7 +230,7 @@ export const microserviceClient = {
           timeout: 3000,
         }
       );
-      return response.data;
+      return response.data.dataSource === 'CORE_API_LIVE' ? response.data : null;
     } catch {
       return null;
     }

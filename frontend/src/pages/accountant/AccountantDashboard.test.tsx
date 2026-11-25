@@ -5,7 +5,7 @@ import AccountantDashboard from './AccountantDashboard';
 
 const viewModel = vi.hoisted(() => ({
   payments: [] as unknown[],
-  summary: { pendientes: 0, totalAprobadoCOP: 0 },
+  summary: { pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 },
   profile: null,
   options: null,
   loading: false,
@@ -29,12 +29,14 @@ const viewModel = vi.hoisted(() => ({
   changePassword: async () => null,
 }));
 
+const getAnalyticalAggregation = vi.hoisted(() => vi.fn<(params: unknown) => Promise<unknown>>(async () => null));
+
 vi.mock('../../viewmodels/useAccountantViewModel', () => ({ useAccountantViewModel: () => viewModel }));
 vi.mock('../../services/competitions/competitionService', () => ({
   competitionService: { getAll: () => Promise.resolve([]) },
 }));
 vi.mock('../../services/api/microserviceClient', () => ({
-  microserviceClient: { getAnalyticalAggregation: () => Promise.resolve(null) },
+  microserviceClient: { getAnalyticalAggregation },
 }));
 vi.mock('../../components/payments/AttendanceBillingPanel', () => ({ default: () => <p>Panel de liquidación</p> }));
 vi.mock('../../components/payments/OverduePortfolioPanel', () => ({ default: () => <p>Panel de cartera en mora</p> }));
@@ -83,6 +85,40 @@ describe('AccountantDashboard · pagos', () => {
     expect(fila('#13')).toHaveTextContent('Competencia · Torneo Relámpago');
     expect(fila('#13')).not.toHaveTextContent('Motivo:');
     viewModel.payments = [];
+  });
+});
+
+describe('AccountantDashboard · totales', () => {
+  it('salen de todos los pagos, no de la página que está a la vista', async () => {
+    viewModel.summary = { pendientes: 2, totalAprobadoCOP: 1037000, totalPendienteCOP: 63000 };
+    viewModel.payments = [{ id: 1, nombreUsuario: 'Ana', montoCOP: 50000, estado: 'APROBADO', fechaPago: '2026-11-20T08:00:00' }];
+    getAnalyticalAggregation.mockResolvedValueOnce({ financialSummary: { projectedMonthlyRevenue: 1090550 } });
+    renderAt('/accountant/dashboard?tab=analitica');
+
+    expect(await screen.findByText(/1\.090\.550/)).toBeInTheDocument();
+    expect(screen.getByText(/1\.037\.000/)).toBeInTheDocument();
+    expect(screen.getByText(/63\.000/)).toBeInTheDocument();
+    expect(getAnalyticalAggregation).toHaveBeenLastCalledWith({ requestedByRole: 'CONTADOR' });
+    viewModel.payments = [];
+  });
+
+  it('sin la analítica no inventa cifras', async () => {
+    viewModel.summary = { pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 };
+    renderAt('/accountant/dashboard?tab=analitica');
+
+    expect(await screen.findByText('Sin datos')).toBeInTheDocument();
+    expect(screen.getByText('Sin conexión con la analítica')).toBeInTheDocument();
+  });
+
+  it('la eficiencia de cobranza es lo aprobado sobre lo recibido', () => {
+    viewModel.summary = { pendientes: 1, totalAprobadoCOP: 90000, totalPendienteCOP: 30000 };
+    const { unmount } = renderAt('/accountant/dashboard?tab=pagos');
+    expect(screen.getByText(/^75\s%$/)).toBeInTheDocument();
+    unmount();
+
+    viewModel.summary = { pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 };
+    renderAt('/accountant/dashboard?tab=pagos');
+    expect(screen.getByText('Sin pagos')).toBeInTheDocument();
   });
 });
 
