@@ -121,6 +121,81 @@ public class UserServiceTests
         repo.Verify(r => r.UpdateRoleAsync(4, "ENTRENADOR"), Times.Once);
     }
 
+    private static UpdateUserDto ComoContador => new()
+    {
+        Nombre = "Admin",
+        Apellido = "Sportify",
+        Correo = "admin@sportify.com",
+        RolNombre = "CONTADOR"
+    };
+
+    private static (Usuario Admin, Mock<IUserRepository> Repo) ClubConAdmin(bool hayOtro, bool activo = true)
+    {
+        var admin = new Usuario
+        {
+            Id = 1,
+            Nombre = "Admin",
+            Apellido = "Sportify",
+            Correo = "admin@sportify.com",
+            Activo = activo,
+            UsuarioRoles = [new UsuarioRol { Rol = new Rol { Nombre = "ADMIN" } }]
+        };
+        var repo = new Mock<IUserRepository>();
+        repo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(admin);
+        repo.Setup(r => r.HasOtherActiveAdminAsync(1)).ReturnsAsync(hayOtro);
+        return (admin, repo);
+    }
+
+    [Fact]
+    public async Task UnicoAdministrador_NoSePuedeDesactivarBorrarNiCambiarDeRol()
+    {
+        var (admin, repo) = ClubConAdmin(hayOtro: false);
+        var service = new UserService(repo.Object);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SetStatusAsync(1, false));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(1));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(1, ComoContador));
+
+        Assert.Contains("único administrador activo", ex.Message);
+        Assert.True(admin.Activo);
+        repo.Verify(r => r.UpdateAsync(It.IsAny<Usuario>()), Times.Never);
+        repo.Verify(r => r.DeleteAsync(It.IsAny<int>()), Times.Never);
+        repo.Verify(r => r.UpdateRoleAsync(It.IsAny<int>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task Administrador_SePuedeRetirarSiHayOtroOSiYaEstabaInactivo(bool hayOtro, bool activo)
+    {
+        var (admin, repo) = ClubConAdmin(hayOtro, activo);
+        var service = new UserService(repo.Object);
+
+        await service.UpdateAsync(1, ComoContador);
+        await service.SetStatusAsync(1, false);
+        await service.DeleteAsync(1);
+
+        Assert.False(admin.Activo);
+        repo.Verify(r => r.UpdateRoleAsync(1, "CONTADOR"), Times.Once);
+        repo.Verify(r => r.DeleteAsync(1), Times.Once);
+    }
+
+    [Fact]
+    public async Task UnicoAdministrador_PuedeEditarSusDatosSinCambiarDeRol()
+    {
+        var (admin, repo) = ClubConAdmin(hayOtro: false);
+
+        await new UserService(repo.Object).UpdateAsync(1, new UpdateUserDto
+        {
+            Nombre = "Administración",
+            Apellido = "Sportify",
+            Correo = "admin@sportify.com",
+            RolNombre = "ADMIN"
+        });
+
+        Assert.Equal("Administración", admin.Nombre);
+    }
+
     [Fact]
     public void CorreoDemasiadoLargo_NoPasaLaValidacion()
     {

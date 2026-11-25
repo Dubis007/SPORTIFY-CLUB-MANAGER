@@ -11,6 +11,7 @@ namespace Sportify.Application.Services;
 public class UserService : IUserService
 {
     private const string MemberRole = "MIEMBRO";
+    private const string AdminRole = "ADMIN";
 
     private readonly IUserRepository _userRepository;
     private readonly IFileStorageService? _fileStorageService;
@@ -119,6 +120,9 @@ public class UserService : IUserService
         var rol = string.IsNullOrWhiteSpace(dto.RolNombre) ? null : RequireRole(dto.RolNombre);
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
+
+        if (rol is not null && rol != AdminRole)
+            await EnsureNotLastAdminAsync(usuario);
 
         if (!string.Equals(usuario.Correo, dto.Correo, StringComparison.OrdinalIgnoreCase))
         {
@@ -277,8 +281,10 @@ public class UserService : IUserService
     /// <inheritdoc/>
     public async Task DeleteAsync(int id)
     {
-        _ = await _userRepository.GetByIdAsync(id)
+        var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
+
+        await EnsureNotLastAdminAsync(usuario);
 
         // Esas claves foráneas no borran en cascada: antes la base rechazaba el DELETE y el API respondía 500
         var (pagosAprobados, entrenamientos, evaluaciones) = await _userRepository.CountStaffHistoryAsync(id);
@@ -302,6 +308,9 @@ public class UserService : IUserService
     {
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
+
+        if (!activo)
+            await EnsureNotLastAdminAsync(usuario);
 
         usuario.Activo = activo;
         usuario.ActualizadoEn = ColombiaClock.Now;
@@ -369,7 +378,7 @@ public class UserService : IUserService
             .ToList();
     }
 
-    private static readonly string[] StaffRoles = ["ADMIN", "CONTADOR", "ENTRENADOR"];
+    private static readonly string[] StaffRoles = [AdminRole, "CONTADOR", "ENTRENADOR"];
 
     /// <summary>Antes un rol que no existe se ignoraba y la cuenta quedaba creada sin ningún rol.</summary>
     private static string RequireRole(string rolNombre)
@@ -382,6 +391,24 @@ public class UserService : IUserService
         }
 
         return rol;
+    }
+
+    private static bool HasRole(Usuario usuario, string rol) =>
+        usuario.UsuarioRoles?.Any(ur => string.Equals(ur.Rol?.Nombre, rol, StringComparison.OrdinalIgnoreCase)) == true;
+
+    /// <summary>
+    /// Sin un administrador activo nadie puede crear cuentas ni restablecer contraseñas. Antes el único podía
+    /// desactivarse, borrarse o cambiarse de rol, y para recuperar el acceso había que tocar la base.
+    /// </summary>
+    private async Task EnsureNotLastAdminAsync(Usuario usuario)
+    {
+        if (usuario.Activo
+            && HasRole(usuario, AdminRole)
+            && !await _userRepository.HasOtherActiveAdminAsync(usuario.Id))
+        {
+            throw new InvalidOperationException(
+                "Es el único administrador activo del club. Cree o active otro antes de quitarle el acceso.");
+        }
     }
 
     /// <summary>

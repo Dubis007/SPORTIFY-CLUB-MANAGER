@@ -22,6 +22,8 @@ public interface IUserRepository
     /// <summary>Registros que quedan a nombre de un usuario del personal y que la base no deja borrar en cascada.</summary>
     Task<(int PagosAprobados, int Entrenamientos, int Evaluaciones)> CountStaffHistoryAsync(int id);
     Task UpdateRoleAsync(int userId, string rolNombre);
+    /// <summary>Hay otra cuenta de administrador activa además de esa.</summary>
+    Task<bool> HasOtherActiveAdminAsync(int userId);
     Task<bool> EmailExistsAsync(string email, int? excludeId = null);
     /// <summary>Otra cuenta ya tiene ese número de documento (el número es de una sola persona, sea CC o TI).</summary>
     Task<bool> DocumentExistsAsync(string numeroDocumento, int? excludeId = null);

@@ -161,6 +161,10 @@ public class UserRepository : IUserRepository
         }
     }
 
+    public async Task<bool> HasOtherActiveAdminAsync(int userId) =>
+        await _context.Usuarios.AnyAsync(u =>
+            u.Id != userId && u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "ADMIN"));
+
     public async Task<bool> DocumentExistsAsync(string numeroDocumento, int? excludeId = null)
     {
         var query = _context.Usuarios.Where(u => u.NumeroDocumento == numeroDocumento);
