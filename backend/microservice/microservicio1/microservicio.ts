@@ -157,13 +157,11 @@ export function verifyJwtToken(rawInput: unknown): TokenVerificationResult {
   const signingInput = `${headerSeg}.${payloadSeg}`;
   const expectedSig = computeHmacSha256Base64Url(signingInput, JWT_SECRET);
 
+  // timingSafeEqual lanza un error si los largos difieren: una firma recortada es una firma inválida
+  const received = Buffer.from(signatureSeg, 'utf8');
+  const expected = Buffer.from(expectedSig, 'utf8');
   const signatureVerified = parsedInput.validateSignature
-    ? crypto.timingSafeEqual(
-        Buffer.from(signatureSeg, 'utf8'),
-        Buffer.from(expectedSig, 'utf8').subarray(0, signatureSeg.length).length === signatureSeg.length
-          ? Buffer.from(expectedSig, 'utf8')
-          : Buffer.from(signatureSeg, 'utf8')
-      ) && signatureSeg === expectedSig
+    ? received.length === expected.length && crypto.timingSafeEqual(received, expected)
     : true;
 
   let decodedPayload: Record<string, unknown>;

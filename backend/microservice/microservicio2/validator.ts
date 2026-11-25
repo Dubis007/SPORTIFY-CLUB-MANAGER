@@ -112,7 +112,8 @@ export const ReportAggregateRequestSchema = z.object({
 export const KpiQuerySchema = z.object({
   role: z.enum(['ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO']).default('ADMIN'),
   currency: z.enum(['COP', 'USD']).default('COP'),
-  includeTrends: z.coerce.boolean().default(true),
+  // En la dirección llega como texto: con z.coerce.boolean(), "false" se tomaba como verdadero
+  includeTrends: z.union([z.boolean(), z.stringbool()]).default(true),
 });
 
 export type ReportAggregateRequest = z.infer<typeof ReportAggregateRequestSchema>;
