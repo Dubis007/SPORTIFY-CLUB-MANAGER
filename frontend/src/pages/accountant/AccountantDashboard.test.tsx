@@ -99,6 +99,23 @@ describe('AccountantDashboard · pagos', () => {
     }
     viewModel.payments = [];
   });
+
+  it('solo aprueba un pago con comprobante', () => {
+    const aprobar = vi.spyOn(viewModel, 'approvePayment');
+    viewModel.payments = [41, 42].map((id) => ({
+      id, nombreUsuario: 'Ana', montoCOP: 20000, estado: 'PENDIENTE', fechaPago: '2026-11-20T08:00:00', tieneComprobante: id === 42,
+    }));
+    renderAt('/accountant/dashboard?tab=pagos');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aprobar pago #41 de Ana' }));
+    expect(aprobar).not.toHaveBeenCalled();
+    expect(screen.getByText('#41').closest('tr')).toHaveTextContent('Sin comprobante: no se puede aprobar');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aprobar pago #42 de Ana' }));
+    expect(aprobar).toHaveBeenCalledExactlyOnceWith(42);
+    aprobar.mockRestore();
+    viewModel.payments = [];
+  });
 });
 
 describe('AccountantDashboard · rechazo', () => {

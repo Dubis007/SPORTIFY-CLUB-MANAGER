@@ -36,6 +36,7 @@ import { useDocumentViewer } from '../../components/common/useDocumentViewer';
 import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
 import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
 import PaymentFiltersBar from '../../components/payments/PaymentFiltersBar';
+import PaymentReviewButtons from '../../components/payments/PaymentReviewButtons';
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 import ChangePasswordForm from '../../components/profile/ChangePasswordForm';
@@ -479,25 +480,12 @@ export default function AccountantDashboard() {
                           )}
 
                           {payment.estado === 'PENDIENTE' && (
-                            <>
-                              <button
-                                type="button"
-                                aria-label={`Aprobar pago #${payment.id} de ${payment.nombreUsuario}`}
-                                disabled={saving}
-                                onClick={() => handleApprove(payment.id)}
-                                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors"
-                              >
-                                Aprobar
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Rechazar pago #${payment.id} de ${payment.nombreUsuario}`}
-                                onClick={() => openReject(payment)}
-                                className="px-3 py-1 bg-rose-600/90 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold transition-colors"
-                              >
-                                Rechazar
-                              </button>
-                            </>
+                            <PaymentReviewButtons
+                              payment={payment}
+                              saving={saving}
+                              onApprove={handleApprove}
+                              onReject={openReject}
+                            />
                           )}
                         </td>
                       </tr>
