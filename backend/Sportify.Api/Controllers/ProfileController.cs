@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using Sportify.Api.Extensions;
 using Sportify.Application.Interfaces;
 
 namespace Sportify.Api.Controllers;
@@ -15,10 +16,12 @@ public record UpdateDocumentRequest(string TipoDocumento, string NumeroDocumento
 public class ProfileController : ControllerBase
 {
     private readonly IMemberProfileService _memberProfileService;
+    private readonly IAuthService _authService;
 
-    public ProfileController(IMemberProfileService memberProfileService)
+    public ProfileController(IMemberProfileService memberProfileService, IAuthService authService)
     {
         _memberProfileService = memberProfileService;
+        _authService = authService;
     }
 
     private int GetUserId()
@@ -69,6 +72,7 @@ public class ProfileController : ControllerBase
         return Ok(new { message = "Documento de identidad actualizado exitosamente." });
     }
 
+    /// <summary>Cambia la contraseña. Las demás sesiones dejan de renovarse; la actual sigue con los tokens que devuelve.</summary>
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req)
     {
@@ -78,6 +82,8 @@ public class ProfileController : ControllerBase
         if (!success)
             return BadRequest(new { message = "La contraseña actual es incorrecta o el usuario no existe." });
 
-        return Ok(new { message = "Contraseña actualizada exitosamente." });
+        var sesion = await _authService.IssueAsync(userId);
+        Response.AppendSessionTokens(sesion);
+        return Ok(new { message = "Contraseña actualizada exitosamente.", sesion });
     }
 }

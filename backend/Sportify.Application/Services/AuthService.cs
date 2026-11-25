@@ -12,6 +12,9 @@ public class AuthService : IAuthService
     public const int AccountLockoutMinutes = 15;
     public const int RecoveryTokenExpirationMinutes = 15;
 
+    /// <summary>Tiempo máximo de una sesión que se va renovando. Después hay que volver a escribir la contraseña.</summary>
+    public const int MaxSessionHours = 12;
+
     private readonly IUserRepository _userRepository;
     private readonly IJwtTokenService _jwtTokenService;
 
@@ -73,21 +76,49 @@ public class AuthService : IAuthService
             await _userRepository.UpdateAsync(usuario);
         }
 
+        return BuildSession(usuario, now.AddHours(MaxSessionHours));
+    }
+
+    /// <inheritdoc/>
+    public async Task<LoginResponseDto> RenewAsync(CurrentSession sesion)
+    {
+        var usuario = await _userRepository.GetByIdAsync(sesion.UsuarioId);
+        if (usuario is null || !usuario.Activo)
+            throw new UnauthorizedAccessException("La cuenta se encuentra desactivada");
+
+        // Al cambiar la contraseña las demás sesiones no se renuevan: terminan antes de una hora
+        if (!_jwtTokenService.MatchesCredential(usuario, sesion.Credencial))
+            throw new UnauthorizedAccessException("La contraseña de la cuenta cambió. Inicia sesión de nuevo.");
+
+        if (sesion.LimiteUtc is not { } limite || limite <= DateTime.UtcNow)
+            throw new UnauthorizedAccessException("La sesión llegó a su tiempo máximo. Inicia sesión de nuevo.");
+
+        return BuildSession(usuario, limite);
+    }
+
+    /// <inheritdoc/>
+    public async Task<LoginResponseDto> IssueAsync(int usuarioId)
+    {
+        var usuario = await _userRepository.GetByIdAsync(usuarioId)
+            ?? throw new KeyNotFoundException("El usuario no existe.");
+
+        return BuildSession(usuario, DateTime.UtcNow.AddHours(MaxSessionHours));
+    }
+
+    private LoginResponseDto BuildSession(Usuario usuario, DateTime limiteUtc)
+    {
         // Obtiene el primer rol del usuario
         var rol = usuario.UsuarioRoles?.FirstOrDefault()?.Rol?.Nombre ?? "MIEMBRO";
-
-        var token = _jwtTokenService.GenerateToken(usuario.Id, usuario.Correo, rol);
-        var csrfToken = _jwtTokenService.GenerateCsrfToken(usuario.Id);
-        var expiracion = now.AddHours(8);
+        var token = _jwtTokenService.GenerateToken(usuario, rol, limiteUtc);
 
         var modalidad = Sportify.Domain.Rules.SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
         var (numDoc, esProv) = Sportify.Domain.Rules.SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(usuario.NumeroDocumento, usuario.Id);
 
         return new LoginResponseDto
         {
-            Token = token,
-            CsrfToken = csrfToken,
-            TokenExpira = expiracion,
+            Token = token.Token,
+            CsrfToken = _jwtTokenService.GenerateCsrfToken(usuario.Id),
+            TokenExpira = token.ExpiraUtc,
             Usuario = new UsuarioInfoDto
             {
                 Id = usuario.Id,

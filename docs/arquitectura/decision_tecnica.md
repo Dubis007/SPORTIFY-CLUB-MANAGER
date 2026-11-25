@@ -168,45 +168,52 @@ public class MiembrosService
 ### 5.1 Flujo de Autenticación
 
 ```
-Cliente (Blazor)                   Servidor (ASP.NET Core)
+Cliente (React)                    Servidor (ASP.NET Core)
       │                                      │
       │──── POST /api/auth/login ──────────▶│
-      │     { email, password }              │
-      │                                      │── Valida credenciales
-      │                                      │── BCrypt.Verify(password)
-      │                                      │── Genera AccessToken (60 min)
-      │                                      │── Genera RefreshToken (7 días)
+      │     { correo, contrasena }           │
+      │                                      │── BCrypt.Verify(contrasena)
+      │                                      │── Firma el JWT (60 min)
+      │                                      │── Firma el token anti-CSRF
       │◀─── 200 OK ──────────────────────────│
-      │     { accessToken, refreshToken }    │
+      │     { token, csrfToken, tokenExpira }│
       │                                      │
-      │── [AccessToken en memoria RAM] ──────│
-      │── [RefreshToken en cookie httpOnly] ─│
-      │                                      │
-      │──── GET /api/miembros ─────────────▶│
-      │     Authorization: Bearer <token>    │── Valida firma JWT
-      │                                      │── Extrae Claims
+      │──── POST /api/payments ────────────▶│
+      │     Authorization: Bearer <token>    │── Valida firma y vencimiento
+      │     X-CSRF-TOKEN: <csrfToken>        │── Valida el token anti-CSRF
       │◀─── 200 OK (datos) ─────────────────│
+      │                                      │
+      │  Quedan 10 minutos y está en uso     │
+      │──── POST /api/auth/renew ──────────▶│── ¿Cuenta activa, misma contraseña
+      │     Authorization + X-CSRF-TOKEN     │   y sin llegar a las 12 horas?
+      │◀─── 200 OK (tokens nuevos) ─────────│
 ```
+
+Quien no usa el sistema no renueva: ve un aviso 5 minutos antes y la sesión se cierra al vencer el token.
 
 ### 5.2 Configuración de Tokens
 
-| Parámetro         | Valor              | Justificación                                     |
-|-------------------|--------------------|---------------------------------------------------|
-| **AccessToken**   | Expiración: 60 min | Ventana de ataque limitada en caso de compromiso  |
-| **RefreshToken**  | Expiración: 7 días | Balance entre seguridad y experiencia de usuario  |
-| **Almacenamiento**| RAM del cliente    | Evita ataques XSS por acceso a localStorage       |
-| **Algoritmo**     | HS256 / RS256      | Firma criptográfica verificable por el servidor   |
+| Parámetro          | Valor                   | Justificación                                                        |
+|--------------------|-------------------------|----------------------------------------------------------------------|
+| **JWT**            | 60 minutos              | Ventana limitada si alguien lo obtiene (`JwtSettings:ExpirationMinutes`) |
+| **Renovación**     | `POST /api/auth/renew`  | Con el token vigente: no hay un token de larga duración que proteger |
+| **Tiempo máximo**  | 12 horas                | Después se vuelve a escribir la contraseña                           |
+| **Contraseña**     | Al cambiar, no renueva  | Las demás sesiones terminan antes de una hora                        |
+| **Almacenamiento** | `localStorage`          | Compartido entre pestañas; React escapa el contenido que muestra     |
+| **Algoritmo**      | HS256                   | Firma verificable por la API y los microservicios                    |
 
 ### 5.3 Claims del Token
 
 ```json
 {
-  "sub": "user-guid-aqui",
-  "email": "usuario@sportify.com",
-  "roles": ["ADMIN", "ENTRENADOR"],
-  "clubId": "club-guid-aqui",
+  "sub": "4",
+  "email": "miembro@sportify.com",
+  "http://schemas.microsoft.com/ws/2008/06/identity/claims/role": "MIEMBRO",
+  "jti": "identificador único del token",
   "iat": 1234567890,
-  "exp": 1234571490
+  "exp": 1234571490,
+  "session_limit": 1234611090,
+  "cred": "HMAC de la contraseña cifrada, con una llave del servidor"
 }
 ```
 
@@ -503,7 +510,7 @@ builder.Services.AddRateLimiter(options =>
 |-------------------------|-------------------------------------------------|-----------|
 | HTTPS en producción     | Redirección forzada `UseHttpsRedirection()`     | Activo    |
 | Hash de contraseñas     | BCrypt, cost factor 12                          | Activo    |
-| JWT de corta duración   | AccessToken 60 min / RefreshToken 7 días        | Activo    |
+| JWT de corta duración   | 60 min renovables, 12 horas como máximo         | Activo    |
 | Autorización por roles  | `[Authorize(Roles = "...")]`                    | Activo    |
 | Validación de entrada   | FluentValidation en todas las operaciones       | Activo    |
 | CORS restringido        | Solo dominio del frontend declarado             | Activo    |

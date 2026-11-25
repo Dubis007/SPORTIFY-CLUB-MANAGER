@@ -1,4 +1,5 @@
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
+import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, setUnauthorizedHandler } from './apiClient';
 import { getStoredCsrfToken, setStoredCsrfToken } from '../../utils/csrfTokenManager';
@@ -116,6 +117,29 @@ describe('apiClient — token anti-CSRF obligatorio', () => {
 
     await expect(apiClient.put('/api/plans/1', {})).rejects.toMatchObject({ response: { status: 403 } });
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('si la sesión no se pudo renovar, pasa el motivo de la API; en las demás peticiones no', async () => {
+    const onUnauthorized = vi.fn();
+    server = () => ({ status: 401, data: { detail: 'La contraseña de la cuenta cambió.' } });
+
+    setUnauthorizedHandler(onUnauthorized);
+    await expect(apiClient.post('/api/auth/renew')).rejects.toBeDefined();
+    expect(onUnauthorized).toHaveBeenLastCalledWith('La contraseña de la cuenta cambió.');
+
+    setUnauthorizedHandler(onUnauthorized);
+    await expect(apiClient.get('/api/plans')).rejects.toBeDefined();
+    expect(onUnauthorized).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('quien avisa por su cuenta puede pedir que el fallo no abra un aviso flotante', async () => {
+    server = () => ({ status: 503 });
+
+    await expect(apiClient.post('/api/auth/renew', undefined, { silentErrors: true })).rejects.toBeDefined();
+    expect(toast.error).not.toHaveBeenCalled();
+
+    await expect(apiClient.get('/api/plans')).rejects.toBeDefined();
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
   it('las credenciales inválidas del login no cierran la sesión', async () => {

@@ -165,6 +165,9 @@ public sealed class GlobalAuditMiddleware
         if (statusCode is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)
             return ("ACCESS_DENIED", resource, idSegment);
 
+        if (path.Contains("/auth/renew", StringComparison.OrdinalIgnoreCase))
+            return ("SESSION_RENEWED", "Auth", idSegment);
+
         if (path.Contains("/promote", StringComparison.OrdinalIgnoreCase))
             return ("PROMOTE", "Usuario", idSegment);
 

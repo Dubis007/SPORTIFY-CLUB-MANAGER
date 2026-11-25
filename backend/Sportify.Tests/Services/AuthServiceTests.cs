@@ -30,7 +30,9 @@ public class AuthServiceTests
         mockUsers.Setup(r => r.GetByEmailAsync("admin@sportify.com")).ReturnsAsync(user);
 
         var mockJwt = new Mock<IJwtTokenService>();
-        mockJwt.Setup(j => j.GenerateToken(1, "admin@sportify.com", "ADMIN")).Returns("jwt-token-test");
+        var expira = DateTime.UtcNow.AddMinutes(60);
+        mockJwt.Setup(j => j.GenerateToken(user, "ADMIN", It.IsAny<DateTime>()))
+            .Returns(new SessionToken("jwt-token-test", expira));
 
         var service = new AuthService(mockUsers.Object, mockJwt.Object);
         var result = await service.LoginAsync(new LoginDto
@@ -40,6 +42,7 @@ public class AuthServiceTests
         });
 
         Assert.Equal("jwt-token-test", result.Token);
+        Assert.Equal(expira, result.TokenExpira); // Antes anunciaba 8 horas para un token de 60 minutos
         Assert.Equal("ADMIN", result.Usuario.Rol);
         Assert.Equal("admin@sportify.com", result.Usuario.Correo);
     }
@@ -111,6 +114,93 @@ public class AuthServiceTests
             }));
 
         Assert.Contains("bloqueada", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static Usuario BuildSessionUser(bool activo = true) => new()
+    {
+        Id = 4,
+        Nombre = "Mario",
+        Apellido = "Miembro",
+        Correo = "miembro@sportify.com",
+        ContrasenaHash = "$2a$11$hash",
+        Activo = activo,
+        UsuarioRoles = [new UsuarioRol { Rol = new Rol { Nombre = "ENTRENADOR" } }]
+    };
+
+    private static (AuthService Service, Mock<IJwtTokenService> Jwt) BuildSessionService(Usuario? user, bool credencialVigente = true)
+    {
+        var users = new Mock<IUserRepository>();
+        users.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(user);
+        var jwt = new Mock<IJwtTokenService>();
+        jwt.Setup(j => j.MatchesCredential(It.IsAny<Usuario>(), "cred")).Returns(credencialVigente);
+        jwt.Setup(j => j.GenerateToken(It.IsAny<Usuario>(), It.IsAny<string>(), It.IsAny<DateTime>()))
+            .Returns(new SessionToken("jwt-nuevo", DateTime.UtcNow.AddMinutes(60)));
+        jwt.Setup(j => j.GenerateCsrfToken(4)).Returns("csrf-nuevo");
+        return (new AuthService(users.Object, jwt.Object), jwt);
+    }
+
+    [Fact]
+    public async Task RenewAsync_EntregaTokensNuevosConElRolActualYElMismoLimite()
+    {
+        var (service, jwt) = BuildSessionService(BuildSessionUser());
+        var limite = DateTime.UtcNow.AddHours(3);
+
+        var sesion = await service.RenewAsync(new CurrentSession(4, limite, "cred"));
+
+        Assert.Equal("jwt-nuevo", sesion.Token);
+        Assert.Equal("csrf-nuevo", sesion.CsrfToken);
+        Assert.Equal("ENTRENADOR", sesion.Usuario.Rol);
+        jwt.Verify(j => j.GenerateToken(It.IsAny<Usuario>(), "ENTRENADOR", limite), Times.Once);
+    }
+
+    [Fact]
+    public async Task RenewAsync_NoRenuevaDespuesDelTiempoMaximo()
+    {
+        var (service, _) = BuildSessionService(BuildSessionUser());
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RenewAsync(new CurrentSession(4, DateTime.UtcNow.AddSeconds(-1), "cred")));
+        Assert.Contains("tiempo máximo", ex.Message);
+
+        // Un token de antes de esta versión no trae el límite
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RenewAsync(new CurrentSession(4, null, "cred")));
+    }
+
+    [Fact]
+    public async Task RenewAsync_ConLaContrasenaCambiada_PideIniciarSesion()
+    {
+        var (service, jwt) = BuildSessionService(BuildSessionUser(), credencialVigente: false);
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RenewAsync(new CurrentSession(4, DateTime.UtcNow.AddHours(3), "cred")));
+
+        Assert.Contains("contraseña", ex.Message);
+        jwt.Verify(j => j.GenerateToken(It.IsAny<Usuario>(), It.IsAny<string>(), It.IsAny<DateTime>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RenewAsync_CuentaDesactivadaOBorrada_NoSigue(bool existe)
+    {
+        var (service, _) = BuildSessionService(existe ? BuildSessionUser(activo: false) : null);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RenewAsync(new CurrentSession(4, DateTime.UtcNow.AddHours(3), "cred")));
+    }
+
+    [Fact]
+    public async Task IssueAsync_AbreUnaSesionNuevaDeDoceHoras()
+    {
+        var (service, jwt) = BuildSessionService(BuildSessionUser());
+
+        await service.IssueAsync(4);
+
+        jwt.Verify(j => j.GenerateToken(
+            It.IsAny<Usuario>(),
+            "ENTRENADOR",
+            It.Is<DateTime>(l => Math.Abs((l - DateTime.UtcNow).TotalHours - AuthService.MaxSessionHours) < 0.01)), Times.Once);
     }
 
     [Fact]

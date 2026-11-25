@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Mail, Lock, AlertCircle, ArrowRight, Clock } from 'lucide-react';
 import { useLoginViewModel } from '../../viewmodels/useLoginViewModel';
+import { readSessionNotice } from '../../utils/sessionStore';
 import { loginSchema } from '../../validations/schemas';
 // Se importa como recurso del código: si el archivo falta, la compilación falla en lugar de mostrar un logo roto
 import sportifyLogo from '../../assets/sportify-logo.svg';
@@ -12,6 +14,7 @@ type LoginFormInputs = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const { handleLogin, loading, error } = useLoginViewModel();
+  const [notice] = useState(readSessionNotice);
 
   const {
     register,
@@ -57,6 +60,15 @@ export default function LoginPage() {
 
         {/* Formulario Flotante */}
         <div className="p-8">
+          {notice && !error && (
+            <div
+              role="alert"
+              className="bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-xl p-3.5 mb-6 text-xs font-medium flex items-center gap-2.5 backdrop-blur-sm"
+            >
+              <Clock size={16} className="shrink-0 text-amber-400" aria-hidden="true" />
+              <span>{notice}</span>
+            </div>
+          )}
           {error && (
             <div
               role="alert"

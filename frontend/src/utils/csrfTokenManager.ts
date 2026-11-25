@@ -3,6 +3,8 @@
  * Prepara los componentes y el cliente HTTP para recibir, validar y adjuntar X-CSRF-TOKEN y Bearer JWT.
  */
 
+import { decodeJwtPayload } from './sessionToken';
+
 const CSRF_STORAGE_KEY = 'csrf_token';
 
 /** Código del 403 que responde la API cuando el token falta, venció o es de otra sesión. */
@@ -68,19 +70,8 @@ export function isJwtTokenValid(token: string | null | undefined): boolean {
     return trimmed.length >= 8;
   }
 
-  try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-    const jsonPayload = atob(padded);
-    const payload = JSON.parse(jsonPayload) as { exp?: number };
+  const payload = decodeJwtPayload(trimmed);
+  if (!payload) return false;
 
-    if (typeof payload.exp === 'number') {
-      const nowSeconds = Math.floor(Date.now() / 1000);
-      return payload.exp > nowSeconds;
-    }
-
-    return true;
-  } catch {
-    return false;
-  }
+  return typeof payload.exp !== 'number' || payload.exp > Math.floor(Date.now() / 1000);
 }

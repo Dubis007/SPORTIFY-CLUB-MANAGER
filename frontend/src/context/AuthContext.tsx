@@ -5,12 +5,14 @@ import React, {
   useEffect,
   useLayoutEffect,
   useCallback,
+  useRef,
   ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import SessionExpiryDialog from '../components/session/SessionExpiryDialog';
 import { ColorScheme, ThemePreference, User } from '../models';
 import { setUnauthorizedHandler } from '../services/api/apiClient';
+import { authService } from '../services/auth/authService';
 import { profileService } from '../services/profile/profileService';
 import {
   applyColorScheme,
@@ -22,7 +24,19 @@ import {
   subscribeToSystemColorScheme,
   THEME_STORAGE_KEY,
 } from '../utils/colorScheme';
-import { clearStoredCsrfToken, isJwtTokenValid, setStoredCsrfToken } from '../utils/csrfTokenManager';
+import { isJwtTokenValid } from '../utils/csrfTokenManager';
+import {
+  clearSession,
+  getStoredToken,
+  readStoredSession,
+  replaceSession,
+  saveSession,
+  saveSessionNotice,
+  saveSessionUser,
+  subscribeToSession,
+  type StoredSession,
+} from '../utils/sessionStore';
+import { useSessionKeeper } from './useSessionKeeper';
 
 interface AuthContextType {
   user: User | null;
@@ -41,31 +55,16 @@ interface AuthContextType {
   updateSessionUser: (partial: Partial<User>) => void;
 }
 
+const SESSION_EXPIRED = 'Tu sesión expiró. Inicia sesión de nuevo.';
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Se lee al crear el estado (no en un useEffect) para que ProtectedRoute vea la sesión
-// desde el primer render y no mande a /login al recargar una página protegida.
-const readStoredSession = (): { token: string | null; user: User | null } => {
-  const storedToken = localStorage.getItem('token');
-  const storedUser = localStorage.getItem('user');
-
-  if (storedToken && storedUser && isJwtTokenValid(storedToken)) {
-    try {
-      const parsedUser: User = JSON.parse(storedUser);
-      return { token: storedToken, user: parsedUser };
-    } catch (e) {
-      console.error('Failed to parse user from localStorage', e);
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      clearStoredCsrfToken();
-    }
-  }
-  return { token: null, user: null };
-};
-
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(() => readStoredSession().user);
-  const [token, setToken] = useState<string | null>(() => readStoredSession().token);
+  // Se lee al crear el estado (no en un useEffect) para que ProtectedRoute vea la sesión desde el primer render y no
+  // mande a /login al recargar una página protegida
+  const [session, setSession] = useState<StoredSession>(readStoredSession);
+  const { user, token } = session;
+  const sessionRef = useRef(session);
   // El mismo valor que el script en línea de index.html aplicó antes del primer pintado
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>(readStoredThemePreference);
   const [systemTheme, setSystemTheme] = useState<ColorScheme>(getSystemColorScheme);
@@ -96,25 +95,35 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     storeThemePreference(preference);
   };
 
+  // Lo guardado en el navegador manda: aquí se refleja lo que cambie en esta pestaña o en otra
+  useEffect(
+    () =>
+      subscribeToSession((source) => {
+        const previous = sessionRef.current;
+        const next = readStoredSession();
+        sessionRef.current = next;
+
+        if (source === 'other-tab' && previous.user && !next.user) {
+          saveSessionNotice(isJwtTokenValid(previous.token) ? 'La sesión se cerró en otra pestaña.' : SESSION_EXPIRED);
+        }
+        setSession(next);
+        // Entró otra persona en otra pestaña: lo que hay en pantalla es de la anterior
+        if (previous.user && next.user && previous.user.id !== next.user.id) {
+          navigate('/', { replace: true });
+        }
+      }),
+    [navigate]
+  );
+
   const login = (newToken: string, newUser: User, newCsrfToken?: string) => {
-    setToken(newToken);
-    setUser(newUser);
-    localStorage.setItem('token', newToken);
-    localStorage.setItem('user', JSON.stringify(newUser));
+    saveSession(newToken, newUser, newCsrfToken);
     // El tema de la cuenta: las cuentas nuevas traen "system" y las existentes conservan "light" o "dark"
     applyThemePreference(normalizeThemePreference(newUser.preferenciaTema));
-    if (newCsrfToken) {
-      setStoredCsrfToken(newCsrfToken);
-    }
   };
 
   const updateSessionUser = useCallback((partial: Partial<User>) => {
-    setUser((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, ...partial };
-      localStorage.setItem('user', JSON.stringify(updated));
-      return updated;
-    });
+    const current = sessionRef.current.user;
+    if (current) saveSessionUser({ ...current, ...partial });
     if (partial.preferenciaTema !== undefined) {
       const preference = normalizeThemePreference(partial.preferenciaTema);
       setThemePreferenceState(preference);
@@ -138,22 +147,34 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   );
 
   const logout = useCallback(() => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    clearStoredCsrfToken();
+    saveSessionNotice(null);
+    clearSession();
+  }, []);
+
+  // La sesión terminó sin que la persona la cerrara: la página de inicio le dice por qué
+  const endSession = useCallback((reason = SESSION_EXPIRED) => {
+    if (sessionRef.current.user) saveSessionNotice(reason);
+    clearSession();
   }, []);
 
   // 401 en cualquier petición autenticada: cerrar sesión y volver al login sin recargar
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      logout();
+    setUnauthorizedHandler((reason) => {
+      endSession(reason);
       navigate('/login', { replace: true });
-      toast('Tu sesión expiró. Inicia sesión de nuevo.', { id: 'session-expired', icon: '🔒' });
     });
     return () => setUnauthorizedHandler(null);
-  }, [logout, navigate]);
+  }, [endSession, navigate]);
+
+  const renewSession = useCallback(async () => {
+    const tokenBefore = getStoredToken();
+    const renewed = await authService.renew();
+    // Mientras respondía pudo cerrarse la sesión o entrar otra persona en otra pestaña
+    if (tokenBefore !== null && getStoredToken() === tokenBefore) replaceSession(renewed);
+  }, []);
+
+  const onExpired = useCallback(() => endSession(), [endSession]);
+  const { warning, extend, dismiss } = useSessionKeeper({ token, renew: renewSession, onExpired });
 
   return (
     <AuthContext.Provider
@@ -171,6 +192,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }}
     >
       {children}
+      <SessionExpiryDialog warning={warning} onExtend={extend} onDismiss={dismiss} onLogout={logout} />
     </AuthContext.Provider>
   );
 };

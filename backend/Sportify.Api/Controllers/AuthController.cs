@@ -1,7 +1,7 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Sportify.Api.Extensions;
 using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.Auth;
 using Sportify.Application.Interfaces;
@@ -41,18 +41,22 @@ public class AuthController : ControllerBase
             httpContext.Items[GlobalAuditMiddleware.LoginRoleItemKey] = response.Usuario.Rol;
         }
 
-        if (!string.IsNullOrWhiteSpace(response.CsrfToken) && Response != null)
-        {
-            Response.Headers["X-CSRF-TOKEN"] = response.CsrfToken;
-            Response.Cookies.Append("XSRF-TOKEN", response.CsrfToken, new CookieOptions
-            {
-                HttpOnly = false,
-                SameSite = SameSiteMode.Strict,
-                Secure = Request?.IsHttps ?? false,
-                Expires = response.TokenExpira
-            });
-        }
+        Response.AppendSessionTokens(response);
+        return Ok(response);
+    }
 
+    /// <summary>
+    /// Alarga la sesión antes de que venza: entrega un JWT nuevo de 60 minutos, sin pasar del tiempo máximo de la sesión.
+    /// </summary>
+    [HttpPost("renew")]
+    [Authorize]
+    [EnableRateLimiting("SessionRateLimit")]
+    [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Renew()
+    {
+        var response = await _authService.RenewAsync(User.ReadSession());
+        Response.AppendSessionTokens(response);
         return Ok(response);
     }
 
@@ -64,11 +68,7 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public IActionResult GetCsrfToken()
     {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
-        if (!int.TryParse(userIdClaim, out var userId))
-            return Unauthorized();
-
-        var csrfToken = _jwtTokenService.GenerateCsrfToken(userId);
+        var csrfToken = _jwtTokenService.GenerateCsrfToken(User.ReadSession().UsuarioId);
         Response.Headers["X-CSRF-TOKEN"] = csrfToken;
         Response.Headers.CacheControl = "no-store";
         return Ok(new { csrfToken });

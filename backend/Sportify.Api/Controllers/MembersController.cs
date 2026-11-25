@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using Sportify.Api.Extensions;
 using Sportify.Application.Interfaces;
 
 namespace Sportify.Api.Controllers;
@@ -14,15 +15,18 @@ public class MembersController : ControllerBase
     private readonly IMemberProfileService _memberProfileService;
     private readonly IMembershipService _membershipService;
     private readonly IRegistrationService _registrationService;
+    private readonly IAuthService _authService;
 
     public MembersController(
         IMemberProfileService memberProfileService,
         IMembershipService membershipService,
-        IRegistrationService registrationService)
+        IRegistrationService registrationService,
+        IAuthService authService)
     {
         _memberProfileService = memberProfileService;
         _membershipService = membershipService;
         _registrationService = registrationService;
+        _authService = authService;
     }
 
     private int GetUserId()
@@ -49,7 +53,9 @@ public class MembersController : ControllerBase
         if (!success)
             return BadRequest(new { message = "La contraseña actual es incorrecta o el usuario no existe." });
 
-        return Ok(new { message = "Contraseña actualizada exitosamente." });
+        var sesion = await _authService.IssueAsync(userId);
+        Response.AppendSessionTokens(sesion);
+        return Ok(new { message = "Contraseña actualizada exitosamente.", sesion });
     }
 
     [HttpGet("me/payments")]

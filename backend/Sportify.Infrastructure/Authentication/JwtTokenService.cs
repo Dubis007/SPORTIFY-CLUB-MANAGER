@@ -4,7 +4,9 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using Sportify.Application.DTOs.Auth;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Entities;
 
 namespace Sportify.Infrastructure.Authentication;
 
@@ -17,7 +19,7 @@ public class JwtTokenService : IJwtTokenService
         _configuration = configuration;
     }
 
-    public string GenerateToken(int userId, string email, string role)
+    public SessionToken GenerateToken(Usuario usuario, string role, DateTime sessionLimitUtc)
     {
         var secret = _configuration["JwtSettings:Secret"]
             ?? throw new InvalidOperationException("JwtSettings:Secret no esta configurado.");
@@ -33,25 +35,49 @@ public class JwtTokenService : IJwtTokenService
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+        var now = DateTime.UtcNow;
+        var expires = now.AddMinutes(expirationMinutes);
+        if (expires > sessionLimitUtc)
+            expires = sessionLimitUtc;
+
         var claims = new[]
         {
-            new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
-            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, email),
+            new Claim(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Email, usuario.Correo),
             new Claim(ClaimTypes.Role, role),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim(JwtRegisteredClaimNames.Iat, ToUnix(now), ClaimValueTypes.Integer64),
+            new Claim(SessionClaims.Limit, ToUnix(sessionLimitUtc), ClaimValueTypes.Integer64),
+            new Claim(SessionClaims.Credential, ComputeCredential(usuario, secret))
         };
 
         var token = new JwtSecurityToken(
             issuer: issuer,
             audience: audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(expirationMinutes),
+            expires: expires,
             signingCredentials: credentials
         );
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return new SessionToken(new JwtSecurityTokenHandler().WriteToken(token), token.ValidTo);
     }
+
+    public bool MatchesCredential(Usuario usuario, string? credential)
+    {
+        var secret = _configuration["JwtSettings:Secret"];
+        return !string.IsNullOrWhiteSpace(secret)
+            && !string.IsNullOrEmpty(credential)
+            && CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(credential), Encoding.UTF8.GetBytes(ComputeCredential(usuario, secret)));
+    }
+
+    // Huella con llave: del JWT, que cualquiera puede leer, no se saca nada sobre la contraseña
+    private static string ComputeCredential(Usuario usuario, string secret) =>
+        Base64UrlEncoder.Encode(HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes($"SESSION::{secret}"), Encoding.UTF8.GetBytes($"{usuario.Id}:{usuario.ContrasenaHash}")));
+
+    private static string ToUnix(DateTime utc) => new DateTimeOffset(utc).ToUnixTimeSeconds().ToString();
 
     public bool ValidateJwtToken(string? jwtToken, out int userId, out string role)
     {

@@ -67,7 +67,7 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 2
             }));
 
-    // Token anti-CSRF de una sesión abierta: cupo por usuario, porque todo el club puede salir por la misma dirección IP
+    // Renovar la sesión o su token anti-CSRF: cupo por usuario, porque todo el club puede salir por la misma dirección IP
     options.AddPolicy("SessionRateLimit", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
@@ -122,7 +122,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["JwtSettings:Issuer"],
             ValidAudience = builder.Configuration["JwtSettings:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(key)
+            IssuerSigningKey = new SymmetricSecurityKey(key),
+            // Por defecto son 5 minutos: un token de 60 seguía sirviendo hasta el 65
+            ClockSkew = TimeSpan.FromMinutes(1)
         };
     });
 

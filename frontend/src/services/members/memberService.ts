@@ -1,4 +1,5 @@
 import { apiClient } from '../api/apiClient';
+import { replaceSession } from '../../utils/sessionStore';
 
 export interface MemberMembership {
   id: number;
@@ -37,6 +38,8 @@ export const memberService = {
 
   changePassword: async (data: any) => {
     const response = await apiClient.post('/api/members/me/change-password', data);
+    // Con la contraseña nueva la sesión anterior ya no se renueva: se sigue con la que llega
+    if (response.data?.sesion) replaceSession(response.data.sesion);
     return response.data;
   },
 

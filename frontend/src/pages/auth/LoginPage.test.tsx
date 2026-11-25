@@ -19,6 +19,7 @@ const renderLogin = () =>
 describe('LoginPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
   });
 
   it('muestra el logotipo del proyecto con dimensiones fijas, sin depender del antiguo /vite.svg', () => {
@@ -31,6 +32,18 @@ describe('LoginPage', () => {
     expect(src).not.toMatch(/vite\.svg/);
     expect(logo).toHaveAttribute('width', '28');
     expect(logo).toHaveAttribute('height', '28');
+  });
+
+  it('dice por qué se cerró la sesión', () => {
+    sessionStorage.setItem('session_notice', 'Tu sesión expiró. Inicia sesión de nuevo.');
+    renderLogin();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Tu sesión expiró. Inicia sesión de nuevo.');
+  });
+
+  it('si la persona la cerró, no muestra ningún aviso', () => {
+    renderLogin();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('rechaza un correo con formato inválido, lo explica junto al campo y no intenta iniciar sesión', async () => {

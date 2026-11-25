@@ -1,5 +1,6 @@
 import { apiClient } from '../api/apiClient';
 import { DocumentType, ThemePreference } from '../../models';
+import { replaceSession } from '../../utils/sessionStore';
 
 export const profileService = {
   getProfile: async () => {
@@ -9,6 +10,8 @@ export const profileService = {
 
   changePassword: async (data: { currentPassword: string; newPassword: string }) => {
     const response = await apiClient.post('/api/profile/change-password', data);
+    // Con la contraseña nueva la sesión anterior ya no se renueva: se sigue con la que llega
+    if (response.data?.sesion) replaceSession(response.data.sesion);
     return response.data;
   },
 

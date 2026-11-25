@@ -2,6 +2,7 @@ import axios, { type InternalAxiosRequestConfig } from 'axios';
 import toast from 'react-hot-toast';
 import { sanitizePayloadObject } from '../../utils/xssSanitizer';
 import { normalizeApiErrorData } from '../../utils/apiError';
+import { clearSession, getStoredToken } from '../../utils/sessionStore';
 import {
   getStoredCsrfToken,
   isCsrfRejection,
@@ -13,6 +14,8 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     /** La petición ya se repitió con un token anti-CSRF nuevo. */
     csrfRetried?: boolean;
+    /** Quien hace la petición informa el fallo: sin aviso flotante. */
+    silentErrors?: boolean;
   }
 }
 
@@ -26,6 +29,8 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+const RENEW_URL = '/api/auth/renew';
 
 // En estas rutas el 401 significa credenciales inválidas: lo muestra la propia pantalla
 const CREDENTIAL_URLS = ['/api/auth/login', '/api/auth/forgot-password', '/api/auth/reset-password'];
@@ -47,16 +52,16 @@ const requestCsrfToken = () => {
 };
 
 // AuthContext registra aquí cómo cerrar sesión y navegar a /login sin recargar la página
-let onUnauthorized: (() => void) | null = null;
+let onUnauthorized: ((reason?: string) => void) | null = null;
 let handlingUnauthorized = false;
 
-export const setUnauthorizedHandler = (handler: (() => void) | null) => {
+export const setUnauthorizedHandler = (handler: ((reason?: string) => void) | null) => {
   onUnauthorized = handler;
   handlingUnauthorized = false;
 };
 
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = getStoredToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -108,14 +113,14 @@ apiClient.interceptors.response.use(
       if (!handlingUnauthorized) {
         handlingUnauthorized = true;
         if (onUnauthorized) {
-          onUnauthorized();
+          // Al no renovarla, la API dice por qué: cambió la contraseña, se desactivó la cuenta…
+          onUnauthorized(config?.url === RENEW_URL ? error.response.data?.message : undefined);
         } else {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
+          clearSession();
           window.location.href = '/login';
         }
       }
-    } else if (status !== undefined && status >= 500) {
+    } else if (status !== undefined && status >= 500 && !config?.silentErrors) {
       // id fijo: errores repetidos (p. ej. el refresco del dashboard) no apilan toasts
       toast.error(error.response?.data?.message || 'Error del servidor. Intenta de nuevo más tarde.', {
         id: 'server-error',

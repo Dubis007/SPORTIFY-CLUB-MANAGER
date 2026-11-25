@@ -1,7 +1,10 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Sportify.Api.Extensions;
 using Sportify.Api.Middlewares;
+using Sportify.Application.DTOs.Auth;
+using Sportify.Domain.Entities;
 using Sportify.Infrastructure.Authentication;
 
 namespace Sportify.Tests.Services;
@@ -27,7 +30,7 @@ public class JwtAndCsrfSecurityTests
     public void GenerateToken_Y_ValidateJwtToken_ValidaFirmaYClaimsCorrectamente()
     {
         var service = CreateTokenService();
-        var jwt = service.GenerateToken(userId: 7, email: "carlos@sportify.com", role: "CONTADOR");
+        var jwt = service.GenerateToken(BuildUser(), "CONTADOR", DateTime.UtcNow.AddHours(12)).Token;
 
         var isValid = service.ValidateJwtToken(jwt, out var userId, out var role);
 
@@ -35,6 +38,92 @@ public class JwtAndCsrfSecurityTests
         Assert.Equal(7, userId);
         Assert.Equal("CONTADOR", role);
         Assert.False(service.ValidateJwtToken(jwt + "tampered", out _, out _));
+    }
+
+    private static Usuario BuildUser(string contrasenaHash = "$2a$11$hash-inicial") => new()
+    {
+        Id = 7,
+        Correo = "carlos@sportify.com",
+        ContrasenaHash = contrasenaHash
+    };
+
+    private static ClaimsPrincipal ReadPrincipal(string jwt) =>
+        new(new ClaimsIdentity(new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(jwt).Claims, "TestAuth"));
+
+    [Fact]
+    public void GenerateToken_DuraSesentaMinutosYAnunciaElVencimientoReal()
+    {
+        var antes = DateTime.UtcNow;
+        var token = CreateTokenService().GenerateToken(BuildUser(), "CONTADOR", antes.AddHours(12));
+
+        Assert.InRange((token.ExpiraUtc - antes).TotalMinutes, 59.9, 60.1);
+        Assert.Equal(DateTimeKind.Utc, token.ExpiraUtc.Kind);
+        Assert.Equal(
+            token.ExpiraUtc,
+            new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(token.Token).ValidTo);
+    }
+
+    [Fact]
+    public void GenerateToken_NuncaPasaDelLimiteDeLaSesion()
+    {
+        var limite = DateTime.UtcNow.AddMinutes(20);
+
+        var token = CreateTokenService().GenerateToken(BuildUser(), "CONTADOR", limite);
+
+        Assert.InRange((limite - token.ExpiraUtc).TotalSeconds, 0, 1);
+    }
+
+    [Fact]
+    public void ReadSession_TraeElLimiteYLaCredencialDelToken()
+    {
+        var service = CreateTokenService();
+        var usuario = BuildUser();
+        var limite = DateTime.UtcNow.AddHours(12);
+
+        var sesion = ReadPrincipal(service.GenerateToken(usuario, "CONTADOR", limite).Token).ReadSession();
+
+        Assert.Equal(7, sesion.UsuarioId);
+        Assert.InRange((limite - sesion.LimiteUtc!.Value).TotalSeconds, 0, 1);
+        Assert.True(service.MatchesCredential(usuario, sesion.Credencial));
+    }
+
+    [Fact]
+    public void LaCredencial_DejaDeCoincidirAlCambiarLaContrasenaOElUsuario()
+    {
+        var service = CreateTokenService();
+        var credencial = ReadPrincipal(service.GenerateToken(BuildUser(), "CONTADOR", DateTime.UtcNow.AddHours(12)).Token)
+            .FindFirst(SessionClaims.Credential)!.Value;
+
+        Assert.False(service.MatchesCredential(BuildUser("$2a$11$hash-nuevo"), credencial));
+        var otro = BuildUser();
+        otro.Id = 8;
+        Assert.False(service.MatchesCredential(otro, credencial));
+        Assert.False(service.MatchesCredential(BuildUser(), null));
+        Assert.False(service.MatchesCredential(BuildUser(), ""));
+        Assert.DoesNotContain("hash-inicial", credencial);
+    }
+
+    [Fact]
+    public void ReadSession_DeUnTokenAnteriorSinEsosDatos_NoInventaUnLimite()
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "7")], "TestAuth"));
+
+        Assert.Equal(new CurrentSession(7, null, null), principal.ReadSession());
+    }
+
+    [Fact]
+    public void AppendSessionTokens_LaCookieVenceConLaSesion()
+    {
+        var context = new DefaultHttpContext();
+        var expira = new DateTime(2026, 11, 25, 6, 0, 0, DateTimeKind.Utc);
+
+        context.Response.AppendSessionTokens(new LoginResponseDto { CsrfToken = "csrf.firma", TokenExpira = expira });
+
+        Assert.Equal("csrf.firma", context.Response.Headers["X-CSRF-TOKEN"]);
+        Assert.Equal("no-store", context.Response.Headers.CacheControl);
+        var cookie = context.Response.Headers.SetCookie.ToString();
+        Assert.Contains("expires=Wed, 25 Nov 2026 06:00:00 GMT", cookie);
+        Assert.Contains("samesite=strict", cookie);
     }
 
     [Fact]

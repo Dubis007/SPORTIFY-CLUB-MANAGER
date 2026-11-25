@@ -23,7 +23,8 @@ public class MemberSelfServiceControllerTests
         return new MembersController(
             new Mock<IMemberProfileService>().Object,
             (membershipService ?? new Mock<IMembershipService>()).Object,
-            (registrationService ?? new Mock<IRegistrationService>()).Object)
+            (registrationService ?? new Mock<IRegistrationService>()).Object,
+            new Mock<IAuthService>().Object)
         {
             ControllerContext = new ControllerContext
             {
