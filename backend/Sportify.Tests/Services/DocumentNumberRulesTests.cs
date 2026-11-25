@@ -68,7 +68,7 @@ public class DocumentNumberRulesTests
     {
         var repo = new Mock<IMemberProfileRepository>();
         repo.Setup(r => r.GetUserByIdAsync(4)).ReturnsAsync(new Usuario { Id = 4, NumeroDocumento = "PROV-000004" });
-        var service = new MemberProfileService(repo.Object);
+        var service = new MemberProfileService(repo.Object, Mock.Of<IUserRepository>());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateDocumentAsync(4, "CC", "ABC" + new string('1', 77)));
         repo.Verify(r => r.UpdateUserAsync(It.IsAny<Usuario>()), Times.Never);
@@ -102,6 +102,94 @@ public class DocumentNumberRulesTests
             Correo = "miembro@sportify.com",
             NumeroDocumento = "OTRO-NO-VALIDO"
         }));
+    }
+
+    /// <summary>El documento 1012345678 es de la cuenta 9.</summary>
+    private static Mock<IUserRepository> RepoConDocumentoOcupado(Usuario usuario)
+    {
+        var repo = new Mock<IUserRepository>();
+        repo.Setup(r => r.GetByIdAsync(usuario.Id)).ReturnsAsync(usuario);
+        repo.Setup(r => r.DocumentExistsAsync("1012345678", It.IsAny<int?>()))
+            .ReturnsAsync((string _, int? excluido) => excluido != 9);
+        return repo;
+    }
+
+    private static Usuario Mario() =>
+        new() { Id = 4, Nombre = "Mario", Apellido = "Miembro", Correo = "miembro@sportify.com", NumeroDocumento = "PROV-000004" };
+
+    private static SaveMedicalRecordDto Ficha(string identificacion) => new()
+    {
+        Apellidos = "Miembro",
+        TipoDocumento = "TI",
+        Identificacion = identificacion,
+        TipoSangre = "A+",
+        Eps = "Sanitas",
+        Acudientes = [new() { Nombres = "Ana", Apellidos = "Gómez", Telefono = "3100001111", TipoDocumento = "CC", Identificacion = "52000111", TipoSangre = "O+" }]
+    };
+
+    [Fact]
+    public async Task DocumentoDeOtraCuenta_NoSeAceptaAlCrearNiAlEditar()
+    {
+        var repo = RepoConDocumentoOcupado(Mario());
+        var service = new UserService(repo.Object);
+
+        var alCrear = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(new CreateUserDto
+        {
+            Nombre = "Nueva",
+            Apellido = "Cuenta",
+            Correo = "nueva@sportify.com",
+            Contrasena = "Password2026!",
+            RolNombre = "MIEMBRO",
+            NumeroDocumento = "1.012.345.678"
+        }));
+        Assert.Contains("1012345678 ya está registrado", alCrear.Message);
+        repo.Verify(r => r.CreateAsync(It.IsAny<Usuario>(), It.IsAny<string>()), Times.Never);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(4, new UpdateUserDto
+        {
+            Nombre = "Mario",
+            Apellido = "Miembro",
+            Correo = "miembro@sportify.com",
+            NumeroDocumento = "1012345678"
+        }));
+        repo.Verify(r => r.UpdateAsync(It.IsAny<Usuario>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DocumentoDeOtraCuenta_NoSeAceptaEnElPerfilNiEnLaFichaMedica()
+    {
+        var mario = Mario();
+        var usuarios = RepoConDocumentoOcupado(mario);
+        var perfiles = new Mock<IMemberProfileRepository>();
+        perfiles.Setup(r => r.GetUserByIdAsync(4)).ReturnsAsync(mario);
+        var fichas = new Mock<IMedicalRecordRepository>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new MemberProfileService(perfiles.Object, usuarios.Object).UpdateDocumentAsync(4, "CC", "1012345678"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new MedicalRecordService(fichas.Object, usuarios.Object).UpsertAsync(4, Ficha("1012345678"), 4, "MIEMBRO"));
+
+        Assert.Equal("PROV-000004", mario.NumeroDocumento);
+        perfiles.Verify(r => r.UpdateUserAsync(It.IsAny<Usuario>()), Times.Never);
+        fichas.Verify(r => r.UpsertAsync(It.IsAny<FichaMedica>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DocumentoPropio_SeConservaAunqueEsteRepetidoDesdeAntes()
+    {
+        // Dos cuentas que ya lo compartían: guardar la ficha u otro dato de una no se bloquea
+        var mario = Mario();
+        mario.NumeroDocumento = "1012345678";
+        var usuarios = RepoConDocumentoOcupado(mario);
+        var perfiles = new Mock<IMemberProfileRepository>();
+        perfiles.Setup(r => r.GetUserByIdAsync(4)).ReturnsAsync(mario);
+        var fichas = new Mock<IMedicalRecordRepository>();
+        fichas.Setup(r => r.UpsertAsync(It.IsAny<FichaMedica>())).ReturnsAsync((FichaMedica f) => f);
+
+        Assert.True(await new MemberProfileService(perfiles.Object, usuarios.Object).UpdateDocumentAsync(4, "CC", "1012345678"));
+        var ficha = await new MedicalRecordService(fichas.Object, usuarios.Object).UpsertAsync(4, Ficha("1012345678"), 4, "MIEMBRO");
+
+        Assert.Equal("1012345678", ficha.Identificacion);
     }
 
     [Fact]

@@ -10,10 +10,12 @@ namespace Sportify.Application.Services;
 public class MemberProfileService : IMemberProfileService
 {
     private readonly IMemberProfileRepository _repository;
+    private readonly IUserRepository _userRepository;
 
-    public MemberProfileService(IMemberProfileRepository repository)
+    public MemberProfileService(IMemberProfileRepository repository, IUserRepository userRepository)
     {
         _repository = repository;
+        _userRepository = userRepository;
     }
 
     public async Task<MemberProfileDto?> GetProfileAsync(int userId)
@@ -65,6 +67,9 @@ public class MemberProfileService : IMemberProfileService
 
         var user = await _repository.GetUserByIdAsync(userId);
         if (user == null) return false;
+
+        if (numero != user.NumeroDocumento)
+            await _userRepository.EnsureDocumentIsFreeAsync(numero, userId);
 
         user.TipoDocumento = tipo;
         user.NumeroDocumento = numero;

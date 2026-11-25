@@ -90,6 +90,9 @@ public class MedicalRecordService : IMedicalRecordService
         // La identificación de la ficha pasa al NumeroDocumento del usuario: misma regla que el documento (CC o TI real)
         var identificacionMiembro = SportifyCategoryRules.ValidateDocumentNumber(
             ValidateNonEmpty(dto.Identificacion, "Identificación del miembro"), "número de identificación del miembro");
+        if (identificacionMiembro != usuario.NumeroDocumento)
+            await _userRepository.EnsureDocumentIsFreeAsync(identificacionMiembro, targetUserId);
+
         var tipoSangreMiembro = ValidateBloodType(dto.TipoSangre, "miembro");
         var eps = XssSanitizer.ValidateAndSanitize(dto.Eps, nameof(dto.Eps));
         var apellidos = XssSanitizer.ValidateAndSanitize(dto.Apellidos, nameof(dto.Apellidos));

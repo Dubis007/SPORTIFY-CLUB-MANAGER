@@ -80,7 +80,7 @@ public class ThemePreferenceTests
         var repo = new Mock<IMemberProfileRepository>();
         repo.Setup(r => r.GetUserByIdAsync(4)).ReturnsAsync(usuario);
 
-        var actualizado = await new MemberProfileService(repo.Object).UpdateThemePreferenceAsync(4, elegido);
+        var actualizado = await new MemberProfileService(repo.Object, Mock.Of<IUserRepository>()).UpdateThemePreferenceAsync(4, elegido);
 
         Assert.True(actualizado);
         Assert.Equal(guardado, usuario.PreferenciaTema);
@@ -106,7 +106,7 @@ public class ThemePreferenceTests
         var repo = new Mock<IMemberProfileRepository>();
         repo.Setup(r => r.GetUserByIdAsync(4)).ReturnsAsync(new Usuario { Id = 4, Nombre = "Mario", PreferenciaTema = "dark" });
 
-        var perfil = await new MemberProfileService(repo.Object).GetProfileAsync(4);
+        var perfil = await new MemberProfileService(repo.Object, Mock.Of<IUserRepository>()).GetProfileAsync(4);
 
         Assert.Equal("dark", perfil?.PreferenciaTema);
     }

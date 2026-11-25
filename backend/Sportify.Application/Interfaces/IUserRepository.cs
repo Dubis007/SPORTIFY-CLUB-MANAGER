@@ -23,6 +23,8 @@ public interface IUserRepository
     Task<(int PagosAprobados, int Entrenamientos, int Evaluaciones)> CountStaffHistoryAsync(int id);
     Task UpdateRoleAsync(int userId, string rolNombre);
     Task<bool> EmailExistsAsync(string email, int? excludeId = null);
+    /// <summary>Otra cuenta ya tiene ese número de documento (el número es de una sola persona, sea CC o TI).</summary>
+    Task<bool> DocumentExistsAsync(string numeroDocumento, int? excludeId = null);
     Task<List<PasswordResetToken>> GetActiveTokensAsync(int userId);
     Task AddResetTokenAsync(PasswordResetToken token);
     Task UpdateResetTokenAsync(PasswordResetToken token);

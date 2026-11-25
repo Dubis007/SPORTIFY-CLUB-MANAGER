@@ -161,6 +161,15 @@ public class UserRepository : IUserRepository
         }
     }
 
+    public async Task<bool> DocumentExistsAsync(string numeroDocumento, int? excludeId = null)
+    {
+        var query = _context.Usuarios.Where(u => u.NumeroDocumento == numeroDocumento);
+        if (excludeId.HasValue)
+            query = query.Where(u => u.Id != excludeId.Value);
+
+        return await query.AnyAsync();
+    }
+
     public async Task<bool> EmailExistsAsync(string email, int? excludeId = null)
     {
         var query = _context.Usuarios.Where(u => u.Correo == email);

@@ -75,6 +75,7 @@ public class UserService : IUserService
         var correo = XssSanitizer.ValidateAndSanitize(dto.Correo, nameof(dto.Correo));
         var tipoDocumento = SportifyCategoryRules.ValidateDocumentType(dto.TipoDocumento);
         var (numeroDocumento, esProvisional) = SportifyCategoryRules.NormalizeDocumentForWrite(dto.NumeroDocumento);
+        await _userRepository.EnsureDocumentIsFreeAsync(numeroDocumento);
         var preferenciaTema = SportifyCategoryRules.NormalizeThemePreference(dto.PreferenciaTema);
 
         // Una sede inexistente terminaba en un 500 al guardar por la clave foránea
@@ -137,6 +138,7 @@ public class UserService : IUserService
             && !string.Equals(dto.NumeroDocumento.Trim(), usuario.NumeroDocumento, StringComparison.OrdinalIgnoreCase))
         {
             var (numDoc, esProv) = SportifyCategoryRules.NormalizeDocumentForWrite(dto.NumeroDocumento);
+            await _userRepository.EnsureDocumentIsFreeAsync(numDoc, id);
             usuario.NumeroDocumento = numDoc;
             usuario.RequiereActualizarDocumento = esProv;
         }
