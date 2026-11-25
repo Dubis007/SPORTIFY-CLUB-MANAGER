@@ -1,9 +1,11 @@
+using System.Globalization;
 using Moq;
 using Sportify.Application.DTOs.Memberships;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Time;
 
 namespace Sportify.Tests.Services;
 
@@ -16,7 +18,7 @@ public class MembershipServiceTests
         var plan = new PlanMembresia { Id = 2, Nombre = "Plan Mensual", DuracionDias = 30, PrecioCOP = 120000m };
 
         var mockRepo = new Mock<IMembershipRepository>();
-        mockRepo.Setup(r => r.UserExistsAsync(4)).ReturnsAsync(true);
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
         mockRepo.Setup(r => r.HasActiveOrPendingMembershipAsync(4)).ReturnsAsync(false);
         mockRepo.Setup(r => r.GetPlanByIdAsync(2)).ReturnsAsync(plan);
         mockRepo.Setup(r => r.AddAsync(It.IsAny<Membresia>()))
@@ -47,7 +49,7 @@ public class MembershipServiceTests
     public async Task CreateMembershipAsync_DuplicateActiveOrPendingMembership_ThrowsInvalidOperationException()
     {
         var mockRepo = new Mock<IMembershipRepository>();
-        mockRepo.Setup(r => r.UserExistsAsync(4)).ReturnsAsync(true);
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
         mockRepo.Setup(r => r.HasActiveOrPendingMembershipAsync(4)).ReturnsAsync(true);
 
         var service = new MembershipService(mockRepo.Object);
@@ -59,6 +61,42 @@ public class MembershipServiceTests
                 PlanMembresiaId = 2,
                 FechaInicio = DateTime.UtcNow
             }));
+    }
+
+    [Fact]
+    public async Task CreateMembershipAsync_QuienNoEsDeportistaActivo_NoRecibeMembresia()
+    {
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.GetPlanByIdAsync(2)).ReturnsAsync(new PlanMembresia { Id = 2, DuracionDias = 30 });
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new MembershipService(mockRepo.Object)
+            .CreateMembershipAsync(new CreateMembershipDto { UsuarioId = 3, PlanMembresiaId = 2, FechaInicio = ColombiaClock.Today }));
+
+        Assert.Contains("deportistas activos", ex.Message);
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<Membresia>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("1990-01-01")]
+    [InlineData("2019-12-31")]
+    [InlineData("2099-01-01")]
+    [InlineData("0001-01-01")]
+    public async Task CreateMembershipAsync_ConElAnioMalEscrito_SeRechaza(string inicio)
+    {
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
+        mockRepo.Setup(r => r.GetPlanByIdAsync(2)).ReturnsAsync(new PlanMembresia { Id = 2, DuracionDias = 30 });
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => new MembershipService(mockRepo.Object)
+            .CreateMembershipAsync(new CreateMembershipDto
+            {
+                UsuarioId = 4,
+                PlanMembresiaId = 2,
+                FechaInicio = DateTime.Parse(inicio, CultureInfo.InvariantCulture)
+            }));
+
+        Assert.Contains("01/01/2020", ex.Message);
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<Membresia>()), Times.Never);
     }
 
     [Fact]

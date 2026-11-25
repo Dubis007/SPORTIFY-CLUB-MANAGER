@@ -110,6 +110,11 @@ describe('Validación de entradas y prevención XSS (competitionSchema, training
     ]);
     // Con una fecha vacía solo se pide esa fecha
     expect(avisos({ fechaFin: '' })).toEqual([['fechaFin', 'Fecha inválida']]);
+    // «26» en la casilla del año queda como el año 26
+    expect(avisos({ fechaHora: '0026-11-15T10:00', fechaFin: '2026-11-15T12:00' })).toEqual([
+      ['fechaHora', 'Revisa el año de la fecha'],
+    ]);
+    expect(avisos({ fechaFin: '2926-11-15T12:00' })).toEqual([['fechaFin', 'Revisa el año de la fecha']]);
   });
 
   it('el cierre de una competencia va después del inicio', () => {

@@ -1,8 +1,15 @@
 import { z } from 'zod';
+import { isInClubDateLimits } from '../utils/clubDates';
 import { containsXssPayload, sanitizeInputText } from '../utils/xssSanitizer';
 
 const XSS_MESSAGE = 'No se permiten etiquetas HTML ni vectores de script (XSS)';
 const isValidDate = (val: string) => !isNaN(Date.parse(val));
+
+const clubDate = () =>
+  z
+    .string()
+    .refine(isValidDate, 'Fecha inválida')
+    .refine((val) => !isValidDate(val) || isInClubDateLimits(val), 'Revisa el año de la fecha');
 
 /** El fin va después del inicio: el aviso se muestra en el campo del fin. */
 const END_AFTER_START = {
@@ -48,8 +55,8 @@ export const userSchema = z.object({
 export const competitionSchema = z
   .object({
     nombre: safeString(3, 'El nombre es obligatorio'),
-    fechaInicio: z.string().refine(isValidDate, 'Fecha inválida'),
-    fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
+    fechaInicio: clubDate(),
+    fechaFin: clubDate(),
     ubicacion: safeString(3, 'El lugar es obligatorio'),
     costoInscripcionCOP: z.coerce
       .number({ error: 'Ingresa un valor válido para la inscripción' })
@@ -73,8 +80,8 @@ export const trainingSchema = z
       .number({ error: 'Selecciona un entrenador' })
       .int('Selecciona un entrenador')
       .positive('Selecciona un entrenador'),
-    fechaHora: z.string().refine(isValidDate, 'Fecha inválida'),
-    fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
+    fechaHora: clubDate(),
+    fechaFin: clubDate(),
     capacidadMaxima: z
       .number({ error: 'Indica el cupo con un número' })
       .int('Indica el cupo con un número entero')

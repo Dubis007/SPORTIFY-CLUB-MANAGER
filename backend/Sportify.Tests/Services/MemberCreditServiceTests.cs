@@ -171,7 +171,7 @@ public class MemberCreditServiceTests
         var credito = new Mock<IMemberCreditService>();
         var memberships = new Mock<IMembershipRepository>();
         memberships.Setup(r => r.GetByIdWithDetailsAsync(1)).ReturnsAsync(membresia);
-        memberships.Setup(r => r.UserExistsAsync(UsuarioId)).ReturnsAsync(true);
+        memberships.Setup(r => r.IsActiveMemberAsync(UsuarioId)).ReturnsAsync(true);
         memberships.Setup(r => r.GetPlanByIdAsync(2)).ReturnsAsync(membresia.PlanMembresia);
         memberships.Setup(r => r.AddAsync(It.IsAny<Membresia>())).ReturnsAsync((Membresia m) => m);
         var service = new MembershipService(memberships.Object, creditService: credito.Object);

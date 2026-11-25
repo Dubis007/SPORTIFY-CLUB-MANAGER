@@ -19,6 +19,7 @@ import { getColombiaTodayIsoDate } from '../../utils/colombiaTime';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
+import { clubDateLimits } from '../../utils/clubDates';
 
 const STATUS_LABELS: Record<string, string> = {
   ACTIVA: 'Activa',
@@ -457,6 +458,7 @@ export default function MembershipsPage() {
                   id="membership-form-fecha-inicio"
                   type="date"
                   required
+                  {...clubDateLimits()}
                   aria-describedby="membership-form-fecha-inicio-ayuda"
                   value={formData.fechaInicio}
                   onChange={(e) => setFormData({ ...formData, fechaInicio: e.target.value })}

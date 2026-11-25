@@ -3,6 +3,7 @@ using Sportify.Application.DTOs.Memberships;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Rules;
 using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
@@ -66,9 +67,11 @@ public class MembershipService : IMembershipService
 
     private async Task<MembershipDto> CreateMembershipLockedAsync(CreateMembershipDto dto)
     {
-        var userExists = await _repository.UserExistsAsync(dto.UsuarioId);
-        if (!userExists)
-            throw new KeyNotFoundException("Usuario no encontrado.");
+        // Un año mal escrito (1990 en vez de 2026) dejaba cobradas cientos de cuotas vencidas
+        ClubDateRules.EnsureInRange(dto.FechaInicio, "La fecha de inicio");
+
+        if (!await _repository.IsActiveMemberAsync(dto.UsuarioId))
+            throw new InvalidOperationException("Solo se asignan membresías a deportistas activos.");
 
         var hasActiveMembership = await _repository.HasActiveOrPendingMembershipAsync(dto.UsuarioId);
         if (hasActiveMembership)

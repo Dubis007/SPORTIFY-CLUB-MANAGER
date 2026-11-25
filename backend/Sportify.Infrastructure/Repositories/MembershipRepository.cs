@@ -49,10 +49,7 @@ public class MembershipRepository : IMembershipRepository
             .FirstOrDefaultAsync(m => m.Id == id);
     }
 
-    public async Task<bool> UserExistsAsync(int userId)
-    {
-        return await _context.Usuarios.AnyAsync(u => u.Id == userId);
-    }
+    public Task<bool> IsActiveMemberAsync(int userId) => _context.IsActiveMemberAsync(userId);
 
     public async Task<bool> HasActiveOrPendingMembershipAsync(int userId)
     {

@@ -133,7 +133,7 @@ public class MemberAccountLockTests
         files.Setup(f => f.DeleteFile(It.IsAny<string>()))
             .Callback((string ruta) => _lock.Eventos.Add($"borra {ruta}"));
         var service = new MembershipService(_memberships.Object, fileStorageService: files.Object, accountLock: _lock);
-        _memberships.Setup(r => r.UserExistsAsync(UsuarioId)).ReturnsAsync(true);
+        _memberships.Setup(r => r.IsActiveMemberAsync(UsuarioId)).ReturnsAsync(true);
         _memberships.Setup(r => r.GetPlanByIdAsync(2)).ReturnsAsync(BuildMembership().PlanMembresia);
         _memberships.Setup(r => r.AddAsync(It.IsAny<Membresia>())).ReturnsAsync((Membresia m) => m);
         _memberships.Setup(r => r.GetByIdWithDetailsAsync(MembresiaId)).ReturnsAsync(() => BuildMembership());
