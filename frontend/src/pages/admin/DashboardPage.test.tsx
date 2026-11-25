@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from './DashboardPage';
+import { apiClient } from '../../services/api/apiClient';
 
 const viewModel = vi.hoisted(() => ({
   stats: null as unknown,
@@ -63,5 +64,27 @@ describe('DashboardPage · avisos', () => {
       'No se pudieron actualizar las métricas. Se muestran los últimos indicadores sincronizados.'
     );
     expect(screen.getByText('Usuarios Activos')).toBeInTheDocument();
+  });
+});
+
+describe('DashboardPage · reportes', () => {
+  beforeEach(() => {
+    viewModel.stats = STATS;
+    viewModel.error = null;
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('al descargar un reporte libera el archivo de la memoria', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:reporte');
+    const liberar = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const descargar = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: 'pdf' });
+    abrir();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reporte Financiero (PDF)' }));
+
+    await waitFor(() => expect(liberar).toHaveBeenCalledWith('blob:reporte'));
+    expect(descargar).toHaveBeenCalledTimes(1);
+    expect(apiClient.get).toHaveBeenCalledWith('/api/reports/payments/pdf', { responseType: 'blob' });
   });
 });

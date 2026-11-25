@@ -142,6 +142,7 @@ export default function DashboardPage() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
       toast.success(`Reporte PDF (${type === 'members' ? 'Miembros' : 'Pagos'}) descargado.`);
     } catch (err: any) {
       if (!(err.response?.status >= 500)) {
