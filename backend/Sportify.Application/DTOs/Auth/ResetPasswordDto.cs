@@ -14,7 +14,7 @@ public class ResetPasswordDto
     public string Pin { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La nueva contraseña es requerida")]
-    [MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres")]
+    [StringLength(PasswordLimits.Max, MinimumLength = PasswordLimits.Min, ErrorMessage = PasswordLimits.Message)]
     public string NuevaContrasena { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La confirmación de contraseña es requerida")]

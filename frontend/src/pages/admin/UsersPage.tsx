@@ -39,6 +39,7 @@ import ConfirmDialogModal, {
 import MedicalRecordModal from '../../components/medical/MedicalRecordModal';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
 import { birthDateInputProps } from '../../utils/birthDate';
+import { PASSWORD_HINT, newPasswordInputProps } from '../../utils/password';
 import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const ESCUELA_CATEGORIES = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO'];
@@ -1028,13 +1029,17 @@ export default function UsersPage() {
                   </label>
                   <input
                     id="user-form-password"
-                    autoComplete="new-password"
                     type="password"
-                    required={!editingUser}
+                    {...newPasswordInputProps}
+                    required
+                    aria-describedby="user-form-password-hint"
                     value={formData.contrasena}
                     onChange={(e) => setFormData({ ...formData, contrasena: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"
                   />
+                  <p id="user-form-password-hint" className="mt-1 text-[11px] text-slate-400">
+                    {PASSWORD_HINT}
+                  </p>
                 </div>
               )}
 

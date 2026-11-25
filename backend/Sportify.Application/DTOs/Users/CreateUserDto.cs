@@ -19,7 +19,7 @@ public class CreateUserDto
     public string Correo { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La contraseña es requerida")]
-    [MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres")]
+    [StringLength(PasswordLimits.Max, MinimumLength = PasswordLimits.Min, ErrorMessage = PasswordLimits.Message)]
     public string Contrasena { get; set; } = string.Empty;
 
     /// <summary>Nombre del rol a asignar. Ej: "ADMIN", "MIEMBRO".</summary>

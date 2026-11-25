@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, PiggyBank, X } from 'lucide-react';
 import type { MemberCredit } from '../../models';
 import { memberCreditService } from '../../services/api/memberCreditService';
+import { serverReason } from '../../utils/apiError';
 import { formatCOP } from '../../utils/currency';
 import { markAutofocus } from '../../utils/dialogAutofocus';
 import { formatPeriodDate } from '../../utils/membershipDebt';
@@ -66,11 +67,6 @@ interface CreditContentProps {
   onApplied: () => void;
   onClose: () => void;
 }
-
-const serverReason = (err: unknown): string | null => {
-  const message = (err as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
-  return typeof message === 'string' && message.trim() ? message : null;
-};
 
 function CreditContent({ titleId, usuarioId, onApplied, onClose }: CreditContentProps) {
   const [credit, setCredit] = useState<MemberCredit | null>(null);

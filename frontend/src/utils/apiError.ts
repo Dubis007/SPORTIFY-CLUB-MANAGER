@@ -20,6 +20,12 @@ export function normalizeApiErrorData(data: unknown): unknown {
   return message ? { ...body, message } : data;
 }
 
+/** Motivo con que el servidor rechazó la petición, o null si no respondió o no dio ninguno. */
+export function serverReason(err: unknown): string | null {
+  const message = (err as { response?: { data?: { message?: unknown } } } | null | undefined)?.response?.data?.message;
+  return isNonEmptyText(message) ? message : null;
+}
+
 function isNonEmptyText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }

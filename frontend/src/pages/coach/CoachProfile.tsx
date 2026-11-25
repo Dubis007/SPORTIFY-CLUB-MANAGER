@@ -4,40 +4,17 @@ import { User, Lock, AlertTriangle, Cake, Save, QrCode } from 'lucide-react';
 import { useProfileViewModel } from '../../viewmodels/useProfileViewModel';
 import { birthDateInputProps } from '../../utils/birthDate';
 import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
+import ChangePasswordForm from '../../components/profile/ChangePasswordForm';
 
 export default function CoachProfile() {
   const { profile, loading, error, changePassword, updateBirthDate } = useProfileViewModel();
 
-  const [pwdData, setPwdData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
-  const [savingPwd, setSavingPwd] = useState(false);
   const [birthDateInput, setBirthDateInput] = useState('');
   const [savingBirthDate, setSavingBirthDate] = useState(false);
 
   useEffect(() => {
     setBirthDateInput(profile?.fechaNacimiento ? profile.fechaNacimiento.substring(0, 10) : '');
   }, [profile?.fechaNacimiento]);
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (pwdData.newPassword !== pwdData.confirmPassword) {
-      toast.error('Las contraseñas nuevas no coinciden.');
-      return;
-    }
-    setSavingPwd(true);
-    const success = await changePassword({
-      currentPassword: pwdData.currentPassword,
-      newPassword: pwdData.newPassword,
-    });
-    setSavingPwd(false);
-    if (success) {
-      toast.success('Contraseña actualizada correctamente.');
-      setPwdData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    }
-  };
 
   const handleSaveBirthDate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,49 +124,7 @@ export default function CoachProfile() {
           <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
             <Lock size={18} className="text-blue-400" /> Cambiar Contraseña
           </h3>
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <div>
-              <label className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
-              <input
-                type="password"
-                required
-                value={pwdData.currentPassword}
-                onChange={(e) => setPwdData({ ...pwdData, currentPassword: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={pwdData.newPassword}
-                onChange={(e) => setPwdData({ ...pwdData, newPassword: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-slate-300 mb-1">
-                Confirmar Nueva Contraseña
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={pwdData.confirmPassword}
-                onChange={(e) => setPwdData({ ...pwdData, confirmPassword: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={savingPwd}
-              className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl font-semibold text-xs w-full transition-colors"
-            >
-              {savingPwd ? 'Actualizando...' : 'Actualizar Contraseña'}
-            </button>
-          </form>
+          <ChangePasswordForm idPrefix="coach" correo={profile?.correo} onSubmit={changePassword} />
         </div>
       </div>
 

@@ -2,16 +2,10 @@ import { useState, useEffect } from 'react';
 import { memberService, MemberPaymentsData } from '../services/members/memberService';
 import { paymentService, MemberPaymentReport, ReceiptFile } from '../services/api/paymentService';
 import { OverduePortfolioItem } from '../models';
+import { serverReason } from '../utils/apiError';
+import { CHANGE_PASSWORD_FAILED, PasswordChange } from '../utils/password';
 
 export const BALANCE_ERROR_MESSAGE = 'No fue posible consultar tu saldo pendiente.';
-
-/** Error de apiClient: el cuerpo llega normalizado y el motivo queda en `message`. */
-type ApiFailure = { response?: { data?: { message?: unknown } } };
-
-const serverReason = (err: unknown): string | null => {
-  const message = (err as ApiFailure | null | undefined)?.response?.data?.message;
-  return typeof message === 'string' && message.trim() ? message : null;
-};
 
 /**
  * Estado de cuenta del socio: la cartera en mora filtrada por el servidor a quien inició sesión, con el detalle de
@@ -62,13 +56,13 @@ export const useMemberViewModel = () => {
     }
   };
 
-  const changePassword = async (data: any) => {
+  /** Devuelve null si el servidor la cambió o el motivo del rechazo, que se muestra en el mismo formulario. */
+  const changePassword = async (data: PasswordChange): Promise<string | null> => {
     try {
       await memberService.changePassword(data);
-      return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cambiar contraseña.');
-      return false;
+      return null;
+    } catch (err: unknown) {
+      return serverReason(err) ?? CHANGE_PASSWORD_FAILED;
     }
   };
 

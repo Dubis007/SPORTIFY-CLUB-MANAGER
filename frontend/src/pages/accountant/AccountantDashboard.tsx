@@ -36,6 +36,7 @@ import AttendanceBillingPanel from '../../components/payments/AttendanceBillingP
 import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
+import ChangePasswordForm from '../../components/profile/ChangePasswordForm';
 
 const manualPaymentSchema = z.object({
   usuarioId: z.string().min(1, 'Debes seleccionar un miembro'),
@@ -89,13 +90,6 @@ export default function AccountantDashboard() {
   const { openDocument, viewerProps } = useDocumentViewer();
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDIENTE' | 'APROBADO' | 'RECHAZADO'>('ALL');
   const [ms2Report, setMs2Report] = useState<AnalyticalAggregateResponse | null>(null);
-
-  const [pwdData, setPwdData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
-  const [pwdSuccess, setPwdSuccess] = useState('');
 
   const {
     register,
@@ -167,24 +161,6 @@ export default function AccountantDashboard() {
       toast.success(`Pago #${rejectingPayment.id} rechazado.`);
       setRejectingPayment(null);
       setComentario('');
-    }
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwdSuccess('');
-    if (pwdData.newPassword !== pwdData.confirmPassword) {
-      toast.error('Las contraseñas nuevas no coinciden.');
-      return;
-    }
-    const success = await changePassword({
-      currentPassword: pwdData.currentPassword,
-      newPassword: pwdData.newPassword,
-    });
-    if (success) {
-      setPwdSuccess('Contraseña actualizada correctamente.');
-      toast.success('Contraseña actualizada.');
-      setPwdData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     }
   };
 
@@ -770,57 +746,7 @@ export default function AccountantDashboard() {
             <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
               <Lock size={18} className="text-blue-400" /> Actualizar Contraseña
             </h3>
-            {pwdSuccess && (
-              <div className="mb-4 p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs font-semibold">
-                {pwdSuccess}
-              </div>
-            )}
-            <form onSubmit={handleChangePassword} className="space-y-4">
-              <div>
-                <label htmlFor="accountant-current-password" className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
-                <input
-                  id="accountant-current-password"
-                  autoComplete="current-password"
-                  type="password"
-                  required
-                  value={pwdData.currentPassword}
-                  onChange={(e) => setPwdData({ ...pwdData, currentPassword: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <label htmlFor="accountant-new-password" className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
-                <input
-                  id="accountant-new-password"
-                  autoComplete="new-password"
-                  type="password"
-                  required
-                  value={pwdData.newPassword}
-                  onChange={(e) => setPwdData({ ...pwdData, newPassword: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <label htmlFor="accountant-confirm-password" className="block text-xs text-slate-300 mb-1">
-                  Confirmar Nueva Contraseña
-                </label>
-                <input
-                  id="accountant-confirm-password"
-                  autoComplete="new-password"
-                  type="password"
-                  required
-                  value={pwdData.confirmPassword}
-                  onChange={(e) => setPwdData({ ...pwdData, confirmPassword: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-                />
-              </div>
-              <button
-                type="submit"
-                className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-semibold text-xs w-full transition-colors"
-              >
-                Actualizar Credenciales
-              </button>
-            </form>
+            <ChangePasswordForm idPrefix="accountant" correo={profile?.correo} onSubmit={changePassword} />
           </div>
           <div className="md:col-span-2">
             <VirtualCarnetCard allowPhotoUpload={true} />

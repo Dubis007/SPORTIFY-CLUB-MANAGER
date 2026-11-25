@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Sportify.Api.Extensions;
+using Sportify.Application.DTOs;
 using Sportify.Application.Interfaces;
 
 namespace Sportify.Api.Controllers;
@@ -100,8 +102,12 @@ public class MembersController : ControllerBase
     }
 }
 
-public class ChangePasswordRequest 
+public class ChangePasswordRequest
 {
+    [Required(ErrorMessage = "La contraseña actual es requerida")]
     public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "La nueva contraseña es requerida")]
+    [StringLength(PasswordLimits.Max, MinimumLength = PasswordLimits.Min, ErrorMessage = PasswordLimits.Message)]
     public string NewPassword { get; set; } = string.Empty;
 }

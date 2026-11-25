@@ -23,7 +23,7 @@ const viewModel = vi.hoisted(() => ({
   getVoucherPreviewUrl: () => '',
   getReceiptPreview: async () => null,
   downloadAttachment: async () => {},
-  changePassword: async () => true,
+  changePassword: async () => null,
 }));
 
 vi.mock('../../viewmodels/useAccountantViewModel', () => ({ useAccountantViewModel: () => viewModel }));

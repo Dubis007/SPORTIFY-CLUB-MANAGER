@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -28,6 +28,7 @@ import { escapeSafeText } from '../../utils/xssSanitizer';
 import { formatCOP } from '../../utils/currency';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
 import { birthDateInputProps } from '../../utils/birthDate';
+import ChangePasswordForm from '../../components/profile/ChangePasswordForm';
 import type { OverdueMembershipDetail } from '../../models';
 import type { MemberPaymentReport } from '../../services/api/paymentService';
 import MemberPaymentDialog from '../../components/payments/MemberPaymentDialog';
@@ -130,31 +131,6 @@ export default function MemberDashboard() {
       toast.success(`${queEnvio} de ${formatCOP(report.montoCOP)} enviado. El contador lo revisará con tu comprobante.`);
     }
     return motivo;
-  };
-
-  const [pwdData, setPwdData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
-  const [pwdSuccess, setPwdSuccess] = useState('');
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwdSuccess('');
-    if (pwdData.newPassword !== pwdData.confirmPassword) {
-      toast.error('Las contraseñas no coinciden.');
-      return;
-    }
-    const success = await changePassword({
-      currentPassword: pwdData.currentPassword,
-      newPassword: pwdData.newPassword,
-    });
-    if (success) {
-      setPwdSuccess('¡Contraseña actualizada correctamente!');
-      toast.success('Contraseña actualizada.');
-      setPwdData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    }
   };
 
   const getStatusBadge = (estado: string) => {
@@ -716,57 +692,7 @@ export default function MemberDashboard() {
               <h3 className="font-bold text-base text-slate-100 mb-4 flex items-center gap-2">
                 <Lock size={18} className="text-blue-400" /> Seguridad de la Cuenta
               </h3>
-              {pwdSuccess && (
-                <div className="mb-4 p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs font-semibold">
-                  {pwdSuccess}
-                </div>
-              )}
-              <form onSubmit={handleChangePassword} className="space-y-4">
-                <div>
-                  <label htmlFor="member-current-password" className="block text-xs text-slate-300 mb-1">Contraseña Actual</label>
-                  <input
-                    id="member-current-password"
-                    autoComplete="current-password"
-                    type="password"
-                    required
-                    value={pwdData.currentPassword}
-                    onChange={(e) => setPwdData({ ...pwdData, currentPassword: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="member-new-password" className="block text-xs text-slate-300 mb-1">Nueva Contraseña</label>
-                  <input
-                    id="member-new-password"
-                    autoComplete="new-password"
-                    type="password"
-                    required
-                    value={pwdData.newPassword}
-                    onChange={(e) => setPwdData({ ...pwdData, newPassword: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="member-confirm-password" className="block text-xs text-slate-300 mb-1">
-                    Confirmar Nueva Contraseña
-                  </label>
-                  <input
-                    id="member-confirm-password"
-                    autoComplete="new-password"
-                    type="password"
-                    required
-                    value={pwdData.confirmPassword}
-                    onChange={(e) => setPwdData({ ...pwdData, confirmPassword: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-semibold text-xs w-full transition-colors"
-                >
-                  Actualizar Contraseña
-                </button>
-              </form>
+              <ChangePasswordForm idPrefix="member" correo={profile?.correo} onSubmit={changePassword} />
             </div>
           </div>
 

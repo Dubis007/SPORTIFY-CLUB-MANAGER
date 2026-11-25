@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { profileService } from '../services/profile/profileService';
+import { serverReason } from '../utils/apiError';
+import { CHANGE_PASSWORD_FAILED, PasswordChange } from '../utils/password';
 
 export const useProfileViewModel = () => {
   const [profile, setProfile] = useState<any>(null);
@@ -19,14 +21,13 @@ export const useProfileViewModel = () => {
     }
   }, []);
 
-  const changePassword = async (data: { currentPassword: string; newPassword: string }) => {
+  /** Devuelve null si el servidor la cambió o el motivo del rechazo, que se muestra en el mismo formulario. */
+  const changePassword = async (data: PasswordChange): Promise<string | null> => {
     try {
-      setError(null);
       await profileService.changePassword(data);
-      return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cambiar contraseña.');
-      return false;
+      return null;
+    } catch (err: unknown) {
+      return serverReason(err) ?? CHANGE_PASSWORD_FAILED;
     }
   };
 

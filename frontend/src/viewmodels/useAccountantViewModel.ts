@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { paymentService, PaymentOptionsDto, ReceiptFile } from '../services/api/paymentService';
 import { profileService } from '../services/profile/profileService';
 import { Payment, PaymentSummary } from '../models';
+import { serverReason } from '../utils/apiError';
+import { CHANGE_PASSWORD_FAILED, PasswordChange } from '../utils/password';
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -140,13 +142,13 @@ export const useAccountantViewModel = () => {
     }
   };
 
-  const changePassword = async (data: any) => {
+  /** Devuelve null si el servidor la cambió o el motivo del rechazo, que se muestra en el mismo formulario. */
+  const changePassword = async (data: PasswordChange): Promise<string | null> => {
     try {
       await profileService.changePassword(data);
-      return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cambiar contraseña.');
-      return false;
+      return null;
+    } catch (err: unknown) {
+      return serverReason(err) ?? CHANGE_PASSWORD_FAILED;
     }
   };
 
