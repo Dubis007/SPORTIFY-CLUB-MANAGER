@@ -14,8 +14,10 @@ public class ManualPaymentDto
 
     public int? CompetenciaId { get; set; }
 
+    [EnumDataType(typeof(TipoPago), ErrorMessage = "El tipo de pago no es válido")]
     public TipoPago TipoPago { get; set; } = TipoPago.MENSUALIDAD_TOTAL;
 
+    [MaxLength(300, ErrorMessage = "La descripción del concepto no puede superar los 300 caracteres")]
     public string? DescripcionConcepto { get; set; }
 
     [Required(ErrorMessage = "El monto es requerido")]
@@ -36,8 +38,10 @@ public class ManualPaymentWithReceiptDto
 
     public int? CompetenciaId { get; set; }
 
+    [EnumDataType(typeof(TipoPago), ErrorMessage = "El tipo de pago no es válido")]
     public TipoPago TipoPago { get; set; } = TipoPago.MENSUALIDAD_TOTAL;
 
+    [MaxLength(300, ErrorMessage = "La descripción del concepto no puede superar los 300 caracteres")]
     public string? DescripcionConcepto { get; set; }
 
     [Required(ErrorMessage = "El monto es requerido")]

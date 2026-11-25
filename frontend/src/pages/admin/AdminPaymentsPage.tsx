@@ -582,6 +582,7 @@ export default function AdminPaymentsPage() {
                 <input
                   id="manual-payment-concept"
                   type="text"
+                  maxLength={300}
                   required
                   placeholder="Ej. Uniforme oficial de competencia, patines..."
                   value={manualPayment.descripcionConcepto}
@@ -638,6 +639,7 @@ export default function AdminPaymentsPage() {
               <textarea
                 required
                 aria-label="Motivo del rechazo del pago"
+                maxLength={300}
                 minLength={10}
                 rows={3}
                 value={comentario}

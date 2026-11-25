@@ -48,5 +48,6 @@ public class SettleMonthlyAttendanceDto
     public string TipoLiquidacion { get; set; } = "AUTOMATICO";
 
     /// <summary>Observación obligatoria cuando TipoLiquidacion es "CASO_ESPECIAL".</summary>
+    [MaxLength(500, ErrorMessage = "La observación no puede superar los 500 caracteres")]
     public string? Observacion { get; set; }
 }

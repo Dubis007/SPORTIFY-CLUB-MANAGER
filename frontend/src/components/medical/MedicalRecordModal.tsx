@@ -379,6 +379,7 @@ export default function MedicalRecordModal({
                     <input
                       ref={firstFieldRef}
                       id="medical-member-apellidos"
+                      maxLength={100}
                       name="apellidos"
                       type="text"
                       required
@@ -456,6 +457,7 @@ export default function MedicalRecordModal({
                     </label>
                     <input
                       id="medical-member-eps"
+                      maxLength={150}
                       name="eps"
                       type="text"
                       required
@@ -472,6 +474,7 @@ export default function MedicalRecordModal({
                     </label>
                     <input
                       id="medical-member-poliza"
+                      maxLength={150}
                       name="polizaSeguro"
                       type="text"
                       disabled={readOnly}
@@ -530,6 +533,7 @@ export default function MedicalRecordModal({
                             </label>
                             <input
                               id={fieldId('nombres')}
+                              maxLength={100}
                               name={`acudientes.${idx}.nombres`}
                               type="text"
                               required
@@ -546,6 +550,7 @@ export default function MedicalRecordModal({
                             </label>
                             <input
                               id={fieldId('apellidos')}
+                              maxLength={100}
                               name={`acudientes.${idx}.apellidos`}
                               type="text"
                               required
@@ -563,6 +568,7 @@ export default function MedicalRecordModal({
                             {/* Es el teléfono del acudiente, no el del usuario: teclado telefónico, sin autocompletar el propio */}
                             <input
                               id={fieldId('telefono')}
+                              maxLength={50}
                               name={`acudientes.${idx}.telefono`}
                               type="tel"
                               inputMode="tel"

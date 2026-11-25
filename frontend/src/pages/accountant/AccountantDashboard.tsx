@@ -620,6 +620,7 @@ export default function AccountantDashboard() {
                 <input
                   id="manual-payment-descripcion"
                   type="text"
+                  maxLength={300}
                   placeholder="Ej. Uniforme oficial, inscripción evento..."
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                   {...register('descripcionConcepto')}
@@ -776,6 +777,7 @@ export default function AccountantDashboard() {
                 required
                 aria-label="Causal de rechazo del comprobante"
                 minLength={10}
+                maxLength={300}
                 rows={3}
                 value={comentario}
                 onChange={(e) => setComentario(e.target.value)}

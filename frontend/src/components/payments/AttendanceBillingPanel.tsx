@@ -447,6 +447,7 @@ export default function AttendanceBillingPanel() {
                 <textarea
                   id="settle-observacion"
                   name="observacion"
+                  maxLength={500}
                   rows={3}
                   required={selectedTipo === 'CASO_ESPECIAL'}
                   value={observacion}
