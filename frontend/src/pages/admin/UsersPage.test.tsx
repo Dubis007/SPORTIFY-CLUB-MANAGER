@@ -273,6 +273,38 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
     });
   });
 
+  it('muestra dentro del formulario por qué no se guardó y lo quita al volver a abrirlo', async () => {
+    vi.mocked(userService.createUser).mockRejectedValue({
+      response: { data: { message: 'El documento 1010 ya está registrado en otra cuenta.' } },
+    });
+    render(<UsersPage />);
+    await screen.findByText('Mostrando', { exact: false });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo Usuario' }));
+    const form = document.getElementById('user-form-nombre')!.closest('form')!;
+    fireEvent.submit(form);
+
+    const aviso = await within(form).findByRole('alert');
+    expect(aviso).toHaveTextContent('El documento 1010 ya está registrado en otra cuenta.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1); // No se repite al inicio de la página
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo Usuario' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('no envía dos veces la cuenta si se pulsa otra vez mientras se guarda', async () => {
+    vi.mocked(userService.createUser).mockReturnValue(new Promise(() => {}));
+    render(<UsersPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo Usuario' }));
+
+    fireEvent.submit(document.getElementById('user-form-nombre')!.closest('form')!);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Crear Usuario' })).toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Crear Usuario' }));
+    expect(userService.createUser).toHaveBeenCalledTimes(1);
+  });
+
   it('anuncia la promoción a CLUB con un texto que vale para cualquier deportista', async () => {
     const valentina: User = {
       id: 6,

@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import FormError from '../common/FormError';
 import { PASSWORD_HINT, newPasswordInputProps, type PasswordChange } from '../../utils/password';
 
 interface ChangePasswordFormProps {
@@ -20,7 +21,7 @@ export default function ChangePasswordForm({ idPrefix, correo, onSubmit }: Chang
   const confirmRef = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   const ids = {
@@ -36,7 +37,7 @@ export default function ChangePasswordForm({ idPrefix, correo, onSubmit }: Chang
     const form = e.currentTarget;
     const data = new FormData(form);
     const newPassword = String(data.get('newPassword'));
-    setError('');
+    setError(null);
     setDone(false);
 
     if (newPassword !== data.get('confirmPassword')) {
@@ -120,17 +121,7 @@ export default function ChangePasswordForm({ idPrefix, correo, onSubmit }: Chang
         Mostrar contraseñas
       </button>
 
-      {error && (
-        <p
-          role="alert"
-          className="flex items-start gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300"
-        >
-          <AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" />
-          <span>
-            <span className="sr-only">Error:</span> {error}
-          </span>
-        </p>
-      )}
+      <FormError message={error} />
       {/* Está desde el principio: una región que aparece ya con el texto puede no anunciarse */}
       <div role="status">
         {done && (

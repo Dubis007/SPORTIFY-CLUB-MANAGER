@@ -6,6 +6,7 @@ export const useRegistrationsViewModel = () => {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [options, setOptions] = useState<{competitions: any[], members: any[]}>({ competitions: [], members: [] });
 
   const fetchRegistrations = async () => {
@@ -32,23 +33,25 @@ export const useRegistrationsViewModel = () => {
 
   const createRegistration = async (data: Partial<Registration>) => {
     try {
+      setFormError(null);
       await registrationService.create(data);
       // Actualizamos con fetchRegistrations para traer los nombres del Join
       fetchRegistrations();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear inscripción');
+      setFormError(err.response?.data?.message || 'Error al crear inscripción');
       return false;
     }
   };
 
   const updateRegistration = async (id: number, data: Partial<Registration>) => {
     try {
+      setFormError(null);
       await registrationService.update(id, data);
       fetchRegistrations();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar inscripción');
+      setFormError(err.response?.data?.message || 'Error al actualizar inscripción');
       return false;
     }
   };
@@ -74,6 +77,8 @@ export const useRegistrationsViewModel = () => {
     options,
     loading,
     error,
+    formError,
+    clearFormError: () => setFormError(null),
     createRegistration,
     updateRegistration,
     deleteRegistration,

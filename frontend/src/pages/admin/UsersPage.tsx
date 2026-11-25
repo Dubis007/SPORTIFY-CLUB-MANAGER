@@ -36,6 +36,7 @@ import { useAuth } from '../../context/AuthContext';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
+import FormError from '../../components/common/FormError';
 import MedicalRecordModal from '../../components/medical/MedicalRecordModal';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
 import { birthDateInputProps } from '../../utils/birthDate';
@@ -62,6 +63,8 @@ export default function UsersPage() {
     counters,
     loading,
     error,
+    formError,
+    clearFormError,
     searchQuery,
     setSearchQuery,
     roleFilter,
@@ -90,6 +93,7 @@ export default function UsersPage() {
   } = useUsersViewModel();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [medicalModalUser, setMedicalModalUser] = useState<User | null>(null);
   const [categoryModalUser, setCategoryModalUser] = useState<User | null>(null);
@@ -137,6 +141,7 @@ export default function UsersPage() {
   const defaultCategory = (sedeId: string) => (isClubSede(sedeId) ? AUTOMATIC_CATEGORY : 'PRINCIPIANTE');
 
   const handleOpenModal = (user?: User) => {
+    clearFormError();
     if (user) {
       const sedeId = user.sedeId ? String(user.sedeId) : '1';
       const categoria =
@@ -238,6 +243,7 @@ export default function UsersPage() {
   };
 
   const openCategoryModal = (user: User) => {
+    clearFormError();
     setCategoryModalUser(user);
     const isClub = user.modalidad === 'CLUB' || user.sedeId === 2;
     setSelectedModalitySedeId(isClub ? '2' : '1');
@@ -247,11 +253,13 @@ export default function UsersPage() {
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!categoryModalUser) return;
+    setSaving(true);
     const ok = await assignUserCategory(
       categoryModalUser.id,
       selectedCategory,
       Number(selectedModalitySedeId)
     );
+    setSaving(false);
     if (ok) {
       toast.success(`Categoría actualizada a ${selectedCategory}.`);
       closeCategoryDialog();
@@ -265,6 +273,7 @@ export default function UsersPage() {
     const parsedBirthDate = formData.fechaNacimiento || null;
     const isAthlete = formData.rolNombre === UserRole.MIEMBRO;
 
+    setSaving(true);
     if (editingUser) {
       const updateDto: UpdateUserDto = {
         nombre: formData.nombre,
@@ -297,6 +306,7 @@ export default function UsersPage() {
       };
       success = await createUser(createDto);
     }
+    setSaving(false);
 
     if (success) {
       setIsModalOpen(false);
@@ -586,7 +596,7 @@ export default function UsersPage() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl text-xs">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl text-xs">
           {error}
         </div>
       )}
@@ -907,6 +917,7 @@ export default function UsersPage() {
                   )}
                 </select>
               </div>
+              <FormError message={formError} />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -917,7 +928,8 @@ export default function UsersPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-xl"
+                  disabled={saving}
+                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl"
                 >
                   Guardar Categoría
                 </button>
@@ -1143,6 +1155,7 @@ export default function UsersPage() {
                 </div>
               </div>
 
+              <FormError message={formError} />
               <div className="flex justify-end gap-3 pt-3">
                 <button
                   type="button"
@@ -1153,7 +1166,8 @@ export default function UsersPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-colors"
+                  disabled={saving}
+                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl transition-colors"
                 >
                   {editingUser ? 'Guardar Cambios' : 'Crear Usuario'}
                 </button>

@@ -5,6 +5,7 @@ export const useLocationsViewModel = () => {
   const [locations, setLocations] = useState<LocationDto[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchLocations = useCallback(async () => {
     setLoading(true);
@@ -20,22 +21,24 @@ export const useLocationsViewModel = () => {
 
   const createLocation = async (data: any) => {
     try {
+      setFormError(null);
       await locationService.create(data);
       fetchLocations();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear sede');
+      setFormError(err.response?.data?.message || 'Error al crear sede');
       return false;
     }
   };
 
   const updateLocation = async (id: number, data: any) => {
     try {
+      setFormError(null);
       await locationService.update(id, data);
       fetchLocations();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar sede');
+      setFormError(err.response?.data?.message || 'Error al actualizar sede');
       return false;
     }
   };
@@ -67,6 +70,8 @@ export const useLocationsViewModel = () => {
     locations,
     loading,
     error,
+    formError,
+    clearFormError: () => setFormError(null),
     createLocation,
     updateLocation,
     deleteLocation,

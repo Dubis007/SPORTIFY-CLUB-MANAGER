@@ -20,6 +20,7 @@ import { Competition } from '../../models';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
+import FormError from '../../components/common/FormError';
 
 type CompetitionFormValues = z.input<typeof competitionSchema>;
 type CompetitionFormInputs = z.output<typeof competitionSchema>;
@@ -30,6 +31,8 @@ export default function CompetitionsPage() {
     competitions,
     loading,
     error,
+    formError,
+    clearFormError,
     createCompetition,
     updateCompetition,
     deleteCompetition,
@@ -47,6 +50,7 @@ export default function CompetitionsPage() {
   });
 
   const handleEdit = (comp: Competition) => {
+    clearFormError();
     setEditingComp(comp);
     reset({
       nombre: comp.nombre,
@@ -60,6 +64,7 @@ export default function CompetitionsPage() {
   };
 
   const handleAddNew = () => {
+    clearFormError();
     setEditingComp(null);
     reset({
       nombre: '',
@@ -155,7 +160,7 @@ export default function CompetitionsPage() {
       </div>
 
       {error && (
-        <div className="bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl p-4 text-xs flex items-center gap-2">
+        <div role="alert" className="bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl p-4 text-xs flex items-center gap-2">
           <AlertTriangle size={16} className="shrink-0" /> {error}
         </div>
       )}
@@ -390,6 +395,7 @@ export default function CompetitionsPage() {
                 />
               </div>
 
+              <FormError message={formError} />
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button
                   type="button"

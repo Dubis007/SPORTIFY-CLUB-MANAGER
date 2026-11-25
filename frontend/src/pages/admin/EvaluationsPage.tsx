@@ -18,6 +18,7 @@ import Pagination from '../../components/Pagination';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
+import FormError from '../../components/common/FormError';
 
 export default function EvaluationsPage() {
   const captionId = useId();
@@ -27,6 +28,8 @@ export default function EvaluationsPage() {
     presetObservations,
     loading,
     error,
+    formError,
+    clearFormError,
     page,
     pageSize,
     totalCount,
@@ -55,6 +58,7 @@ export default function EvaluationsPage() {
   });
 
   const handleAddNew = () => {
+    clearFormError();
     setEditingEvaluation(null);
     setObservationMode('PREDETERMINADA');
     setFormData({
@@ -68,6 +72,7 @@ export default function EvaluationsPage() {
   };
 
   const handleEdit = (evaluation: Evaluation) => {
+    clearFormError();
     setEditingEvaluation(evaluation);
     const isPreset =
       evaluation.tipoObservacion === 'PREDETERMINADA' ||
@@ -181,7 +186,7 @@ export default function EvaluationsPage() {
       </div>
 
       {error && (
-        <div className="bg-rose-500/10 border border-rose-500/30 text-rose-300 p-4 rounded-xl text-xs flex items-center gap-2">
+        <div role="alert" className="bg-rose-500/10 border border-rose-500/30 text-rose-300 p-4 rounded-xl text-xs flex items-center gap-2">
           <AlertTriangle size={16} className="shrink-0" /> {error}
         </div>
       )}
@@ -316,7 +321,7 @@ export default function EvaluationsPage() {
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label
                   htmlFor="evaluation-inscripcion-select"
@@ -482,6 +487,7 @@ export default function EvaluationsPage() {
                 )}
               </fieldset>
 
+              <FormError message={formError} />
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button
                   type="button"

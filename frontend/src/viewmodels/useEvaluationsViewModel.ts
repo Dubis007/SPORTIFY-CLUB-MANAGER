@@ -15,6 +15,7 @@ export const useEvaluationsViewModel = () => {
   );
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
@@ -58,24 +59,24 @@ export const useEvaluationsViewModel = () => {
 
   const createEvaluation = async (data: Partial<Evaluation>) => {
     try {
-      setError(null);
+      setFormError(null);
       await evaluationService.create(data);
       fetchEvaluations();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al registrar observación');
+      setFormError(err.response?.data?.message || 'Error al registrar observación');
       return false;
     }
   };
 
   const updateEvaluation = async (id: number, data: Partial<Evaluation>) => {
     try {
-      setError(null);
+      setFormError(null);
       await evaluationService.update(id, data);
       fetchEvaluations();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar observación');
+      setFormError(err.response?.data?.message || 'Error al actualizar observación');
       return false;
     }
   };
@@ -110,6 +111,8 @@ export const useEvaluationsViewModel = () => {
     presetObservations,
     loading,
     error,
+    formError,
+    clearFormError: () => setFormError(null),
     page,
     pageSize,
     totalCount,

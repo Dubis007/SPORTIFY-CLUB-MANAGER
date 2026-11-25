@@ -40,6 +40,25 @@ describe('RegistrationsPage — convocatoria de deportistas a torneos', () => {
     vi.mocked(registrationService.update).mockResolvedValue({ id: 1 } as any);
   });
 
+  it('muestra en el diálogo por qué no se pudo convocar', async () => {
+    vi.mocked(registrationService.create).mockRejectedValue({
+      response: { data: { message: 'El deportista ya está inscrito en esta competencia.' } },
+    });
+    render(<RegistrationsPage />);
+    await screen.findByText('Mario Miembro');
+    fireEvent.click(screen.getByRole('button', { name: /Convocar Deportista/ }));
+
+    const [memberSelect, competitionSelect] = screen.getAllByRole('combobox');
+    fireEvent.change(memberSelect, { target: { value: '5' } });
+    fireEvent.change(competitionSelect, { target: { value: '9' } });
+    const enviar = screen.getByRole('button', { name: 'Enviar Convocatoria' });
+    fireEvent.click(enviar);
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('El deportista ya está inscrito en esta competencia.');
+    expect(enviar.closest('form')).toContainElement(aviso);
+  });
+
   it('convoca sin enviar estado: la inscripción queda pendiente hasta que el deportista responda', async () => {
     render(<RegistrationsPage />);
     await screen.findByText('Mario Miembro');

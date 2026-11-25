@@ -5,6 +5,7 @@ export const usePlansViewModel = () => {
   const [plans, setPlans] = useState<PlanDto[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchPlans = useCallback(async () => {
     setLoading(true);
@@ -20,22 +21,24 @@ export const usePlansViewModel = () => {
 
   const createPlan = async (data: any) => {
     try {
+      setFormError(null);
       await planService.create(data);
       fetchPlans();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear plan');
+      setFormError(err.response?.data?.message || 'Error al crear plan');
       return false;
     }
   };
 
   const updatePlan = async (id: number, data: any) => {
     try {
+      setFormError(null);
       await planService.update(id, data);
       fetchPlans();
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar plan');
+      setFormError(err.response?.data?.message || 'Error al actualizar plan');
       return false;
     }
   };
@@ -59,6 +62,8 @@ export const usePlansViewModel = () => {
     plans,
     loading,
     error,
+    formError,
+    clearFormError: () => setFormError(null),
     createPlan,
     updatePlan,
     deletePlan

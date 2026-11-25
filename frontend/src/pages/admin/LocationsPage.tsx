@@ -15,12 +15,15 @@ import { useLocationsViewModel } from '../../viewmodels/useLocationsViewModel';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
+import FormError from '../../components/common/FormError';
 
 export default function LocationsPage() {
   const {
     locations,
     loading,
     error,
+    formError,
+    clearFormError,
     createLocation,
     updateLocation,
     deleteLocation,
@@ -39,12 +42,14 @@ export default function LocationsPage() {
   });
 
   const openCreateModal = () => {
+    clearFormError();
     setEditingLocation(null);
     setFormData({ nombre: '', direccion: '', ciudad: '', telefono: '', activo: true });
     setShowModal(true);
   };
 
   const openEditModal = (loc: any) => {
+    clearFormError();
     setEditingLocation(loc);
     setFormData({
       nombre: loc.nombre,
@@ -118,7 +123,7 @@ export default function LocationsPage() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl text-xs flex items-center gap-2">
+        <div role="alert" className="p-4 bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl text-xs flex items-center gap-2">
           <AlertTriangle size={16} className="shrink-0" /> {error}
         </div>
       )}
@@ -281,6 +286,7 @@ export default function LocationsPage() {
                 Sede habilitada operativamente
               </label>
 
+              <FormError message={formError} />
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button
                   type="button"

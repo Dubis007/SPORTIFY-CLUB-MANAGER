@@ -105,6 +105,7 @@ export const useUsersViewModel = () => {
   const [catalogs, setCatalogs] = useState<UserCatalogs>(FALLBACK_USER_CATALOGS);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Filtros combinables (Rol, Estado, Sede/Modalidad, Categoría y Edad exacta)
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -291,6 +292,7 @@ export const useUsersViewModel = () => {
 
   const createUser = async (data: CreateUserDto) => {
     try {
+      setFormError(null);
       const res = await userService.createUser(data);
       const newUser: User = {
         ...res,
@@ -300,13 +302,14 @@ export const useUsersViewModel = () => {
       setUsers((prev) => [...prev, newUser]);
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear usuario');
+      setFormError(err.response?.data?.message || 'Error al crear usuario');
       return false;
     }
   };
 
   const updateUser = async (id: number, data: UpdateUserDto) => {
     try {
+      setFormError(null);
       const res = await userService.updateUser(id, data);
       const updatedUser: User = {
         ...res,
@@ -316,7 +319,7 @@ export const useUsersViewModel = () => {
       setUsers((prev) => prev.map((u) => (u.id === id ? updatedUser : u)));
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar usuario');
+      setFormError(err.response?.data?.message || 'Error al actualizar usuario');
       return false;
     }
   };
@@ -340,6 +343,7 @@ export const useUsersViewModel = () => {
 
   const assignUserCategory = async (id: number, categoria: string, sedeId?: number | null) => {
     try {
+      setFormError(null);
       const res = await userService.assignCategory(id, categoria, sedeId);
       const updatedUser: User = {
         ...res,
@@ -348,7 +352,7 @@ export const useUsersViewModel = () => {
       setUsers((prev) => prev.map((u) => (u.id === id ? updatedUser : u)));
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'No fue posible cambiar la categoría del deportista.');
+      setFormError(err.response?.data?.message || 'No fue posible cambiar la categoría del deportista.');
       return false;
     }
   };
@@ -401,6 +405,8 @@ export const useUsersViewModel = () => {
     counters,
     loading,
     error,
+    formError,
+    clearFormError: () => setFormError(null),
     searchQuery,
     setSearchQuery,
     roleFilter,

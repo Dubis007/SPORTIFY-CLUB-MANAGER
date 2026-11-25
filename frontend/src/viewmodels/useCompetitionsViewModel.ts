@@ -6,6 +6,7 @@ export const useCompetitionsViewModel = () => {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchCompetitions = async () => {
     setLoading(true);
@@ -22,22 +23,24 @@ export const useCompetitionsViewModel = () => {
 
   const createCompetition = async (data: Partial<Competition>) => {
     try {
+      setFormError(null);
       const newCompetition = await competitionService.create(data);
       setCompetitions(prev => [...prev, newCompetition]);
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear competencia');
+      setFormError(err.response?.data?.message || 'Error al crear competencia');
       return false;
     }
   };
 
   const updateCompetition = async (id: number, data: Partial<Competition>) => {
     try {
+      setFormError(null);
       const updated = await competitionService.update(id, data);
       setCompetitions(prev => prev.map(c => c.id === id ? updated : c));
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar competencia');
+      setFormError(err.response?.data?.message || 'Error al actualizar competencia');
       return false;
     }
   };
@@ -61,6 +64,8 @@ export const useCompetitionsViewModel = () => {
     competitions,
     loading,
     error,
+    formError,
+    clearFormError: () => setFormError(null),
     createCompetition,
     updateCompetition,
     deleteCompetition,
