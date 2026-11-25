@@ -24,6 +24,8 @@ public class SaveRegistrationDto
     [Range(1, int.MaxValue, ErrorMessage = "El identificador de usuario no es válido")]
     public int UsuarioId { get; set; }
 
+    // El conversor de JSON también acepta números, y uno fuera de la lista se guardaba tal cual
+    [EnumDataType(typeof(EstadoInscripcion), ErrorMessage = "El estado de la inscripción no es válido")]
     public EstadoInscripcion Estado { get; set; } = EstadoInscripcion.PENDIENTE;
 }
 

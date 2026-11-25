@@ -76,6 +76,11 @@ public class RegistrationRepository : IRegistrationRepository
             .AnyAsync(i => i.UsuarioId == usuarioId && i.CompetenciaId == competenciaId);
     }
 
+    public Task<bool> IsActiveMemberAsync(int usuarioId) => _context.IsActiveMemberAsync(usuarioId);
+
+    public Task<bool> CompetitionExistsAsync(int competenciaId) =>
+        _context.Competencias.AnyAsync(c => c.Id == competenciaId);
+
     public async Task<bool> HasActiveMembershipAsync(int usuarioId)
     {
         // RN-03: se evalúa la última membresía asignada. Con la mayor FechaFin, una cancelada que tenía el corte más lejos

@@ -1,5 +1,7 @@
+using System.ComponentModel.DataAnnotations;
 using Moq;
 using Sportify.Application.DTOs.Registrations;
+using Sportify.Application.DTOs.Trainings;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
@@ -13,7 +15,7 @@ public class RegistrationServiceTests
     [Fact]
     public async Task CreateAsync_NuevaConvocatoria_NaceSiemprePendienteAunqueElClienteEnvieOtroEstado()
     {
-        var mockRepo = new Mock<IRegistrationRepository>();
+        var mockRepo = RepoConCompetenciaYDeportista();
         mockRepo.Setup(r => r.ExistsAsync(4, 9)).ReturnsAsync(false);
 
         var service = new RegistrationService(mockRepo.Object);
@@ -37,7 +39,7 @@ public class RegistrationServiceTests
     [Fact]
     public async Task CreateAsync_DuplicateUserAndCompetition_ReturnsNull()
     {
-        var mockRepo = new Mock<IRegistrationRepository>();
+        var mockRepo = RepoConCompetenciaYDeportista();
         mockRepo.Setup(r => r.ExistsAsync(4, 9)).ReturnsAsync(true);
 
         var service = new RegistrationService(mockRepo.Object);
@@ -50,6 +52,48 @@ public class RegistrationServiceTests
 
         Assert.Null(result);
         mockRepo.Verify(r => r.AddAsync(It.IsAny<InscripcionCompetencia>()), Times.Never);
+    }
+
+    private static Mock<IRegistrationRepository> RepoConCompetenciaYDeportista()
+    {
+        var mockRepo = new Mock<IRegistrationRepository>();
+        mockRepo.Setup(r => r.CompetitionExistsAsync(9)).ReturnsAsync(true);
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
+        return mockRepo;
+    }
+
+    [Fact]
+    public async Task CreateAsync_CompetenciaInexistenteOEliminada_RespondeNoEncontrada()
+    {
+        var mockRepo = RepoConCompetenciaYDeportista();
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => new RegistrationService(mockRepo.Object)
+            .CreateAsync(new SaveRegistrationDto { UsuarioId = 4, CompetenciaId = 99 }));
+
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<InscripcionCompetencia>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_QuienNoEsDeportistaActivo_NoSeConvoca()
+    {
+        var mockRepo = RepoConCompetenciaYDeportista();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new RegistrationService(mockRepo.Object)
+            .CreateAsync(new SaveRegistrationDto { UsuarioId = 3, CompetenciaId = 9 }));
+
+        Assert.Contains("deportistas activos", ex.Message);
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<InscripcionCompetencia>()), Times.Never);
+    }
+
+    [Fact]
+    public void ElEstadoDeInscripcionYElDeAsistencia_SonDeLaLista()
+    {
+        static bool Valido(object dto) => Validator.TryValidateObject(dto, new ValidationContext(dto), null, true);
+
+        Assert.True(Valido(new SaveRegistrationDto { UsuarioId = 4, CompetenciaId = 9, Estado = EstadoInscripcion.PAGO }));
+        Assert.False(Valido(new SaveRegistrationDto { UsuarioId = 4, CompetenciaId = 9, Estado = (EstadoInscripcion)99 }));
+        Assert.True(Valido(new MarkAttendanceDto { UsuarioId = 4, Estado = EstadoAsistencia.EXCUSA }));
+        Assert.False(Valido(new MarkAttendanceDto { UsuarioId = 4, Estado = (EstadoAsistencia)99 }));
     }
 
     private static InscripcionCompetencia BuildInvitation(int usuarioId, EstadoInscripcion estado) => new()

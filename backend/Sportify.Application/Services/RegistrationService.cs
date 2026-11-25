@@ -27,6 +27,12 @@ public class RegistrationService : IRegistrationService
 
     public async Task<RegistrationDto?> CreateAsync(SaveRegistrationDto dto)
     {
+        // Una competencia inexistente terminaba en un 500 por la clave foránea, y se podía convocar a un entrenador
+        if (!await _repository.CompetitionExistsAsync(dto.CompetenciaId))
+            throw new KeyNotFoundException("La competencia no existe o se eliminó del calendario.");
+        if (!await _repository.IsActiveMemberAsync(dto.UsuarioId))
+            throw new InvalidOperationException("Solo se convoca a deportistas activos.");
+
         var exists = await _repository.ExistsAsync(dto.UsuarioId, dto.CompetenciaId);
         if (exists) return null;
 

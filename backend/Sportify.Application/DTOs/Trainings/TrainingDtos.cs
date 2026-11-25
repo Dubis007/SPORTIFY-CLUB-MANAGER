@@ -80,6 +80,7 @@ public class TrainingAttendanceMemberDto
 public class MarkAttendanceDto
 {
     public int UsuarioId { get; set; }
+    [EnumDataType(typeof(EstadoAsistencia), ErrorMessage = "El estado de asistencia no es válido")]
     public EstadoAsistencia Estado { get; set; } = EstadoAsistencia.PRESENTE;
 
     // Se guarda cifrada en 1000 caracteres: una más larga se recortaba y ya no se podía leer
