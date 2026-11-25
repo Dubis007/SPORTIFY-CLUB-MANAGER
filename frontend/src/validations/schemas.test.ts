@@ -112,6 +112,19 @@ describe('Validación de entradas y prevención XSS (competitionSchema, training
     expect(avisos({ fechaFin: '' })).toEqual([['fechaFin', 'Fecha inválida']]);
   });
 
+  it('el cierre de una competencia va después del inicio', () => {
+    const avisos = (fechaInicio: string, fechaFin: string) =>
+      (
+        competitionSchema.safeParse({ nombre: 'Copa Norte', ubicacion: 'Pista', fechaInicio, fechaFin }).error
+          ?.issues ?? []
+      ).map((i) => [i.path[0], i.message]);
+
+    expect(avisos('2026-11-15T08:00', '2026-11-16T17:00')).toEqual([]);
+    expect(avisos('2026-11-16T08:00', '2026-11-15T17:00')).toEqual([
+      ['fechaFin', 'Debe ser posterior al inicio'],
+    ]);
+  });
+
   it('limita el título y el cupo igual que el servidor', () => {
     const base = {
       sedeId: '1',

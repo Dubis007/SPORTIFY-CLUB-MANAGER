@@ -26,6 +26,7 @@ import {
   Tags,
 } from 'lucide-react';
 import { useTrainingsViewModel } from '../../viewmodels/useTrainingsViewModel';
+import FieldError from '../../components/common/FieldError';
 import { trainingSchema } from '../../validations/schemas';
 import {
   Training,
@@ -60,17 +61,6 @@ function RequiredMark() {
       {' '}
       *
     </span>
-  );
-}
-
-/** El mensaje lleva icono además de color y solo existe mientras el campo es inválido. */
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} className="text-rose-400 text-xs mt-1 flex items-center gap-1">
-      <AlertTriangle size={12} aria-hidden="true" className="shrink-0" />
-      {message}
-    </p>
   );
 }
 

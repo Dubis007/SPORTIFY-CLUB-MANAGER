@@ -2,6 +2,7 @@ using Sportify.Application.DTOs.Competitions;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Rules;
 using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
@@ -25,6 +26,7 @@ public class CompetitionService : ICompetitionService
     {
         if (dto.CostoInscripcionCOP < 0)
             throw new ArgumentException("El costo de inscripción a la competencia no puede ser negativo.");
+        ClubDateRules.EnsureSchedule(dto.FechaInicio, dto.FechaFin);
 
         var entity = new Competencia
         {
@@ -48,6 +50,7 @@ public class CompetitionService : ICompetitionService
 
         if (dto.CostoInscripcionCOP < 0)
             throw new ArgumentException("El costo de inscripción a la competencia no puede ser negativo.");
+        ClubDateRules.EnsureSchedule(dto.FechaInicio, dto.FechaFin);
 
         existing.Nombre = XssSanitizer.ValidateAndSanitize(dto.Nombre, nameof(dto.Nombre));
         existing.Descripcion = XssSanitizer.ValidateAndSanitizeOptional(dto.Descripcion, nameof(dto.Descripcion)) ?? string.Empty;

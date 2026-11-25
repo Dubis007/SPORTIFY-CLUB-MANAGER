@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCompetitionsViewModel } from '../../viewmodels/useCompetitionsViewModel';
+import FieldError from '../../components/common/FieldError';
 import { competitionSchema } from '../../validations/schemas';
 import { Competition } from '../../models';
 import ConfirmDialogModal, {
@@ -47,6 +48,11 @@ export default function CompetitionsPage() {
     formState: { errors, isSubmitting },
   } = useForm<CompetitionFormValues, unknown, CompetitionFormInputs>({
     resolver: zodResolver(competitionSchema),
+  });
+
+  const fieldA11y = (name: keyof CompetitionFormValues) => ({
+    'aria-invalid': errors[name] ? ('true' as const) : ('false' as const),
+    'aria-describedby': errors[name] ? `competition-${name}-error` : undefined,
   });
 
   const handleEdit = (comp: Competition) => {
@@ -297,15 +303,16 @@ export default function CompetitionsPage() {
                 <input
                   id="competition-form-nombre"
                   type="text"
+                  required
+                  maxLength={200}
+                  {...fieldA11y('nombre')}
                   placeholder="Ej. Copa Departamental de Otoño"
                   className={`w-full bg-slate-950 border ${
                     errors.nombre ? 'border-rose-500' : 'border-slate-800'
                   } rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500`}
                   {...register('nombre')}
                 />
-                {errors.nombre && (
-                  <p className="text-rose-400 text-xs mt-1">{errors.nombre.message}</p>
-                )}
+                <FieldError id="competition-nombre-error" message={errors.nombre?.message} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -316,14 +323,14 @@ export default function CompetitionsPage() {
                   <input
                     id="competition-form-inicio"
                     type="datetime-local"
+                    required
+                    {...fieldA11y('fechaInicio')}
                     className={`w-full bg-slate-950 border ${
                       errors.fechaInicio ? 'border-rose-500' : 'border-slate-800'
                     } rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-blue-500`}
                     {...register('fechaInicio')}
                   />
-                  {errors.fechaInicio && (
-                    <p className="text-rose-400 text-xs mt-1">{errors.fechaInicio.message}</p>
-                  )}
+                  <FieldError id="competition-fechaInicio-error" message={errors.fechaInicio?.message} />
                 </div>
                 <div>
                   <label htmlFor="competition-form-cierre" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
@@ -332,14 +339,14 @@ export default function CompetitionsPage() {
                   <input
                     id="competition-form-cierre"
                     type="datetime-local"
+                    required
+                    {...fieldA11y('fechaFin')}
                     className={`w-full bg-slate-950 border ${
                       errors.fechaFin ? 'border-rose-500' : 'border-slate-800'
                     } rounded-xl px-3 py-2 text-xs text-slate-100 outline-none focus:border-blue-500`}
                     {...register('fechaFin')}
                   />
-                  {errors.fechaFin && (
-                    <p className="text-rose-400 text-xs mt-1">{errors.fechaFin.message}</p>
-                  )}
+                  <FieldError id="competition-fechaFin-error" message={errors.fechaFin?.message} />
                 </div>
               </div>
 
@@ -351,15 +358,16 @@ export default function CompetitionsPage() {
                   <input
                     id="competition-form-lugar"
                     type="text"
+                    required
+                    maxLength={200}
+                    {...fieldA11y('ubicacion')}
                     placeholder="Ej. Patinódromo Municipal Norte"
                     className={`w-full bg-slate-950 border ${
                       errors.ubicacion ? 'border-rose-500' : 'border-slate-800'
                     } rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500`}
                     {...register('ubicacion')}
                   />
-                  {errors.ubicacion && (
-                    <p className="text-rose-400 text-xs mt-1">{errors.ubicacion.message}</p>
-                  )}
+                  <FieldError id="competition-ubicacion-error" message={errors.ubicacion?.message} />
                 </div>
                 <div>
                   <label htmlFor="competition-form-costo" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
@@ -368,17 +376,18 @@ export default function CompetitionsPage() {
                   <input
                     id="competition-form-costo"
                     type="number"
+                    required
                     min={1000}
                     step={1000}
+                    {...fieldA11y('costoInscripcionCOP')}
                     placeholder="50000"
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
                     {...register('costoInscripcionCOP')}
                   />
-                  {errors.costoInscripcionCOP && (
-                    <p className="text-rose-400 text-xs mt-1">
-                      {errors.costoInscripcionCOP.message as string}
-                    </p>
-                  )}
+                  <FieldError
+                    id="competition-costoInscripcionCOP-error"
+                    message={errors.costoInscripcionCOP?.message}
+                  />
                 </div>
               </div>
 
@@ -389,10 +398,13 @@ export default function CompetitionsPage() {
                 <textarea
                   id="competition-form-notas"
                   rows={2}
+                  maxLength={1000}
+                  {...fieldA11y('descripcion')}
                   placeholder="Categorías convocadas o requisitos..."
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500 resize-none"
                   {...register('descripcion')}
                 />
+                <FieldError id="competition-descripcion-error" message={errors.descripcion?.message} />
               </div>
 
               <FormError message={formError} />

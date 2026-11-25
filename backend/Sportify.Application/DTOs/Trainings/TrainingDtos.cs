@@ -36,7 +36,9 @@ public class SaveTrainingDto
     [MaxLength(150, ErrorMessage = "El título no puede superar los 150 caracteres")]
     public string Titulo { get; set; } = string.Empty;
 
+    [MaxLength(1000, ErrorMessage = "Las notas no pueden superar los 1000 caracteres")]
     public string Descripcion { get; set; } = string.Empty;
+
     public DateTime FechaHora { get; set; }
     public DateTime FechaFin { get; set; }
 

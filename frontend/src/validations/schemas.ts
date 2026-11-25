@@ -22,9 +22,10 @@ const safeString = (minLen: number, minMessage: string, maxLen = 200) =>
     .refine((val) => !containsXssPayload(val), XSS_MESSAGE)
     .transform((val) => sanitizeInputText(val));
 
-const optionalSafeString = () =>
+const optionalSafeString = (maxLen = 1000) =>
   z
     .string()
+    .max(maxLen, `No puede superar los ${maxLen} caracteres`)
     .refine((val) => !containsXssPayload(val), XSS_MESSAGE)
     .transform((val) => sanitizeInputText(val))
     .optional();
@@ -44,37 +45,41 @@ export const userSchema = z.object({
     .refine((val) => !containsXssPayload(val), 'Correo contiene caracteres no permitidos'),
 });
 
-export const competitionSchema = z.object({
-  nombre: safeString(3, 'El nombre es obligatorio'),
-  fechaInicio: z.string().refine(isValidDate, 'Fecha inválida'),
-  fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
-  ubicacion: safeString(3, 'El lugar es obligatorio'),
-  costoInscripcionCOP: z.coerce
-    .number({ error: 'Ingresa un valor válido para la inscripción' })
-    .min(1000, 'El costo mínimo de inscripción es $1.000 COP')
-    .default(50000),
-  descripcion: optionalSafeString(),
-});
+export const competitionSchema = z
+  .object({
+    nombre: safeString(3, 'El nombre es obligatorio'),
+    fechaInicio: z.string().refine(isValidDate, 'Fecha inválida'),
+    fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
+    ubicacion: safeString(3, 'El lugar es obligatorio'),
+    costoInscripcionCOP: z.coerce
+      .number({ error: 'Ingresa un valor válido para la inscripción' })
+      .min(1000, 'El costo mínimo de inscripción es $1.000 COP')
+      .default(50000),
+    descripcion: optionalSafeString(),
+  })
+  .refine((c) => endsAfterStart(c?.fechaInicio, c?.fechaFin), END_AFTER_START);
 
-export const trainingSchema = z.object({
-  titulo: safeString(3, 'El título es obligatorio', 150),
-  descripcion: optionalSafeString(),
-  categoria: optionalSafeString(),
-  // Los selectores entregan el identificador como texto; vacío significa que no se eligió nada
-  sedeId: z.coerce
-    .number({ error: 'Selecciona una sede' })
-    .int('Selecciona una sede')
-    .positive('Selecciona una sede'),
-  entrenadorId: z.coerce
-    .number({ error: 'Selecciona un entrenador' })
-    .int('Selecciona un entrenador')
-    .positive('Selecciona un entrenador'),
-  fechaHora: z.string().refine(isValidDate, 'Fecha inválida'),
-  fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
-  capacidadMaxima: z
-    .number({ error: 'Indica el cupo con un número' })
-    .int('Indica el cupo con un número entero')
-    .min(1, 'La capacidad mínima es 1')
-    .max(500, 'La capacidad máxima es 500')
-    .default(20),
-}).refine((t) => endsAfterStart(t?.fechaHora, t?.fechaFin), END_AFTER_START);
+export const trainingSchema = z
+  .object({
+    titulo: safeString(3, 'El título es obligatorio', 150),
+    descripcion: optionalSafeString(),
+    categoria: optionalSafeString(),
+    // Los selectores entregan el identificador como texto; vacío significa que no se eligió nada
+    sedeId: z.coerce
+      .number({ error: 'Selecciona una sede' })
+      .int('Selecciona una sede')
+      .positive('Selecciona una sede'),
+    entrenadorId: z.coerce
+      .number({ error: 'Selecciona un entrenador' })
+      .int('Selecciona un entrenador')
+      .positive('Selecciona un entrenador'),
+    fechaHora: z.string().refine(isValidDate, 'Fecha inválida'),
+    fechaFin: z.string().refine(isValidDate, 'Fecha inválida'),
+    capacidadMaxima: z
+      .number({ error: 'Indica el cupo con un número' })
+      .int('Indica el cupo con un número entero')
+      .min(1, 'La capacidad mínima es 1')
+      .max(500, 'La capacidad máxima es 500')
+      .default(20),
+  })
+  .refine((t) => endsAfterStart(t?.fechaHora, t?.fechaFin), END_AFTER_START);
