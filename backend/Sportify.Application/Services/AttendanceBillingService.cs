@@ -199,11 +199,7 @@ public class AttendanceBillingService : IAttendanceBillingService
         var (tipoSugerido, montoSugerido, montoCasoEspecial) = CalculateSuggestedBilling(precioBase, efectivas);
 
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
-        var categoria = !string.IsNullOrWhiteSpace(u.Categoria)
-            ? u.Categoria
-            : (modalidad == SportifyCategoryRules.ModalidadClub
-                ? SportifyCategoryRules.ResolveClubCategoryByBirthDate(u.FechaNacimiento)
-                : "PRINCIPIANTE");
+        var categoria = SportifyCategoryRules.ResolveMemberCategory(u);
         var (numDoc, _) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(u.NumeroDocumento, u.Id);
 
         return new AttendanceBillingAuditItemDto

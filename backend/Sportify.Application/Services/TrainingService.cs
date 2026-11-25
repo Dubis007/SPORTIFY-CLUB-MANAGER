@@ -47,10 +47,10 @@ public class TrainingService : ITrainingService
             var member = await _repository.GetUserByIdAsync(requesterUserId.Value);
             if (member != null)
             {
-                var memberCat = ResolveMemberCategory(member);
-                trainings = trainings.Where(e =>
-                    string.IsNullOrWhiteSpace(e.Categoria) ||
-                    string.Equals(e.Categoria, memberCat, StringComparison.OrdinalIgnoreCase)).ToList();
+                var memberCat = SportifyCategoryRules.ResolveMemberCategory(member);
+                trainings = trainings
+                    .Where(e => SportifyCategoryRules.IsTrainingForCategory(e.Categoria, memberCat))
+                    .ToList();
             }
         }
 
@@ -186,7 +186,7 @@ public class TrainingService : ITrainingService
         {
             var registro = asistencia.FirstOrDefault(a => a.UsuarioId == u.Id);
             var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
-            var categoria = ResolveMemberCategory(u);
+            var categoria = SportifyCategoryRules.ResolveMemberCategory(u);
             var edad = SportifyCategoryRules.CalculateAge(u.FechaNacimiento);
 
             return new TrainingAttendanceMemberDto
@@ -264,7 +264,7 @@ public class TrainingService : ITrainingService
         var summaries = miembros.Select(u =>
         {
             var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
-            var cat = ResolveMemberCategory(u);
+            var cat = SportifyCategoryRules.ResolveMemberCategory(u);
             var edad = SportifyCategoryRules.CalculateAge(u.FechaNacimiento);
             var (numDoc, _) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(u.NumeroDocumento, u.Id);
 
@@ -394,17 +394,6 @@ public class TrainingService : ITrainingService
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(c => c.ToUpperInvariant())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static string ResolveMemberCategory(Usuario u)
-    {
-        if (!string.IsNullOrWhiteSpace(u.Categoria))
-            return u.Categoria.ToUpperInvariant();
-
-        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
-        return modalidad == SportifyCategoryRules.ModalidadClub
-            ? SportifyCategoryRules.ResolveClubCategoryByBirthDate(u.FechaNacimiento)
-            : "PRINCIPIANTE";
     }
 
     private async Task<Sede> RequireActiveSedeAsync(int sedeId)

@@ -1,3 +1,4 @@
+using Sportify.Domain.Entities;
 using Sportify.Domain.Time;
 
 namespace Sportify.Domain.Rules;
@@ -168,6 +169,22 @@ public static class SportifyCategoryRules
         var age = CalculateAge(birthDate, referenceDate);
         return age.HasValue ? ResolveClubCategoryByAge(age.Value) : "MAYORES";
     }
+
+    /// <summary>Categoría del deportista: la asignada o, si no tiene, la que le toca por su modalidad y su edad.</summary>
+    public static string ResolveMemberCategory(Usuario usuario)
+    {
+        if (!string.IsNullOrWhiteSpace(usuario.Categoria))
+            return usuario.Categoria.ToUpperInvariant();
+
+        return ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre) == ModalidadClub
+            ? ResolveClubCategoryByBirthDate(usuario.FechaNacimiento)
+            : "PRINCIPIANTE";
+    }
+
+    /// <summary>Una sesión es para una categoría o, si no la tiene, para todas.</summary>
+    public static bool IsTrainingForCategory(string? categoriaSesion, string categoriaDeportista) =>
+        string.IsNullOrWhiteSpace(categoriaSesion) ||
+        string.Equals(categoriaSesion, categoriaDeportista, StringComparison.OrdinalIgnoreCase);
 
     public static string ResolveModalityFromSede(int? sedeId, string? sedeNombre = null)
     {

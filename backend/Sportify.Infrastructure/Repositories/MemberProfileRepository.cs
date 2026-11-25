@@ -20,7 +20,8 @@ public class MemberProfileRepository : IMemberProfileRepository
 
     public async Task<Usuario?> GetUserByIdAsync(int userId)
     {
-        return await _context.Usuarios.FindAsync(userId);
+        // Con la sede: la modalidad sale de su nombre, y sin ella una sede nueva del CLUB se tomaba por ESCUELA
+        return await _context.Usuarios.Include(u => u.Sede).FirstOrDefaultAsync(u => u.Id == userId);
     }
 
     public async Task UpdateUserAsync(Usuario user)

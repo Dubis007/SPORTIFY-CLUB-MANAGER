@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Sportify.Application.Interfaces;
 using Sportify.Application.DTOs.MemberProfile;
+using Sportify.Domain.Rules;
 using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
@@ -41,9 +42,7 @@ public class MemberProfileService : IMemberProfileService
             NumeroDocumento = numDoc,
             RequiereActualizarDocumento = user.RequiereActualizarDocumento || esProv,
             Modalidad = modalidad,
-            Categoria = user.Categoria ?? (modalidad == "CLUB"
-                ? Sportify.Domain.Rules.SportifyCategoryRules.ResolveClubCategoryByBirthDate(user.FechaNacimiento)
-                : "PRINCIPIANTE"),
+            Categoria = SportifyCategoryRules.ResolveMemberCategory(user),
             Edad = Sportify.Domain.Rules.SportifyCategoryRules.CalculateAge(user.FechaNacimiento),
             PreferenciaTema = Sportify.Domain.Rules.SportifyCategoryRules.StoredThemePreferenceOrSystem(user.PreferenciaTema),
             Activo = user.Activo,
@@ -151,8 +150,12 @@ public class MemberProfileService : IMemberProfileService
 
     public async Task<MemberActivitiesDto> GetActivitiesAsync(int userId)
     {
-        // Los entrenamientos se guardan en hora de Colombia: con UTC dejaban de ser próximos cinco horas antes
-        var trainingsDomain = await _repository.GetUpcomingTrainingsAsync(ColombiaClock.Now);
+        // Los entrenamientos se guardan en hora de Colombia: con UTC dejaban de ser próximos cinco horas antes.
+        // Son los mismos de su calendario: los de su categoría y los generales
+        var user = await _repository.GetUserByIdAsync(userId);
+        var categoria = user == null ? null : SportifyCategoryRules.ResolveMemberCategory(user);
+        var trainingsDomain = (await _repository.GetUpcomingTrainingsAsync(ColombiaClock.Now))
+            .Where(e => categoria == null || SportifyCategoryRules.IsTrainingForCategory(e.Categoria, categoria));
         var attendancesDomain = await _repository.GetAttendancesByUserIdAsync(userId);
         var competitionsDomain = await _repository.GetCompetitionsByUserIdAsync(userId);
 

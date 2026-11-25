@@ -51,7 +51,10 @@ export default function CoachDashboard() {
     );
   }
 
-  const upcomingTrainings = trainings.filter((t) => new Date(t.fechaHora) >= new Date());
+  // La API las entrega de la más lejana a la más cercana: aquí primero va la que sigue
+  const upcomingTrainings = trainings
+    .filter((t) => new Date(t.fechaHora) >= new Date())
+    .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
   const pastTrainings = trainings.filter((t) => new Date(t.fechaHora) < new Date());
 
   return (
