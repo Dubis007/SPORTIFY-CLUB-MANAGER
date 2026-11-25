@@ -20,6 +20,78 @@ import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
 
+const STATUS_LABELS: Record<string, string> = {
+  ACTIVA: 'Activa',
+  VENCIDA: 'Vencida',
+  SUSPENDIDA: 'Suspendida',
+  PENDIENTE: 'Pendiente',
+};
+
+// PENDIENTE no se asigna a mano: solo se ofrece en la fila que ya está así
+const ASSIGNABLE_STATUSES = ['ACTIVA', 'VENCIDA', 'SUSPENDIDA'];
+
+const rowHeaderId = (membershipId: number) => `membresia-${membershipId}`;
+
+interface MembershipStatusFormProps {
+  membership: MembershipDto;
+  saving: boolean;
+  error: string | null;
+  onSubmit: (estado: string) => void;
+}
+
+/** El estado se guarda con el botón, no al elegirlo: con el teclado, las flechas cambian la opción de un selector. */
+function MembershipStatusForm({ membership, saving, error, onSubmit }: MembershipStatusFormProps) {
+  const selectId = useId();
+  const errorId = useId();
+  const [estado, setEstado] = useState(membership.estado);
+
+  const options = ASSIGNABLE_STATUSES.includes(membership.estado)
+    ? ASSIGNABLE_STATUSES
+    : [membership.estado, ...ASSIGNABLE_STATUSES];
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(estado);
+      }}
+    >
+      <div className="flex items-center justify-end gap-2">
+        <label htmlFor={selectId} className="sr-only">
+          Estado de la membresía de {membership.usuarioNombre}
+        </label>
+        <select
+          id={selectId}
+          name="estado"
+          value={estado}
+          onChange={(e) => setEstado(e.target.value)}
+          aria-describedby={error ? errorId : undefined}
+          className="text-xs bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-blue-500"
+        >
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {STATUS_LABELS[option] ?? option}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-50 transition-colors"
+        >
+          {saving ? 'Guardando...' : 'Guardar'}{' '}
+          <span className="sr-only">el estado de {membership.usuarioNombre}</span>
+        </button>
+      </div>
+      {error && (
+        <p id={errorId} role="alert" className="mt-1.5 text-xs text-rose-300">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 export default function MembershipsPage() {
   const captionId = useId();
   const { user: sessionUser } = useAuth();
@@ -37,6 +109,9 @@ export default function MembershipsPage() {
   const { users } = useUsersViewModel();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savingStatusId, setSavingStatusId] = useState<number | null>(null);
+  const [statusErrors, setStatusErrors] = useState<Record<number, string | null>>({});
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
 
   const [formData, setFormData] = useState({
@@ -59,9 +134,10 @@ export default function MembershipsPage() {
       fechaInicio: new Date(formData.fechaInicio).toISOString(),
     };
 
-    const success = await createMembership(createDto);
+    const failure = await createMembership(createDto);
     setSaving(false);
-    if (success) {
+    setFormError(failure);
+    if (!failure) {
       toast.success('Membresía asignada exitosamente.');
       setIsModalOpen(false);
       setFormData({
@@ -72,9 +148,37 @@ export default function MembershipsPage() {
     }
   };
 
-  const handleStatusChange = async (id: number, status: string) => {
-    await updateStatus(id, status);
-    toast.success(`Estado actualizado a ${status}.`);
+  const saveStatus = async (membership: MembershipDto, estado: string) => {
+    setSavingStatusId(membership.id);
+    const failure = await updateStatus(membership.id, estado);
+    setSavingStatusId(null);
+    setStatusErrors((prev) => ({ ...prev, [membership.id]: failure }));
+    if (failure) return;
+
+    toast.success(`Membresía de ${membership.usuarioNombre}: ${STATUS_LABELS[estado]}.`);
+    // La fila cancelada ya no tiene formulario: el foco queda en su encabezado y no se pierde
+    if (estado === 'SUSPENDIDA') document.getElementById(rowHeaderId(membership.id))?.focus();
+  };
+
+  const handleStatusSubmit = (membership: MembershipDto, estado: string) => {
+    if (estado === membership.estado) {
+      toast(`La membresía de ${membership.usuarioNombre} ya está ${STATUS_LABELS[estado].toLowerCase()}.`);
+      return;
+    }
+    if (estado !== 'SUSPENDIDA') {
+      void saveStatus(membership, estado);
+      return;
+    }
+
+    requestConfirm({
+      title: `Cancelar la membresía de ${membership.usuarioNombre}`,
+      description:
+        'Una membresía cancelada no se puede reactivar. Lo vencido hasta hoy se sigue cobrando y no crece más. Si el deportista regresa, se le asigna una membresía nueva.',
+      confirmLabel: 'Cancelar la membresía',
+      cancelLabel: 'Volver sin cancelar',
+      variant: 'danger',
+      onConfirm: () => saveStatus(membership, estado),
+    });
   };
 
   const handleHardDelete = (membership: MembershipDto) => {
@@ -146,7 +250,10 @@ export default function MembershipsPage() {
         </div>
         <button
           type="button"
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => {
+            setFormError(null);
+            setIsModalOpen(true);
+          }}
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm self-start sm:self-auto"
         >
           <Plus size={16} /> Asignar Membresía
@@ -224,9 +331,14 @@ export default function MembershipsPage() {
                       key={membership.id}
                       className="hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="px-5 py-4 font-semibold text-slate-100">
+                      <th
+                        scope="row"
+                        id={rowHeaderId(membership.id)}
+                        tabIndex={-1}
+                        className="px-5 py-4 text-left font-semibold text-slate-100"
+                      >
                         {membership.usuarioNombre}
-                      </td>
+                      </th>
                       <td className="px-5 py-4 text-slate-300 text-xs font-medium">
                         {membership.planNombre}
                       </td>
@@ -238,17 +350,19 @@ export default function MembershipsPage() {
                       </td>
                       <td className="px-5 py-4 text-center">{getStatusBadge(membership.estado)}</td>
                       <td className="px-5 py-4 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          <select
-                            aria-label={`Estado membresía de ${membership.usuarioNombre}`}
-                            className="text-xs bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-blue-500"
-                            value={membership.estado}
-                            onChange={(e) => handleStatusChange(membership.id, e.target.value)}
-                          >
-                            <option value="ACTIVA">Activa</option>
-                            <option value="SUSPENDIDA">Suspendida</option>
-                            <option value="VENCIDA">Vencida</option>
-                          </select>
+                        <div className="inline-flex items-start justify-end gap-2">
+                          {membership.estado === 'SUSPENDIDA' ? (
+                            <p className="max-w-52 text-xs text-slate-400">
+                              No se reactiva. Si regresa, asígnale una membresía nueva.
+                            </p>
+                          ) : (
+                            <MembershipStatusForm
+                              membership={membership}
+                              saving={savingStatusId === membership.id}
+                              error={statusErrors[membership.id] ?? null}
+                              onSubmit={(estado) => handleStatusSubmit(membership, estado)}
+                            />
+                          )}
                           {isAdmin && (
                             <button
                               type="button"
@@ -345,6 +459,12 @@ export default function MembershipsPage() {
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 outline-none focus:border-blue-500"
                 />
               </div>
+
+              {formError && (
+                <p role="alert" className="text-xs text-rose-300">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button

@@ -29,25 +29,25 @@ export const useMembershipsViewModel = () => {
     }
   }, []);
 
-  const createMembership = async (data: CreateMembershipDto) => {
+  /** Devuelve el motivo del fallo, para mostrarlo junto al formulario, o null si se guardó. */
+  const createMembership = async (data: CreateMembershipDto): Promise<string | null> => {
     try {
       const newMembership = await membershipService.createMembership(data);
       setMemberships(prev => [newMembership, ...prev]);
-      return true;
+      return null;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear membresía');
-      return false;
+      return err.response?.data?.message || 'Error al crear membresía';
     }
   };
 
-  const updateStatus = async (id: number, estado: string) => {
+  /** Devuelve el motivo del fallo, para mostrarlo junto al estado que se quiso guardar, o null si se guardó. */
+  const updateStatus = async (id: number, estado: string): Promise<string | null> => {
     try {
       const updated = await membershipService.updateMembershipStatus(id, estado);
       setMemberships(prev => prev.map(m => m.id === id ? updated : m));
-      return true;
+      return null;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar estado de la membresía');
-      return false;
+      return err.response?.data?.message || 'Error al actualizar estado de la membresía';
     }
   };
 

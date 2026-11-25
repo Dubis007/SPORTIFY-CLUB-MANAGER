@@ -1,0 +1,160 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import toast from 'react-hot-toast';
+import MembershipsPage from './MembershipsPage';
+import { membershipService, MembershipDto } from '../../services/api/membershipService';
+import { userService } from '../../services/users/userService';
+import { UserRole } from '../../models';
+
+vi.mock('react-hot-toast', () => ({
+  default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}));
+
+vi.mock('../../context/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 1, nombre: 'Ana', apellido: 'Admin', correo: 'admin@sportify.com', activo: true, rol: 'ADMIN' },
+  }),
+}));
+
+vi.mock('../../services/api/membershipService', () => ({
+  membershipService: {
+    getAllMemberships: vi.fn(),
+    getPlans: vi.fn(),
+    createMembership: vi.fn(),
+    updateMembershipStatus: vi.fn(),
+    deleteMembershipHard: vi.fn(),
+  },
+}));
+
+vi.mock('../../services/users/userService', () => ({
+  userService: { getAllUsers: vi.fn() },
+}));
+
+vi.mock('../../services/api/locationService', () => ({
+  locationService: { getAll: vi.fn().mockResolvedValue([]) },
+}));
+
+const membership = (overrides: Partial<MembershipDto> = {}): MembershipDto => ({
+  id: 1,
+  usuarioId: 4,
+  usuarioNombre: 'Mario Gómez',
+  planMembresiaId: 2,
+  planNombre: 'Plan Premium',
+  fechaInicio: '2026-11-01T00:00:00',
+  fechaFin: '2026-12-01T00:00:00',
+  estado: 'ACTIVA',
+  creadoEn: '2026-11-01T00:00:00',
+  ...overrides,
+});
+
+const renderWith = async (...rows: MembershipDto[]) => {
+  vi.mocked(membershipService.getAllMemberships).mockResolvedValue(rows);
+  render(<MembershipsPage />);
+  return screen.findByRole('row', { name: new RegExp(rows[0].usuarioNombre) });
+};
+
+const statusSelect = (row: HTMLElement) =>
+  within(row).getByRole('combobox', { name: /Estado de la membresía de/ });
+
+describe('MembershipsPage: estado de la membresía', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(membershipService.getPlans).mockResolvedValue([
+      { id: 2, nombre: 'Plan Premium', descripcion: '', precioCOP: 120000, duracionDias: 30, activo: true },
+    ]);
+    vi.mocked(userService.getAllUsers).mockResolvedValue([
+      {
+        id: 4,
+        nombre: 'Mario',
+        apellido: 'Gómez',
+        correo: 'miembro@sportify.com',
+        activo: true,
+        roles: ['MIEMBRO'],
+        rol: UserRole.MIEMBRO,
+        creadoEn: '2026-09-04T10:00:00Z',
+      },
+    ] as never);
+  });
+
+  it('una membresía cancelada no ofrece cambiar su estado y explica cómo regresa el deportista', async () => {
+    const row = await renderWith(membership({ estado: 'SUSPENDIDA' }));
+
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(row).getByText(/No se reactiva\. Si regresa, asígnale una membresía nueva/)).toBeInTheDocument();
+  });
+
+  it('elegir otro estado no lo guarda: se guarda con el botón', async () => {
+    vi.mocked(membershipService.updateMembershipStatus).mockResolvedValue(membership({ estado: 'VENCIDA' }));
+    const row = await renderWith(membership());
+
+    fireEvent.change(statusSelect(row), { target: { value: 'VENCIDA' } });
+    expect(membershipService.updateMembershipStatus).not.toHaveBeenCalled();
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Guardar el estado de Mario Gómez' }));
+
+    await waitFor(() => expect(membershipService.updateMembershipStatus).toHaveBeenCalledWith(1, 'VENCIDA'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Membresía de Mario Gómez: Vencida.'));
+  });
+
+  it('cancelar pide confirmación y deja el foco en la fila', async () => {
+    vi.mocked(membershipService.updateMembershipStatus).mockResolvedValue(membership({ estado: 'SUSPENDIDA' }));
+    const row = await renderWith(membership());
+    const save = within(row).getByRole('button', { name: 'Guardar el estado de Mario Gómez' });
+
+    fireEvent.change(statusSelect(row), { target: { value: 'SUSPENDIDA' } });
+    save.focus();
+    fireEvent.click(save);
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Cancelar la membresía de Mario Gómez' });
+    expect(dialog).toHaveAccessibleDescription(/no se puede reactivar/);
+    expect(membershipService.updateMembershipStatus).not.toHaveBeenCalled();
+
+    // Sin confirmar no cambia nada y el foco vuelve al botón
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Volver sin cancelar' }));
+    expect(membershipService.updateMembershipStatus).not.toHaveBeenCalled();
+    expect(save).toHaveFocus();
+
+    fireEvent.click(save);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar la membresía' }));
+
+    await waitFor(() => expect(membershipService.updateMembershipStatus).toHaveBeenCalledWith(1, 'SUSPENDIDA'));
+    await waitFor(() => expect(within(row).queryByRole('combobox')).not.toBeInTheDocument());
+    expect(within(row).getByRole('rowheader', { name: 'Mario Gómez' })).toHaveFocus();
+  });
+
+  it('si el servidor lo rechaza muestra el motivo en la fila y no anuncia que se guardó', async () => {
+    vi.mocked(membershipService.updateMembershipStatus).mockRejectedValue({
+      response: { data: { message: 'La membresía está cancelada y no se puede reactivar.' } },
+    });
+    const row = await renderWith(membership());
+
+    fireEvent.change(statusSelect(row), { target: { value: 'VENCIDA' } });
+    fireEvent.click(within(row).getByRole('button', { name: 'Guardar el estado de Mario Gómez' }));
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent('no se puede reactivar');
+    expect(statusSelect(row)).toHaveAccessibleDescription(/no se puede reactivar/);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('una membresía pendiente muestra su estado real en el selector', async () => {
+    const row = await renderWith(membership({ estado: 'PENDIENTE' }));
+
+    expect(statusSelect(row)).toHaveDisplayValue('Pendiente');
+  });
+
+  it('si no se puede asignar la membresía, el motivo queda dentro del formulario', async () => {
+    vi.mocked(membershipService.createMembership).mockRejectedValue({
+      response: { data: { message: 'El usuario ya tiene una membresía Activa o Pendiente.' } },
+    });
+    await renderWith(membership());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar Membresía' }));
+    await screen.findByRole('option', { name: /Mario Gómez \(miembro@sportify\.com\)/ });
+    fireEvent.change(screen.getByLabelText('Deportista'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Plan de Membresía'), { target: { value: '2' } });
+    fireEvent.submit(screen.getByLabelText('Deportista').closest('form')!);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ya tiene una membresía Activa o Pendiente');
+    expect(screen.getByLabelText('Deportista')).toBeInTheDocument();
+  });
+});

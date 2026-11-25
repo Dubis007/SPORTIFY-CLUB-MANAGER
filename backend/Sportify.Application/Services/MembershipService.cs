@@ -98,12 +98,23 @@ public class MembershipService : IMembershipService
         if (membresia == null)
             throw new KeyNotFoundException("Membresía no encontrada.");
 
-        // Al cancelarla se fija el día en que su mora deja de crecer; si se reactiva, la mora vuelve a correr hasta hoy
+        if (!Enum.IsDefined(dto.Estado))
+            throw new ArgumentException("El estado de la membresía no es válido.");
+
+        if (membresia.Estado == EstadoMembresia.SUSPENDIDA)
+        {
+            if (dto.Estado == EstadoMembresia.SUSPENDIDA)
+                return MapToDto(membresia);
+
+            // Lo que debe quedó fijo el día en que se canceló. Reactivarla volvería a correr la mora de los meses en
+            // que el deportista no estuvo, así que quien regresa recibe una membresía nueva
+            throw new InvalidOperationException(
+                "La membresía está cancelada y no se puede reactivar. Si el deportista regresa, se le asigna una membresía nueva.");
+        }
+
         var now = ColombiaClock.Now;
-        if (dto.Estado == EstadoMembresia.SUSPENDIDA && membresia.Estado != EstadoMembresia.SUSPENDIDA)
+        if (dto.Estado == EstadoMembresia.SUSPENDIDA)
             membresia.FechaCancelacion = now;
-        else if (dto.Estado != EstadoMembresia.SUSPENDIDA)
-            membresia.FechaCancelacion = null;
 
         membresia.Estado = dto.Estado;
         membresia.ActualizadoEn = now;

@@ -104,6 +104,15 @@ export default function ConfirmDialogModal({
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
+  // Se registra antes de mover el foco al diálogo: al cerrarse vuelve al control que lo abrió, si sigue en la página
+  useEffect(() => {
+    if (!isOpen) return;
+    const invoker = document.activeElement;
+    return () => {
+      if (invoker instanceof HTMLElement && invoker.isConnected) invoker.focus();
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     // UX ética sin patrones oscuros: enfocar por defecto la acción segura ("Cancelar")

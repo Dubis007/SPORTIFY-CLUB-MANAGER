@@ -86,8 +86,11 @@ public class MembershipServiceTests
         mockRepo.Verify(r => r.UpdateAsync(entity), Times.Once);
     }
 
-    [Fact]
-    public async Task UpdateMembershipStatusAsync_ReactivarUnaCancelada_QuitaLaFechaDeCancelacion()
+    [Theory]
+    [InlineData(EstadoMembresia.ACTIVA)]
+    [InlineData(EstadoMembresia.PENDIENTE)]
+    [InlineData(EstadoMembresia.VENCIDA)]
+    public async Task UpdateMembershipStatusAsync_Cancelada_NoSePuedeReactivar(EstadoMembresia destino)
     {
         var entity = BuildMembership(id: 10, usuarioId: 4, EstadoMembresia.SUSPENDIDA);
         entity.FechaCancelacion = new DateTime(2026, 10, 20);
@@ -95,23 +98,46 @@ public class MembershipServiceTests
         mockRepo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(entity);
 
         var service = new MembershipService(mockRepo.Object);
-        await service.UpdateMembershipStatusAsync(10, new UpdateMembershipStatusDto { Estado = EstadoMembresia.ACTIVA });
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateMembershipStatusAsync(10, new UpdateMembershipStatusDto { Estado = destino }));
 
-        Assert.Null(entity.FechaCancelacion);
+        Assert.Contains("membresía nueva", ex.Message);
+        Assert.Equal(EstadoMembresia.SUSPENDIDA, entity.Estado);
+        Assert.Equal(new DateTime(2026, 10, 20), entity.FechaCancelacion);
+        mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Membresia>()), Times.Never);
     }
 
     [Fact]
-    public async Task UpdateMembershipStatusAsync_CanceladaQueSigueCancelada_ConservaLaFechaOriginal()
+    public async Task UpdateMembershipStatusAsync_CanceladaQueSigueCancelada_NoCambiaNada()
     {
+        // Las canceladas antiguas toman como fecha de corte la de su último cambio: volver a guardarlas la movería
         var entity = BuildMembership(id: 10, usuarioId: 4, EstadoMembresia.SUSPENDIDA);
-        entity.FechaCancelacion = new DateTime(2026, 10, 20);
+        entity.FechaCancelacion = null;
+        entity.ActualizadoEn = new DateTime(2026, 10, 20);
         var mockRepo = new Mock<IMembershipRepository>();
         mockRepo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(entity);
 
         var service = new MembershipService(mockRepo.Object);
         await service.UpdateMembershipStatusAsync(10, new UpdateMembershipStatusDto { Estado = EstadoMembresia.SUSPENDIDA });
 
-        Assert.Equal(new DateTime(2026, 10, 20), entity.FechaCancelacion);
+        Assert.Equal(new DateTime(2026, 10, 20), entity.ActualizadoEn);
+        mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Membresia>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateMembershipStatusAsync_EstadoDesconocido_SeRechaza()
+    {
+        // El JSON también admite el estado como número: {"estado": 99}
+        var entity = BuildMembership(id: 10, usuarioId: 4, EstadoMembresia.ACTIVA);
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(entity);
+
+        var service = new MembershipService(mockRepo.Object);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.UpdateMembershipStatusAsync(10, new UpdateMembershipStatusDto { Estado = (EstadoMembresia)99 }));
+
+        Assert.Equal(EstadoMembresia.ACTIVA, entity.Estado);
+        mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Membresia>()), Times.Never);
     }
 
     private static Membresia BuildMembership(int id, int usuarioId, EstadoMembresia estado) => new()

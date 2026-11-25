@@ -218,8 +218,8 @@ PENDIENTE → RECHAZADO (requiere comentario) [RN-05]
 ```
 PENDIENTE → ACTIVA (cuando se aprueba el pago)
 ACTIVA → VENCIDA (cuando pasa la fecha_fin)
-ACTIVA → SUSPENDIDA (suspensión administrativa)
-SUSPENDIDA → ACTIVA (reactivación)
+ACTIVA, VENCIDA o PENDIENTE → SUSPENDIDA (cancelada por el titular o por la administración)
+SUSPENDIDA es final: no se reactiva; si el deportista regresa, se le asigna una membresía nueva
 ```
 
 ### Estado de Inscripción
