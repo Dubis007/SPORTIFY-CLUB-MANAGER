@@ -1,7 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using Sportify.Application.DTOs.Evaluations;
+using Sportify.Application.DTOs.MedicalRecords;
 using Sportify.Application.DTOs.Memberships;
 using Sportify.Application.DTOs.Payments;
+using Sportify.Application.DTOs.Registrations;
+using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
@@ -27,6 +31,7 @@ public class MemberAccountLockTests
         public Action? AlObtenerlo { get; set; }
 
         public Task<T> ForMemberAsync<T>(int usuarioId, Func<Task<T>> operation) => RunAsync($"titular {usuarioId}", operation);
+        public Task<T> ForAccountsAsync<T>(Func<Task<T>> operation) => RunAsync("cuentas", operation);
         public Task<T> ForMembershipAsync<T>(int membresiaId, Func<Task<T>> operation) => RunAsync($"membresía {membresiaId}", operation);
         public Task<T> ForPaymentAsync<T>(int pagoId, Func<Task<T>> operation) => RunAsync($"pago {pagoId}", operation);
 
@@ -152,6 +157,89 @@ public class MemberAccountLockTests
                 "bloquea membresía 3", "libera membresía 3", "borra receipts/a.pdf"
             ],
             _lock.Eventos);
+    }
+
+    [Fact]
+    public async Task AsistenciaConvocatoriasYEvaluaciones_BloqueanLaCuentaDelDeportista()
+    {
+        var trainings = new Mock<ITrainingRepository>();
+        trainings.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(new Entrenamiento { Id = 1, Estado = "PENDIENTE" });
+        trainings.Setup(r => r.IsActiveMemberAsync(UsuarioId)).ReturnsAsync(true);
+        var registrations = new Mock<IRegistrationRepository>();
+        registrations.Setup(r => r.CompetitionExistsAsync(9)).ReturnsAsync(true);
+        registrations.Setup(r => r.IsActiveMemberAsync(UsuarioId)).ReturnsAsync(true);
+        registrations.Setup(r => r.GetByIdAsync(7)).ReturnsAsync(
+            new InscripcionCompetencia { Id = 7, UsuarioId = UsuarioId, Estado = EstadoInscripcion.PENDIENTE });
+        var evaluations = new Mock<IEvaluationRepository>();
+        evaluations.Setup(r => r.GetInscripcionAsync(7)).ReturnsAsync(
+            new InscripcionCompetencia { Id = 7, UsuarioId = UsuarioId, Estado = EstadoInscripcion.CONFIRMADA });
+
+        var (marcada, _) = await new TrainingService(trainings.Object, accountLock: _lock)
+            .MarkAttendanceAsync(1, UsuarioId, EstadoAsistencia.PRESENTE, null);
+        var inscripciones = new RegistrationService(registrations.Object, _lock);
+        var convocada = await inscripciones.CreateAsync(new SaveRegistrationDto { UsuarioId = UsuarioId, CompetenciaId = 9 });
+        await inscripciones.RespondToInvitationAsync(registrationId: 7, userId: UsuarioId, accept: false);
+        var (evaluada, _, _) = await new EvaluationService(evaluations.Object, _lock)
+            .CreateAsync(new SaveEvaluationDto { InscripcionId = 7, Puntaje = 9m, ObservacionPropia = "Muy bien" }, currentUserId: 3);
+
+        Assert.True(marcada && evaluada);
+        Assert.NotNull(convocada);
+        Assert.Equal(Enumerable.Repeat(new[] { "bloquea titular 4", "libera titular 4" }, 4).SelectMany(e => e), _lock.Eventos);
+    }
+
+    [Fact]
+    public async Task RespondToInvitationAsync_YaRespondioEnOtraPestana_NoLaCambia()
+    {
+        var invitacion = new InscripcionCompetencia { Id = 7, UsuarioId = UsuarioId, Estado = EstadoInscripcion.PENDIENTE };
+        var registrations = new Mock<IRegistrationRepository>();
+        registrations.Setup(r => r.GetByIdAsync(7)).ReturnsAsync(invitacion);
+        _lock.AlObtenerlo = () => invitacion.Estado = EstadoInscripcion.CONFIRMADA;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new RegistrationService(registrations.Object, _lock).RespondToInvitationAsync(7, UsuarioId, accept: false));
+
+        Assert.Equal(EstadoInscripcion.CONFIRMADA, invitacion.Estado);
+    }
+
+    [Fact]
+    public async Task AltasYCambiosDeCuentas_PasanDeAUnoYLosArchivosSeBorranDespuesDeConfirmar()
+    {
+        var files = new Mock<IFileStorageService>();
+        files.Setup(f => f.DeleteFile(It.IsAny<string>()))
+            .Callback((string ruta) => _lock.Eventos.Add($"borra {ruta}"));
+        var users = new Mock<IUserRepository>();
+        users.Setup(r => r.GetByIdAsync(UsuarioId)).ReturnsAsync(() => new Usuario
+        {
+            Id = UsuarioId, Nombre = "Mario", Apellido = "Miembro", Correo = "mario@sportify.com", NumeroDocumento = "1010200300"
+        });
+        users.Setup(r => r.DeleteAsync(UsuarioId)).ReturnsAsync(["carnet-photos/a.png"]);
+        var perfiles = new Mock<IMemberProfileRepository>();
+        perfiles.Setup(r => r.GetUserByIdAsync(UsuarioId)).ReturnsAsync(new Usuario { Id = UsuarioId, NumeroDocumento = "1010200300" });
+        var fichas = new Mock<IMedicalRecordRepository>();
+        fichas.Setup(r => r.UpsertAsync(It.IsAny<FichaMedica>())).ReturnsAsync((FichaMedica f) => f);
+        var cuentas = new UserService(users.Object, files.Object, _lock);
+
+        await cuentas.CreateAsync(new CreateUserDto
+        {
+            Nombre = "Ana", Apellido = "Ríos", Correo = "ana@sportify.com", Contrasena = "Club2026!",
+            TipoDocumento = "CC", NumeroDocumento = "1010200301", RolNombre = "MIEMBRO"
+        });
+        await cuentas.UpdateAsync(UsuarioId, new UpdateUserDto { Nombre = "Mario", Apellido = "Miembro", Correo = "mario@sportify.com" });
+        await cuentas.SetStatusAsync(UsuarioId, activo: false);
+        await cuentas.DeleteAsync(UsuarioId);
+        await new MemberProfileService(perfiles.Object, users.Object, _lock).UpdateDocumentAsync(UsuarioId, "CC", "1010200302");
+        await new MedicalRecordService(fichas.Object, users.Object, _lock).UpsertAsync(
+            UsuarioId,
+            new SaveMedicalRecordDto
+            {
+                Apellidos = "Miembro", Identificacion = "1010200300", TipoSangre = "O+", Eps = "Sura",
+                Acudientes = [new GuardianDto { Nombres = "Luz", Apellidos = "Díaz", Telefono = "3001234567", Identificacion = "52100200", TipoSangre = "A+" }]
+            },
+            UsuarioId,
+            "MIEMBRO");
+
+        string[] turno = ["bloquea cuentas", "libera cuentas"];
+        Assert.Equal([.. turno, .. turno, .. turno, .. turno, "borra carnet-photos/a.png", .. turno, .. turno], _lock.Eventos);
     }
 
     private static SportifyDbContext CreateContext() => new(

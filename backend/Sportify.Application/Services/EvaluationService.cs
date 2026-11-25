@@ -25,10 +25,12 @@ public class EvaluationService : IEvaluationService
     ];
 
     private readonly IEvaluationRepository _repository;
+    private readonly IMemberAccountLock _accountLock;
 
-    public EvaluationService(IEvaluationRepository repository)
+    public EvaluationService(IEvaluationRepository repository, IMemberAccountLock? accountLock = null)
     {
         _repository = repository;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     public IReadOnlyList<PresetObservationDto> GetPresetObservations() => OfficialPresetObservations;
@@ -122,6 +124,14 @@ public class EvaluationService : IEvaluationService
         if (inscripcion is not { Estado: EstadoInscripcion.CONFIRMADA or EstadoInscripcion.PAGO })
             return (false, "Solo se evalúa a quien confirmó su participación en la competencia.", null);
 
+        // Bloqueada: dos evaluaciones simultáneas de la misma inscripción chocaban con el índice único
+        return await _accountLock.ForMemberAsync(inscripcion.UsuarioId, () => CreateLockedAsync(dto, currentUserId));
+    }
+
+    private async Task<(bool IsSuccess, string ErrorMessage, EvaluationDto? Evaluation)> CreateLockedAsync(
+        SaveEvaluationDto dto,
+        int currentUserId)
+    {
         var exists = await _repository.ExistsByInscripcionIdAsync(dto.InscripcionId);
         if (exists)
             return (false, "Esta inscripción ya tiene una evaluación.", null);

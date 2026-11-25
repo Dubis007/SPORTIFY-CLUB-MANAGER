@@ -11,6 +11,12 @@ public interface IMemberAccountLock
     /// <summary>Bloquea la cuenta del titular indicado.</summary>
     Task<T> ForMemberAsync<T>(int usuarioId, Func<Task<T>> operation);
 
+    /// <summary>
+    /// Altas y cambios de cuentas uno a la vez. El documento repetido y el último administrador se comprueban antes de
+    /// guardar, y dos peticiones simultáneas pasaban las dos la comprobación.
+    /// </summary>
+    Task<T> ForAccountsAsync<T>(Func<Task<T>> operation);
+
     /// <summary>Bloquea la cuenta del titular de la membresía.</summary>
     Task<T> ForMembershipAsync<T>(int membresiaId, Func<Task<T>> operation);
 

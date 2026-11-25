@@ -1,6 +1,5 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
 using Sportify.Application.Interfaces;
 
 namespace Sportify.Infrastructure.Persistence;
@@ -15,8 +14,6 @@ namespace Sportify.Infrastructure.Persistence;
 public sealed class MemberAccountLock : IMemberAccountLock
 {
     private const int MaxAttempts = 3;
-    private const int MySqlLockWaitTimeout = 1205;
-    private const int MySqlDeadlock = 1213;
 
     private readonly SportifyDbContext _context;
 
@@ -26,30 +23,37 @@ public sealed class MemberAccountLock : IMemberAccountLock
     }
 
     public Task<T> ForMemberAsync<T>(int usuarioId, Func<Task<T>> operation) =>
-        RunAsync(() => Task.FromResult<int?>(usuarioId), operation);
+        RunAsync(() => LockAccountAsync(usuarioId), operation);
+
+    // Las filas de los roles no cambian: sirven de turno para que las altas y los cambios de cuentas pasen de a uno
+    public Task<T> ForAccountsAsync<T>(Func<Task<T>> operation) =>
+        RunAsync(
+            () => _context.Database.SqlQueryRaw<int>("SELECT Id AS Value FROM Roles ORDER BY Id FOR UPDATE").ToListAsync(),
+            operation);
 
     public Task<T> ForMembershipAsync<T>(int membresiaId, Func<Task<T>> operation) =>
         RunAsync(
-            () => FirstIdAsync("SELECT UsuarioId AS Value FROM Membresias WHERE Id = {0}", membresiaId),
+            async () => await LockAccountAsync(
+                await FirstIdAsync("SELECT UsuarioId AS Value FROM Membresias WHERE Id = {0}", membresiaId)),
             operation);
 
     public Task<T> ForPaymentAsync<T>(int pagoId, Func<Task<T>> operation) =>
         RunAsync(
-            () => FirstIdAsync(
+            async () => await LockAccountAsync(await FirstIdAsync(
                 """
                 SELECT COALESCE(m.UsuarioId, p.UsuarioId) AS Value
                 FROM Pagos p LEFT JOIN Membresias m ON m.Id = p.MembresiaId
                 WHERE p.Id = {0}
                 """,
-                pagoId),
+                pagoId)),
             operation);
 
-    private async Task<T> RunAsync<T>(Func<Task<int?>> resolveTitular, Func<Task<T>> operation)
+    private async Task<T> RunAsync<T>(Func<Task> lockRows, Func<Task<T>> operation)
     {
         // Una operación que ya corre dentro de otra se suma a su transacción
         if (_context.Database.CurrentTransaction is not null)
         {
-            await LockAccountAsync(await resolveTitular());
+            await lockRows();
             return await operation();
         }
 
@@ -57,13 +61,13 @@ public sealed class MemberAccountLock : IMemberAccountLock
         {
             try
             {
-                return await RunInTransactionAsync(resolveTitular, operation);
+                return await RunInTransactionAsync(lockRows, operation);
             }
-            catch (Exception ex) when (MySqlErrorNumber(ex) == MySqlDeadlock && attempt < MaxAttempts)
+            catch (Exception ex) when (MySqlErrors.NumberOf(ex) == MySqlErrors.Deadlock && attempt < MaxAttempts)
             {
                 // La base deshizo esta transacción para liberar a la otra: se repite completa
             }
-            catch (Exception ex) when (MySqlErrorNumber(ex) is MySqlDeadlock or MySqlLockWaitTimeout)
+            catch (Exception ex) when (MySqlErrors.NumberOf(ex) is MySqlErrors.Deadlock or MySqlErrors.LockWaitTimeout)
             {
                 throw new InvalidOperationException(
                     "Otra operación sobre esta cuenta sigue en curso. Espera unos segundos e intenta de nuevo.", ex);
@@ -71,13 +75,13 @@ public sealed class MemberAccountLock : IMemberAccountLock
         }
     }
 
-    private async Task<T> RunInTransactionAsync<T>(Func<Task<int?>> resolveTitular, Func<Task<T>> operation)
+    private async Task<T> RunInTransactionAsync<T>(Func<Task> lockRows, Func<Task<T>> operation)
     {
         // READ COMMITTED: cada lectura posterior al bloqueo ve lo último confirmado, y no una foto anterior a la espera
         await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         try
         {
-            await LockAccountAsync(await resolveTitular());
+            await lockRows();
 
             // Lo que se hubiera leído antes de obtener el bloqueo puede estar viejo
             _context.ChangeTracker.Clear();
@@ -113,16 +117,5 @@ public sealed class MemberAccountLock : IMemberAccountLock
     {
         var ids = await _context.Database.SqlQueryRaw<int>(sql, id).ToListAsync();
         return ids.Count > 0 ? ids[0] : null;
-    }
-
-    private static int? MySqlErrorNumber(Exception exception)
-    {
-        for (Exception? current = exception; current is not null; current = current.InnerException)
-        {
-            if (current is MySqlException mySqlException)
-                return mySqlException.Number;
-        }
-
-        return null;
     }
 }

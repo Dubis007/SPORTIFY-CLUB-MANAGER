@@ -15,11 +15,16 @@ public class UserService : IUserService
 
     private readonly IUserRepository _userRepository;
     private readonly IFileStorageService? _fileStorageService;
+    private readonly IMemberAccountLock _accountLock;
 
-    public UserService(IUserRepository userRepository, IFileStorageService? fileStorageService = null)
+    public UserService(
+        IUserRepository userRepository,
+        IFileStorageService? fileStorageService = null,
+        IMemberAccountLock? accountLock = null)
     {
         _userRepository = userRepository;
         _fileStorageService = fileStorageService;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     /// <inheritdoc/>
@@ -65,7 +70,10 @@ public class UserService : IUserService
     }
 
     /// <inheritdoc/>
-    public async Task<UserDto> CreateAsync(CreateUserDto dto)
+    public Task<UserDto> CreateAsync(CreateUserDto dto) =>
+        _accountLock.ForAccountsAsync(() => CreateLockedAsync(dto));
+
+    private async Task<UserDto> CreateLockedAsync(CreateUserDto dto)
     {
         var rol = RequireRole(dto.RolNombre);
         var existe = await _userRepository.GetByEmailAsync(dto.Correo);
@@ -119,7 +127,10 @@ public class UserService : IUserService
     }
 
     /// <inheritdoc/>
-    public async Task<UserDto> UpdateAsync(int id, UpdateUserDto dto)
+    public Task<UserDto> UpdateAsync(int id, UpdateUserDto dto) =>
+        _accountLock.ForAccountsAsync(() => UpdateLockedAsync(id, dto));
+
+    private async Task<UserDto> UpdateLockedAsync(int id, UpdateUserDto dto)
     {
         var rol = string.IsNullOrWhiteSpace(dto.RolNombre) ? null : RequireRole(dto.RolNombre);
         var usuario = await _userRepository.GetByIdAsync(id)
@@ -294,6 +305,14 @@ public class UserService : IUserService
     /// <inheritdoc/>
     public async Task DeleteAsync(int id)
     {
+        var rutas = await _accountLock.ForAccountsAsync(() => DeleteLockedAsync(id));
+
+        // Los archivos se borran cuando la base ya confirmó: si el borrado se deshace, siguen ahí
+        StoredFileCleanup.DeleteStoredFiles(_fileStorageService, rutas);
+    }
+
+    private async Task<IReadOnlyList<string>> DeleteLockedAsync(int id)
+    {
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
 
@@ -312,12 +331,14 @@ public class UserService : IUserService
                 "Desactívelo para quitarle el acceso y conservar el historial.");
         }
 
-        var rutas = await _userRepository.DeleteAsync(id) ?? [];
-        StoredFileCleanup.DeleteStoredFiles(_fileStorageService, rutas);
+        return await _userRepository.DeleteAsync(id) ?? [];
     }
 
     /// <inheritdoc/>
-    public async Task SetStatusAsync(int id, bool activo)
+    public Task SetStatusAsync(int id, bool activo) =>
+        _accountLock.ForAccountsAsync(() => SetStatusLockedAsync(id, activo));
+
+    private async Task<bool> SetStatusLockedAsync(int id, bool activo)
     {
         var usuario = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Usuario con Id={id} no encontrado");
@@ -328,6 +349,7 @@ public class UserService : IUserService
         usuario.Activo = activo;
         usuario.ActualizadoEn = ColombiaClock.Now;
         await _userRepository.UpdateAsync(usuario);
+        return activo;
     }
 
     public async Task ResetPasswordAsync(int id, string defaultPassword)

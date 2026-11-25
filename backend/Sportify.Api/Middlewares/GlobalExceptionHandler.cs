@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Sportify.Application.Exceptions;
+using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Api.Middlewares;
 
@@ -37,6 +39,11 @@ public class GlobalExceptionHandler : IExceptionHandler
                 StatusCodes.Status400BadRequest,
                 "Violación de regla de negocio",
                 ex.Message),
+            // Dos peticiones simultáneas guardan lo mismo: la comprobación previa no ve lo que la otra aún no confirma
+            DbUpdateException ex when MySqlErrors.NumberOf(ex) == MySqlErrors.DuplicateKey => (
+                StatusCodes.Status409Conflict,
+                "Registro repetido",
+                "Ya existe un registro con esos datos. Actualiza la página para verlo."),
             _ => (
                 StatusCodes.Status500InternalServerError,
                 "Error interno del servidor",

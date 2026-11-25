@@ -9,10 +9,12 @@ namespace Sportify.Application.Services;
 public class RegistrationService : IRegistrationService
 {
     private readonly IRegistrationRepository _repository;
+    private readonly IMemberAccountLock _accountLock;
 
-    public RegistrationService(IRegistrationRepository repository)
+    public RegistrationService(IRegistrationRepository repository, IMemberAccountLock? accountLock = null)
     {
         _repository = repository;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     public async Task<IEnumerable<RegistrationDto>> GetAllAsync()
@@ -25,7 +27,11 @@ public class RegistrationService : IRegistrationService
         return await _repository.GetOptionsAsync();
     }
 
-    public async Task<RegistrationDto?> CreateAsync(SaveRegistrationDto dto)
+    /// <summary>Con la cuenta bloqueada: la misma convocatoria enviada dos veces fallaba por el índice único.</summary>
+    public Task<RegistrationDto?> CreateAsync(SaveRegistrationDto dto) =>
+        _accountLock.ForMemberAsync(dto.UsuarioId, () => CreateLockedAsync(dto));
+
+    private async Task<RegistrationDto?> CreateLockedAsync(SaveRegistrationDto dto)
     {
         // Una competencia inexistente terminaba en un 500 por la clave foránea, y se podía convocar a un entrenador
         if (!await _repository.CompetitionExistsAsync(dto.CompetenciaId))
@@ -50,7 +56,11 @@ public class RegistrationService : IRegistrationService
     }
 
     /// <inheritdoc/>
-    public async Task<RegistrationDto> RespondToInvitationAsync(int registrationId, int userId, bool accept)
+    public Task<RegistrationDto> RespondToInvitationAsync(int registrationId, int userId, bool accept) =>
+        _accountLock.ForMemberAsync(userId, () => RespondToInvitationLockedAsync(registrationId, userId, accept));
+
+    // Bloqueada: aceptar y rechazar a la vez respondía bien a las dos y quedaba la última en guardar
+    private async Task<RegistrationDto> RespondToInvitationLockedAsync(int registrationId, int userId, bool accept)
     {
         var inscripcion = await _repository.GetByIdAsync(registrationId);
 

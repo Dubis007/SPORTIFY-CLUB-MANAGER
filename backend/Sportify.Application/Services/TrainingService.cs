@@ -12,11 +12,16 @@ public class TrainingService : ITrainingService
 {
     private readonly ITrainingRepository _repository;
     private readonly IPdfReportRenderer? _pdfReportRenderer;
+    private readonly IMemberAccountLock _accountLock;
 
-    public TrainingService(ITrainingRepository repository, IPdfReportRenderer? pdfReportRenderer = null)
+    public TrainingService(
+        ITrainingRepository repository,
+        IPdfReportRenderer? pdfReportRenderer = null,
+        IMemberAccountLock? accountLock = null)
     {
         _repository = repository;
         _pdfReportRenderer = pdfReportRenderer;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     public async Task<IEnumerable<TrainingDto>> GetAllAsync(
@@ -312,7 +317,18 @@ public class TrainingService : ITrainingService
         return summaries.OrderByDescending(s => s.TotalAsistenciasEfectivas).ThenBy(s => s.NombreCompleto).ToList();
     }
 
-    public async Task<(bool IsSuccess, string ErrorMessage)> MarkAttendanceAsync(
+    /// <summary>
+    /// Con la cuenta bloqueada: al corregir en seguida una marca, las dos peticiones intentaban crear el registro y la
+    /// segunda fallaba por el índice único.
+    /// </summary>
+    public Task<(bool IsSuccess, string ErrorMessage)> MarkAttendanceAsync(
+        int id,
+        int usuarioId,
+        EstadoAsistencia estado,
+        string? observaciones) =>
+        _accountLock.ForMemberAsync(usuarioId, () => MarkAttendanceLockedAsync(id, usuarioId, estado, observaciones));
+
+    private async Task<(bool IsSuccess, string ErrorMessage)> MarkAttendanceLockedAsync(
         int id,
         int usuarioId,
         EstadoAsistencia estado,

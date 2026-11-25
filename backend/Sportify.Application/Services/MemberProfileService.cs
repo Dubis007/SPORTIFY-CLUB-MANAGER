@@ -11,11 +11,16 @@ public class MemberProfileService : IMemberProfileService
 {
     private readonly IMemberProfileRepository _repository;
     private readonly IUserRepository _userRepository;
+    private readonly IMemberAccountLock _accountLock;
 
-    public MemberProfileService(IMemberProfileRepository repository, IUserRepository userRepository)
+    public MemberProfileService(
+        IMemberProfileRepository repository,
+        IUserRepository userRepository,
+        IMemberAccountLock? accountLock = null)
     {
         _repository = repository;
         _userRepository = userRepository;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     public async Task<MemberProfileDto?> GetProfileAsync(int userId)
@@ -65,6 +70,11 @@ public class MemberProfileService : IMemberProfileService
         var tipo = Sportify.Domain.Rules.SportifyCategoryRules.ValidateDocumentType(tipoDocumento);
         var numero = Sportify.Domain.Rules.SportifyCategoryRules.ValidateDocumentNumber(numeroDocumento);
 
+        return await _accountLock.ForAccountsAsync(() => UpdateDocumentLockedAsync(userId, tipo, numero));
+    }
+
+    private async Task<bool> UpdateDocumentLockedAsync(int userId, string tipo, string numero)
+    {
         var user = await _repository.GetUserByIdAsync(userId);
         if (user == null) return false;
 

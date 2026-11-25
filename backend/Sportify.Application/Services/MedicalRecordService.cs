@@ -16,11 +16,16 @@ public class MedicalRecordService : IMedicalRecordService
 
     private readonly IMedicalRecordRepository _repository;
     private readonly IUserRepository _userRepository;
+    private readonly IMemberAccountLock _accountLock;
 
-    public MedicalRecordService(IMedicalRecordRepository repository, IUserRepository userRepository)
+    public MedicalRecordService(
+        IMedicalRecordRepository repository,
+        IUserRepository userRepository,
+        IMemberAccountLock? accountLock = null)
     {
         _repository = repository;
         _userRepository = userRepository;
+        _accountLock = accountLock ?? NoMemberAccountLock.Instance;
     }
 
     public async Task<MedicalRecordDto?> GetByUserIdAsync(int targetUserId, int requesterUserId, string requesterRole)
@@ -78,6 +83,12 @@ public class MedicalRecordService : IMedicalRecordService
                 "Solo el ADMINISTRADOR y el propio MIEMBRO titular están autorizados para crear o editar la ficha médica.");
         }
 
+        return await _accountLock.ForAccountsAsync(() => UpsertLockedAsync(targetUserId, dto));
+    }
+
+    // Cambia el documento de la cuenta y la ficha: se guardan juntos, o ninguno
+    private async Task<MedicalRecordDto> UpsertLockedAsync(int targetUserId, SaveMedicalRecordDto dto)
+    {
         if (dto.Acudientes is null || dto.Acudientes.Count is < 1 or > 2)
         {
             throw new InvalidOperationException("La ficha médica exige registrar mínimo 1 y máximo 2 acudientes.");
