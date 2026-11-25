@@ -111,6 +111,25 @@ public static class SportifyCategoryRules
         return (numero.ToUpperInvariant(), true);
     }
 
+    /// <summary>Nadie en el club nació antes: una fecha anterior es un año mal escrito (0012, 1812).</summary>
+    public static readonly DateTime MinBirthDate = new(1900, 1, 1);
+
+    /// <summary>
+    /// Fecha de nacimiento sin hora, entre 1900 y hoy en Colombia. Antes se guardaba cualquiera: con una futura la edad
+    /// quedaba en cero y el deportista pasaba a PRECLUB.
+    /// </summary>
+    public static DateTime? ValidateBirthDate(DateTime? birthDate)
+    {
+        if (birthDate is null)
+            return null;
+
+        var fecha = birthDate.Value.Date;
+        if (fecha < MinBirthDate || fecha > ColombiaClock.Today)
+            throw new ArgumentException("La fecha de nacimiento debe estar entre 1900 y hoy.");
+
+        return fecha;
+    }
+
     public static int? CalculateAge(DateTime? birthDate, DateTime? referenceDate = null)
     {
         if (!birthDate.HasValue)

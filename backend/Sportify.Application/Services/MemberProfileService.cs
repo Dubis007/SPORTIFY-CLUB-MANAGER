@@ -84,7 +84,7 @@ public class MemberProfileService : IMemberProfileService
         var user = await _repository.GetUserByIdAsync(userId);
         if (user == null) return false;
 
-        user.FechaNacimiento = fechaNacimiento?.Date;
+        user.FechaNacimiento = Sportify.Domain.Rules.SportifyCategoryRules.ValidateBirthDate(fechaNacimiento);
         user.ActualizadoEn = ColombiaClock.Now;
         await _repository.UpdateUserAsync(user);
         return true;

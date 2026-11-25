@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import MemberDashboard from './MemberDashboard';
 import { memberService } from '../../services/members/memberService';
 import { paymentService } from '../../services/api/paymentService';
+import { getColombiaTodayIsoDate } from '../../utils/colombiaTime';
 import type { OverdueMembershipDetail, OverduePortfolioItem } from '../../models';
 
 vi.mock('react-hot-toast', () => ({
@@ -28,6 +29,8 @@ vi.mock('../../services/api/paymentService', () => ({
   MIN_PAYMENT_COP: 1000,
   paymentService: { getOverduePortfolio: vi.fn(), reportWithReceipt: vi.fn(), getReceiptFile: vi.fn() },
 }));
+
+vi.mock('../../components/carnet/VirtualCarnetCard', () => ({ default: () => null }));
 
 // Detalle por membresía de GET /api/payments/overdue-portfolio (para un MIEMBRO, solo su fila)
 const membershipDebt = (overrides: Partial<OverdueMembershipDetail> = {}): OverdueMembershipDetail => ({
@@ -365,6 +368,23 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
     });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('guarda la fecha de cumpleaños solo al pulsar el botón', async () => {
+    renderAt('perfil');
+
+    const campo = await screen.findByLabelText('Fecha de Cumpleaños');
+    expect(campo).toHaveAttribute('min', '1900-01-01');
+    expect(campo).toHaveAttribute('max', getColombiaTodayIsoDate());
+
+    // Con el teclado el campo pasa por años a medio escribir: ninguno se envía
+    fireEvent.change(campo, { target: { value: '0020-03-10' } });
+    fireEvent.change(campo, { target: { value: '2012-03-10' } });
+    expect(memberService.updateBirthDate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar Fecha' }));
+    await waitFor(() => expect(memberService.updateBirthDate).toHaveBeenCalledWith('2012-03-10'));
+    expect(memberService.updateBirthDate).toHaveBeenCalledTimes(1);
   });
 
   it('separa las convocatorias pendientes de las competencias ya inscritas', async () => {

@@ -77,13 +77,14 @@ public class UserService : IUserService
         var (numeroDocumento, esProvisional) = SportifyCategoryRules.NormalizeDocumentForWrite(dto.NumeroDocumento);
         await _userRepository.EnsureDocumentIsFreeAsync(numeroDocumento);
         var preferenciaTema = SportifyCategoryRules.NormalizeThemePreference(dto.PreferenciaTema);
+        var fechaNacimiento = SportifyCategoryRules.ValidateBirthDate(dto.FechaNacimiento);
 
         // Una sede inexistente terminaba en un 500 al guardar por la clave foránea
         var sedeElegida = dto.SedeId.HasValue ? await RequireSedeAsync(dto.SedeId.Value) : null;
         var modalidad = sedeElegida is not null
             ? SportifyCategoryRules.ResolveModalityFromSede(sedeElegida.Id, sedeElegida.Nombre)
             : SportifyCategoryRules.ModalidadEscuela;
-        var categoria = SportifyCategoryRules.ValidateAndResolveCategory(modalidad, dto.Categoria, dto.FechaNacimiento);
+        var categoria = SportifyCategoryRules.ValidateAndResolveCategory(modalidad, dto.Categoria, fechaNacimiento);
         var asignadaManualmente = !string.IsNullOrWhiteSpace(dto.Categoria);
 
         var usuario = new Usuario
@@ -99,7 +100,7 @@ public class UserService : IUserService
             Categoria = categoria,
             CategoriaAsignadaManualmente = asignadaManualmente,
             PreferenciaTema = preferenciaTema,
-            FechaNacimiento = dto.FechaNacimiento?.Date,
+            FechaNacimiento = fechaNacimiento,
             Activo = true,
             CreadoEn = ColombiaClock.Now,
             ActualizadoEn = ColombiaClock.Now
@@ -156,7 +157,9 @@ public class UserService : IUserService
             usuario.Sede = nuevaSede;
         }
 
-        usuario.FechaNacimiento = dto.FechaNacimiento?.Date ?? usuario.FechaNacimiento;
+        // Igual que el documento: solo se valida una fecha nueva
+        if (dto.FechaNacimiento is { } fecha && fecha.Date != usuario.FechaNacimiento?.Date)
+            usuario.FechaNacimiento = SportifyCategoryRules.ValidateBirthDate(fecha);
 
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
         if (!string.IsNullOrWhiteSpace(dto.Categoria))

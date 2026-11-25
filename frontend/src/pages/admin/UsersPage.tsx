@@ -38,6 +38,7 @@ import ConfirmDialogModal, {
 } from '../../components/common/ConfirmDialogModal';
 import MedicalRecordModal from '../../components/medical/MedicalRecordModal';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
+import { birthDateInputProps } from '../../utils/birthDate';
 import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const ESCUELA_CATEGORIES = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO'];
@@ -1088,7 +1089,8 @@ export default function UsersPage() {
                   <input
                     id="user-form-fecha-nacimiento"
                     type="date"
-                    aria-label="Fecha de nacimiento"
+                    {...birthDateInputProps()}
+                    autoComplete="off"
                     value={formData.fechaNacimiento}
                     onChange={(e) => setFormData({ ...formData, fechaNacimiento: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 focus:border-blue-500 outline-none"

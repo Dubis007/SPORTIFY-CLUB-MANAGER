@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { User, Lock, AlertTriangle, Cake, Save, QrCode } from 'lucide-react';
 import { useProfileViewModel } from '../../viewmodels/useProfileViewModel';
+import { birthDateInputProps } from '../../utils/birthDate';
 import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 
 export default function CoachProfile() {
@@ -121,7 +122,9 @@ export default function CoachProfile() {
             <div className="flex items-center gap-2">
               <input
                 id="coach-birthdate"
+                name="fechaNacimiento"
                 type="date"
+                {...birthDateInputProps()}
                 value={birthDateInput}
                 onChange={(e) => setBirthDateInput(e.target.value)}
                 className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"

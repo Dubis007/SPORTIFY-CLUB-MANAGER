@@ -27,6 +27,7 @@ import { useMemberViewModel } from '../../viewmodels/useMemberViewModel';
 import { escapeSafeText } from '../../utils/xssSanitizer';
 import { formatCOP } from '../../utils/currency';
 import { DOCUMENT_NUMBER_HINT, documentNumberInputProps } from '../../utils/documentNumber';
+import { birthDateInputProps } from '../../utils/birthDate';
 import type { OverdueMembershipDetail } from '../../models';
 import type { MemberPaymentReport } from '../../services/api/paymentService';
 import MemberPaymentDialog from '../../components/payments/MemberPaymentDialog';
@@ -65,6 +66,7 @@ export default function MemberDashboard() {
   const [docType, setDocType] = useState<'CC' | 'TI'>('CC');
   const [docNumber, setDocNumber] = useState('');
   const [savingDoc, setSavingDoc] = useState(false);
+  const [savingBirthDate, setSavingBirthDate] = useState(false);
 
   const handleViewReceipt = async (pagoId: number) => {
     const file = await getReceiptPreview(pagoId);
@@ -671,27 +673,42 @@ export default function MemberDashboard() {
                   </form>
                 </div>
 
-                <div className="pt-2 border-t border-slate-800">
+                {/* Con botón: al escribir el año con el teclado, el campo pasa por fechas como 0002 o 0020 y antes se guardaban */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const fecha = new FormData(e.currentTarget).get('fechaNacimiento');
+                    setSavingBirthDate(true);
+                    const ok = await updateBirthDate(fecha ? String(fecha) : null);
+                    setSavingBirthDate(false);
+                    if (ok) toast.success('Fecha de cumpleaños actualizada en el calendario.');
+                  }}
+                  className="pt-2 border-t border-slate-800"
+                >
                   <label
                     htmlFor="member-birthdate"
                     className="text-xs text-slate-400 font-semibold uppercase flex items-center gap-1.5"
                   >
-                    <Cake size={14} className="text-amber-400" /> Fecha de Cumpleaños
+                    <Cake size={14} className="text-amber-400" aria-hidden="true" /> Fecha de Cumpleaños
                   </label>
                   <div className="flex items-center gap-2 mt-1.5">
                     <input
                       id="member-birthdate"
+                      name="fechaNacimiento"
                       type="date"
+                      {...birthDateInputProps()}
                       defaultValue={profile?.fechaNacimiento ? profile.fechaNacimiento.slice(0, 10) : ''}
-                      onChange={async (e) => {
-                        const val = e.target.value || null;
-                        const ok = await updateBirthDate(val);
-                        if (ok) toast.success('Fecha de cumpleaños actualizada en el calendario.');
-                      }}
                       className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-blue-500"
                     />
+                    <button
+                      type="submit"
+                      disabled={savingBirthDate}
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold"
+                    >
+                      {savingBirthDate ? 'Guardando...' : 'Guardar Fecha'}
+                    </button>
                   </div>
-                </div>
+                </form>
               </div>
             </div>
 
