@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import AdminPaymentsPage from './AdminPaymentsPage';
 
 const viewModel = vi.hoisted(() => ({
@@ -33,6 +33,13 @@ vi.mock('../../services/competitions/competitionService', () => ({
 }));
 
 describe('AdminPaymentsPage', () => {
+  it('muestra máximo 20 pagos por página', () => {
+    render(<AdminPaymentsPage />);
+
+    const opciones = within(screen.getByLabelText('Filas por página')).getAllByRole('option');
+    expect(opciones.map((o) => o.textContent)).toEqual(['10', '20']);
+  });
+
   it('solo aprueba un pago con comprobante', () => {
     const aprobar = vi.spyOn(viewModel, 'approvePayment');
     viewModel.payments = [41, 42].map((id) => ({

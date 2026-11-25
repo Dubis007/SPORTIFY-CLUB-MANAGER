@@ -16,6 +16,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useAdminPaymentsViewModel } from '../../viewmodels/useAdminPaymentsViewModel';
+import { PAYMENT_PAGE_SIZES } from '../../viewmodels/usePaymentList';
 import { Competition, Payment, TipoPago } from '../../models';
 import { describePayment } from '../../utils/paymentLabels';
 import { competitionService } from '../../services/competitions/competitionService';
@@ -424,6 +425,7 @@ export default function AdminPaymentsPage() {
               totalCount={totalCount}
               totalPages={totalPages}
               loading={loading}
+              pageSizeOptions={PAYMENT_PAGE_SIZES}
               onPageChange={setPage}
               onPageSizeChange={changePageSize}
             />

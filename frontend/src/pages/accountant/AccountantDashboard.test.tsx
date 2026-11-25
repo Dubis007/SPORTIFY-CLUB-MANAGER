@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AccountantDashboard from './AccountantDashboard';
 
@@ -51,6 +51,13 @@ const renderAt = (url: string) =>
   );
 
 describe('AccountantDashboard · pagos', () => {
+  it('muestra máximo 20 pagos por página', () => {
+    renderAt('/accountant/dashboard?tab=pagos');
+
+    const opciones = within(screen.getByLabelText('Filas por página')).getAllByRole('option');
+    expect(opciones.map((o) => o.textContent)).toEqual(['10', '20']);
+  });
+
   it('dice qué paga cada uno y por qué se rechazó', () => {
     viewModel.payments = [
       {

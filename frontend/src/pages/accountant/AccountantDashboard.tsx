@@ -22,6 +22,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useAccountantViewModel } from '../../viewmodels/useAccountantViewModel';
+import { PAYMENT_PAGE_SIZES } from '../../viewmodels/usePaymentList';
 import { Competition, Payment, TipoPago } from '../../models';
 import { describePayment } from '../../utils/paymentLabels';
 import { competitionService } from '../../services/competitions/competitionService';
@@ -500,6 +501,7 @@ export default function AccountantDashboard() {
               totalCount={totalCount}
               totalPages={totalPages}
               loading={loading}
+              pageSizeOptions={PAYMENT_PAGE_SIZES}
               onPageChange={setPage}
               onPageSizeChange={changePageSize}
             />

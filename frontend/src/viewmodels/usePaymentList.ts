@@ -5,6 +5,8 @@ import { serverReason } from '../utils/apiError';
 import { useRunOnce } from './useRunOnce';
 
 const DEFAULT_PAGE_SIZE = 10;
+/** HU-CONT-01 CA-03: máximo 20 pagos por página. */
+export const PAYMENT_PAGE_SIZES = [10, 20];
 
 /** Listado paginado de pagos de administración y contabilidad. Los filtros van al servidor. */
 export const usePaymentList = () => {
