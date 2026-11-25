@@ -1,9 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Sportify.Application.DTOs.Users;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Rules;
+using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Tests.Services;
 
@@ -83,6 +85,19 @@ public class ThemePreferenceTests
         Assert.True(actualizado);
         Assert.Equal(guardado, usuario.PreferenciaTema);
         repo.Verify(r => r.UpdateUserAsync(usuario), Times.Once);
+    }
+
+    [Fact]
+    public void LaColumnaNaceSegunElSistema()
+    {
+        // Program.cs pasa a "system" las cuentas en oscuro de las bases donde la columna no tiene este valor inicial
+        using var context = new SportifyDbContext(
+            new DbContextOptionsBuilder<SportifyDbContext>().UseMySQL("Server=localhost;Database=sin_conexion").Options);
+
+        var columna = context.Model.FindEntityType(typeof(Usuario))!.FindProperty(nameof(Usuario.PreferenciaTema))!;
+
+        Assert.Equal("system", columna.GetDefaultValue());
+        Assert.Equal(20, columna.GetMaxLength());
     }
 
     [Fact]

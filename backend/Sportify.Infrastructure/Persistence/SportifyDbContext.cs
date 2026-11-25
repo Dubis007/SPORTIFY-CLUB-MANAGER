@@ -74,6 +74,7 @@ public class SportifyDbContext : DbContext
             entity.Property(u => u.ContrasenaHash).IsRequired();
             entity.Property(u => u.Activo).HasDefaultValue(true);
             entity.Property(u => u.IntentosFallidos).HasDefaultValue(0);
+            entity.Property(u => u.PreferenciaTema).HasMaxLength(20).HasDefaultValue("system");
             entity.Property(u => u.CarnetQrHuella).HasMaxLength(64);
             entity.Property(u => u.CreadoEn).HasDefaultValueSql("(UTC_TIMESTAMP())");
             entity.HasQueryFilter(u =>

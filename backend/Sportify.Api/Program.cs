@@ -257,8 +257,23 @@ using (var scope = app.Services.CreateScope())
             EnsureColumn(schemaConn, "Usuarios", "RequiereActualizarDocumento", "TINYINT(1) NOT NULL DEFAULT 1");
             EnsureColumn(schemaConn, "Usuarios", "Categoria", "VARCHAR(50) NULL");
             EnsureColumn(schemaConn, "Usuarios", "CategoriaAsignadaManualmente", "TINYINT(1) NOT NULL DEFAULT 0");
-            // Solo crea la columna donde falta: las cuentas existentes conservan el "light" o "dark" que ya tenían
             EnsureColumn(schemaConn, "Usuarios", "PreferenciaTema", "VARCHAR(20) NOT NULL DEFAULT 'system'");
+            using (var themeDefaultCmd = schemaConn.CreateCommand())
+            {
+                themeDefaultCmd.CommandText = @"
+                    SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Usuarios' AND COLUMN_NAME = 'PreferenciaTema';";
+                if (themeDefaultCmd.ExecuteScalar()?.ToString()?.Trim('\'') != "system")
+                {
+                    // Una sola vez: el oscuro era el valor inicial de todas las cuentas, no algo que eligieran. Quien eligió
+                    // el claro lo conserva, y cada quien puede volver a fijar el oscuro
+                    using var themeSystemCmd = schemaConn.CreateCommand();
+                    themeSystemCmd.CommandText = @"
+                        UPDATE Usuarios SET PreferenciaTema = 'system' WHERE PreferenciaTema = 'dark';
+                        ALTER TABLE Usuarios MODIFY COLUMN PreferenciaTema VARCHAR(20) NOT NULL DEFAULT 'system';";
+                    themeSystemCmd.ExecuteNonQuery();
+                }
+            }
             EnsureColumn(schemaConn, "Usuarios", "AutorizadoEntrenarEnMora", "TINYINT(1) NOT NULL DEFAULT 0");
             EnsureColumn(schemaConn, "Usuarios", "FotoCarnetRuta", "VARCHAR(500) NULL");
             EnsureColumn(schemaConn, "Usuarios", "CarnetQrToken", "VARCHAR(100) NULL");
