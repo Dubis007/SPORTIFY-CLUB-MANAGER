@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AccountantDashboard from './AccountantDashboard';
 
@@ -7,7 +7,7 @@ const viewModel = vi.hoisted(() => ({
   payments: [] as unknown[],
   summary: { pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 },
   profile: null,
-  options: null,
+  options: null as unknown,
   loading: false,
   loaded: true,
   error: null,
@@ -122,6 +122,33 @@ describe('AccountantDashboard · pagos', () => {
     expect(aprobar).toHaveBeenCalledExactlyOnceWith(42);
     aprobar.mockRestore();
     viewModel.payments = [];
+  });
+});
+
+describe('AccountantDashboard · ingreso manual', () => {
+  it('no registra centavos y lo dice junto al monto', async () => {
+    const registrar = vi.spyOn(viewModel, 'registerManualPayment');
+    viewModel.options = { members: [{ id: 4, nombre: 'Ana', apellido: 'Alarcón' }], memberships: [] };
+    renderAt('/accountant/dashboard?tab=manual');
+    const monto = screen.getByLabelText('Monto Recibido (COP)');
+    const enviar = () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar y Contabilizar Ingreso' }));
+
+    fireEvent.change(screen.getByLabelText('Miembro / Atleta'), { target: { value: '4' } });
+    fireEvent.change(monto, { target: { value: '35000.5' } });
+    enviar();
+
+    await waitFor(() => expect(monto).toHaveAccessibleDescription('El monto debe ser un valor en pesos, sin centavos'));
+    expect(monto).toHaveAttribute('aria-invalid', 'true');
+    expect(registrar).not.toHaveBeenCalled();
+
+    fireEvent.change(monto, { target: { value: '35000' } });
+    await waitFor(() => expect(monto).not.toHaveAccessibleDescription());
+    expect(monto).toHaveAttribute('aria-invalid', 'false');
+    enviar();
+
+    await waitFor(() => expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ usuarioId: 4, montoCOP: 35000 })));
+    registrar.mockRestore();
+    viewModel.options = null;
   });
 });
 

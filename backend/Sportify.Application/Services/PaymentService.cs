@@ -79,6 +79,11 @@ public class PaymentService : IPaymentService
         if (montoCOP <= 0)
             throw new ArgumentException("El monto del pago debe ser mayor a cero.", nameof(montoCOP));
 
+        // Las cuotas, los abonos y el saldo a favor están en pesos enteros, y la colilla y los reportes no muestran
+        // centavos. El monto de una competencia lo define su costo oficial
+        if (tipoPago != TipoPago.COMPETENCIA && montoCOP != decimal.Truncate(montoCOP))
+            throw new InvalidOperationException("El monto debe ser un valor en pesos, sin centavos.");
+
         var cleanConcepto = XssSanitizer.ValidateAndSanitizeOptional(descripcionConcepto, nameof(descripcionConcepto));
 
         if (tipoPago == TipoPago.OTRO)
@@ -152,10 +157,6 @@ public class PaymentService : IPaymentService
         }
         else if (tipoPago == TipoPago.ABONO_PARCIAL)
         {
-            // Las cuotas y el saldo a favor están en pesos enteros
-            if (montoCOP != decimal.Truncate(montoCOP))
-                throw new InvalidOperationException("El abono debe ser un valor en pesos, sin centavos.");
-
             // El tope es lo que falta de esa cuota después de los abonos aprobados. Los que esperan revisión no descuentan:
             // si al aprobarlos se pasan del valor, lo que sobra queda como saldo a favor
             if (deuda.SaldoCuotaCOP <= 0)

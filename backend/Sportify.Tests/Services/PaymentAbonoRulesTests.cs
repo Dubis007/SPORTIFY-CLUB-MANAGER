@@ -193,7 +193,7 @@ public class PaymentAbonoRulesTests
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(UsuarioId,
             new CreatePaymentDto { MembresiaId = MembresiaId, TipoPago = TipoPago.ABONO_PARCIAL, MontoCOP = 50_000.50m }));
 
-        Assert.Equal("El abono debe ser un valor en pesos, sin centavos.", ex.Message);
+        Assert.Equal("El monto debe ser un valor en pesos, sin centavos.", ex.Message);
         _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
     }
 

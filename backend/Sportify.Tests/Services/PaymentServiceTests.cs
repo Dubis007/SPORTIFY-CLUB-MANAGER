@@ -227,6 +227,41 @@ public class PaymentServiceTests
         Assert.Equal("Uniforme oficial de competencia", created.DescripcionConcepto);
     }
 
+    [Theory]
+    [InlineData(TipoPago.OTRO)]
+    [InlineData(TipoPago.MENSUALIDAD_TOTAL)] // Sin membresía no hay cuota con la cual comparar el monto
+    [InlineData(TipoPago.ABONO_PARCIAL)]
+    public async Task CreateYManual_MontoConCentavos_SeRechazaSinCrearElPago(TipoPago tipo)
+    {
+        _repositoryMock.Setup(r => r.UserExistsAsync(4)).ReturnsAsync(true);
+
+        var enviado = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(usuarioId: 4,
+            new CreatePaymentDto { TipoPago = tipo, DescripcionConcepto = "Uniforme", MontoCOP = 35_000.50m }));
+        var manual = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.ManualRegisterAsync(aprobadorId: 2,
+            new ManualPaymentDto { UsuarioId = 4, TipoPago = tipo, DescripcionConcepto = "Uniforme", MontoCOP = 35_000.50m }));
+
+        Assert.Equal("El monto debe ser un valor en pesos, sin centavos.", enviado.Message);
+        Assert.Equal(enviado.Message, manual.Message);
+        _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_Competencia_SePagaPorSuCostoOficialAunqueTengaCentavos()
+    {
+        _repositoryMock.Setup(r => r.GetCompetenciaByIdAsync(3)).ReturnsAsync(new Competencia
+        {
+            Id = 3,
+            Nombre = "Torneo Departamental",
+            CostoInscripcionCOP = 45_000.50m
+        });
+        _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<Pago>())).ReturnsAsync((Pago p) => p);
+
+        var created = await _service.CreateAsync(usuarioId: 7,
+            new CreatePaymentDto { TipoPago = TipoPago.COMPETENCIA, CompetenciaId = 3, MontoCOP = 45_000.50m });
+
+        Assert.Equal(45_000.50m, created.MontoCOP);
+    }
+
     private static readonly DateTime CorteNoviembre = new(2026, 11, 20);
 
     private static Membresia MembresiaMensual(int id, EstadoMembresia estado, DateTime fechaFin, decimal precio = 100_000m, int dias = 30) => new()

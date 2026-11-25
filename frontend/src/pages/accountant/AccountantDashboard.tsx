@@ -50,6 +50,7 @@ const manualPaymentSchema = z.object({
   descripcionConcepto: z.string().optional(),
   montoCOP: z.coerce
     .number({ error: 'Ingresa un monto numérico válido' })
+    .int('El monto debe ser un valor en pesos, sin centavos')
     .min(1000, 'El monto mínimo permitido es $1.000 COP'),
 });
 
@@ -632,10 +633,12 @@ export default function AccountantDashboard() {
                 step={1000}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                 placeholder="120000"
+                aria-invalid={errors.montoCOP ? 'true' : 'false'}
+                aria-describedby={errors.montoCOP ? 'manual-payment-monto-error' : undefined}
                 {...register('montoCOP')}
               />
               {errors.montoCOP && (
-                <p className="text-xs text-rose-400 mt-1">{errors.montoCOP.message}</p>
+                <p id="manual-payment-monto-error" className="text-xs text-rose-400 mt-1">{errors.montoCOP.message}</p>
               )}
             </div>
 
