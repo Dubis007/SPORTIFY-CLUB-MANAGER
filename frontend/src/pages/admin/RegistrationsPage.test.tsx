@@ -68,9 +68,8 @@ describe('RegistrationsPage — convocatoria de deportistas a torneos', () => {
     expect(screen.getByText(/hasta que el\s+deportista la acepte o la rechace/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Estado')).not.toBeInTheDocument();
 
-    const [memberSelect, competitionSelect] = screen.getAllByRole('combobox');
-    fireEvent.change(memberSelect, { target: { value: '5' } });
-    fireEvent.change(competitionSelect, { target: { value: '9' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Deportista' }), { target: { value: '5' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Competencia' }), { target: { value: '9' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar Convocatoria' }));
 
     await waitFor(() => {

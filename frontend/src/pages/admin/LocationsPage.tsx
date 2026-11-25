@@ -227,11 +227,16 @@ export default function LocationsPage() {
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label
+                  htmlFor="location-form-nombre"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                >
                   Nombre de la Sede
                 </label>
                 <input
+                  id="location-form-nombre"
                   required
+                  maxLength={150}
                   type="text"
                   placeholder="Ej. Sede Norte Principal"
                   value={formData.nombre}
@@ -241,11 +246,16 @@ export default function LocationsPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label
+                    htmlFor="location-form-ciudad"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                  >
                     Ciudad
                   </label>
                   <input
+                    id="location-form-ciudad"
                     required
+                    maxLength={100}
                     type="text"
                     value={formData.ciudad}
                     onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
@@ -253,11 +263,16 @@ export default function LocationsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label
+                    htmlFor="location-form-telefono"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                  >
                     Teléfono
                   </label>
                   <input
-                    type="text"
+                    id="location-form-telefono"
+                    type="tel"
+                    maxLength={30}
                     value={formData.telefono}
                     onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 outline-none focus:border-blue-500"
@@ -265,11 +280,16 @@ export default function LocationsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label
+                  htmlFor="location-form-direccion"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                >
                   Dirección
                 </label>
                 <input
+                  id="location-form-direccion"
                   required
+                  maxLength={150}
                   type="text"
                   value={formData.direccion}
                   onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}

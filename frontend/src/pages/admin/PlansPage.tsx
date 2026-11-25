@@ -211,11 +211,16 @@ export default function PlansPage() {
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label
+                  htmlFor="plan-form-nombre"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                >
                   Nombre del Plan
                 </label>
                 <input
+                  id="plan-form-nombre"
                   required
+                  maxLength={100}
                   type="text"
                   placeholder="Ej. Trimestral Competitivo"
                   value={formData.nombre}
@@ -225,13 +230,18 @@ export default function PlansPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label
+                    htmlFor="plan-form-precio"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                  >
                     Precio (COP)
                   </label>
                   <input
+                    id="plan-form-precio"
                     required
                     type="number"
-                    min="0"
+                    min={1000}
+                    max={999_999_999}
                     value={formData.precioCOP}
                     onChange={(e) =>
                       setFormData({ ...formData, precioCOP: Number(e.target.value) })
@@ -240,13 +250,18 @@ export default function PlansPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  <label
+                    htmlFor="plan-form-duracion"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                  >
                     Duración (Días)
                   </label>
                   <input
+                    id="plan-form-duracion"
                     required
                     type="number"
-                    min="1"
+                    min={1}
+                    max={3650}
                     value={formData.duracionDias}
                     onChange={(e) =>
                       setFormData({ ...formData, duracionDias: Number(e.target.value) })
@@ -256,11 +271,16 @@ export default function PlansPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                <label
+                  htmlFor="plan-form-descripcion"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+                >
                   Beneficios incluidos
                 </label>
                 <textarea
+                  id="plan-form-descripcion"
                   required
+                  maxLength={500}
                   rows={2}
                   placeholder="Descripción breve de lo que incluye el plan..."
                   value={formData.descripcion}
