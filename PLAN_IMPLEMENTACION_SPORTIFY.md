@@ -897,7 +897,7 @@ Decisiones tomadas al revisar:
 - Crear un checkpoint nuevo.
 - Los commits no llevan líneas de coautoría ni de atribución.
 
-Esta sección es el estado vigente. El código corresponde a `7e26f2be`: la aplicación es idéntica a `90bf5e73` y `7e26f2be` solo corrige una prueba. Este documento se registra en el commit siguiente.
+Estado al cierre de la revisión (el vigente está en la Sección K). El código corresponde a `7e26f2be`: la aplicación es idéntica a `90bf5e73` y `7e26f2be` solo corrige una prueba. Esta sección se registró en `2b0f6ca6`.
 
 ### J.1 Método
 
@@ -1064,8 +1064,181 @@ Fuera del repositorio, en `PROYECTO\Evidencias_Prueba_Navegador_2026-11-23\`. Su
 
 Los JWT se reemplazaron por `[JWT eliminado]` y los tokens largos se abreviaron.
 
-### J.8 Estado operativo vigente
+### J.8 Estado operativo al 2026-11-24, mañana (histórico; el vigente está en K.8)
 
 - **Rama:** `Requerimientos_en_Automatico`. **Código:** `7e26f2be`. El árbol de trabajo queda limpio tras el commit de este documento.
 - **Pruebas:** 459 en verde (backend 329, frontend 119 y microservicios 11), con tipos, lint, build y auditorías de dependencias en 0 errores.
 - **Navegador:** J.3, sin fallos.
+
+---
+
+## K. Abonos desde el portal, mora con autorización, tema según el sistema, tablas con teclado y QR regenerados (24 de noviembre de 2026)
+
+Pedido del responsable del producto:
+1. Actualizar la skill de Modern Web Guidance.
+2. **Abonos y mora.**
+   - Abonos parciales, y que un deportista pueda entrenar en mora con autorización.
+   - Si abona pero se atrasa con los pagos, el ADMIN o el CONTADOR le activan «autorizado para entrenar en mora».
+   - Contador automático de cuotas vencidas.
+   - Deuda acumulada sobre cada periodo vencido, según la mensualidad, sin impuestos ni recargos.
+   - Descripción obligatoria en los pagos de tipo OTRO.
+3. Botones operables con teclado en las tablas y repetir las pruebas en navegador.
+4. Tema claro como preferencia del usuario, aunque haya que cambiar la API.
+5. Los QR anteriores se actualizan.
+
+Decisiones tomadas al preguntar:
+- **Skill:** `modern-web-guidance` se actualizó desde el repositorio de Google Chrome a la versión 1.0.2 (`2b4aa13`, 23 de noviembre).
+- **Abonos:** el deportista los reporta desde su portal. Los abonos se quedan: esto cierra J.6.6 y reemplaza la decisión del 11 de noviembre («pago único y total»).
+- **Mora:** cada pago cubre la cuota más antigua.
+- **Cancelación:** se cobra lo vencido hasta el día en que se cancela y la deuda deja de crecer. Si el deportista regresa, administración le asigna una membresía nueva según lo que necesite.
+- **Tema:** claro, oscuro y según el sistema, guardado en la cuenta.
+- **Tablas:** el recuadro con desplazamiento se enfoca con Tab y se desplaza con las flechas.
+- **QR:** se conserva la regeneración de `63ed5dc6` (J.2, fila 1). En este ciclo se documenta y se prueba en navegador.
+
+Esta sección es el estado vigente. El código corresponde a `aec35648`; este documento se registra en el commit siguiente.
+
+### K.1 Commits (6)
+
+| # | Commit | Cambio | Comprobación |
+| :-: | :-- | :-- | :-- |
+| 1 | `9cee28be` | La cartera contaba mal las cuotas. La prueba de concepto `PocMoraTests` falló 4 de 4 sobre el código anterior: las mensualidades de meses pasados descontaban la cuota del mes, una liquidación ya pagada seguía contando, los periodos se medían en 30 días aunque el plan durara otra cosa, y pagar una de 3 cuotas reiniciaba la membresía y borraba las otras 2. Nueva regla en `MembershipDebtRules` (K.2) y columnas `FechaCancelacion` y `AbonadoPeriodoAbiertoCOP`. | `MembershipDebtRulesTests`; PoC 4/4 sobre el código nuevo; `34` |
+| 2 | `af07340d` | Un mes liquidado en $0 dejaba la membresía en mora para siempre, y lo que sobraba de una mensualidad pagada por el precio del plan se perdía. | 4 pruebas nuevas; `30` |
+| 3 | `1fb928e2` | La cuota heredaba los centavos de la liquidación del caso especial: el panel mostraba $ 11.667, el servidor esperaba 11.666,67 y rechazaba la mensualidad. Las cuotas se cobran en pesos enteros. | Pruebas unitarias |
+| 4 | `8699091f` | El deportista reporta la mensualidad o un abono desde su portal, en un `<dialog>` nativo, y ve el estado de cuenta de cada membresía. El pago y su comprobante se crean en una sola petición (`POST /api/payments/manual-with-receipt`). | `34`, `05`, `10` |
+| 5 | `a12fea4a` | Tema claro, oscuro o según el sistema, guardado en la cuenta. La API acepta `system` y las cuentas nuevas empiezan así. | `35`, `30` |
+| 6 | `aec35648` | Las 11 tablas con desplazamiento horizontal quedan dentro de una región con nombre que se enfoca con Tab y se desplaza con las flechas. | `36` |
+
+### K.2 Reglas de mora vigentes
+
+- **Cuotas.** `FechaFin` es la fecha hasta la que la membresía está paga. Cada periodo del plan (`DuracionDias`) que empieza después y no se ha pagado es una cuota vencida. El contador sube solo, con el paso del tiempo.
+- **Valor de la cuota.** Es la mensualidad sin impuestos, intereses ni recargos:
+  - la liquidación de asistencias del mes que ocupa la mayor parte del periodo;
+  - o el precio del plan, si ese mes no se liquidó.
+
+  Se cobra en pesos enteros. Un mes liquidado en $0 no cuenta como cuota.
+- **Pagos.** Cada pago aprobado cubre la cuota más antigua.
+  - `MENSUALIDAD_TOTAL` debe valer la cuota o el precio del plan, y mueve `FechaFin` un periodo. Si supera la cuota, lo que sobra se abona a la siguiente.
+  - `ABONO_PARCIAL` se acumula hasta cubrir la cuota; mientras tanto no mueve `FechaFin`. Su tope es lo que falta de la cuota, descontando los abonos aprobados y los que esperan revisión.
+  - `OTRO` exige descripción, en la API y en la interfaz, y no toca la mora.
+- **Cancelación o reemplazo.** La deuda deja de crecer el día en que se cancela la membresía o empieza la que la reemplaza. Lo vencido se sigue cobrando, y pagarlo no reactiva la membresía.
+- **Autorización para entrenar en mora.** La dan o la quitan el ADMIN y el CONTADOR; el deportista no puede (403). Con ella el carnet sale ACTIVO aunque deba cuotas, también en la verificación pública.
+- **Cartera.** Suma todas las membresías del titular. Por membresía trae las cuotas, el valor y el saldo de la cuota, lo abonado, lo que está en revisión, si la deuda está congelada y si admite pagos.
+
+### K.3 Verificación
+
+**Prueba de concepto de la mora** (`PocMoraTests`, 4 casos): falla 4 de 4 sobre `2b0f6ca6` y pasa 4 de 4 sobre `aec35648`.
+
+**Navegador**, sobre `aec35648`, con Playwright 1.65.1 (Chromium 1243) y axe-core 4.10.2:
+- La base `sportify_e2e` se recreó antes de cada recorrido.
+- `04`, `05`, `12` y `13` comparten una base, porque los dos últimos usan lo que crean los dos primeros.
+- La fase «comprobar» de `33` y la de `37` van después de reiniciar la API.
+
+| Recorrido | Script | Resultado |
+| :-- | :-- | :-- |
+| Pantallas de los 4 roles | `01` | 4 inicios de sesión y 33 rutas sin 4xx/5xx, errores de consola ni peticiones fallidas |
+| Administrador | `04` | 27/27 |
+| Miembro, contador, entrenador y autenticación | `05` | 41/41 |
+| Comprobantes | `10` | 19/19 |
+| Arreglos del 12 de noviembre | `12` | 19/19 |
+| Formulario de sesiones | `13` | Medición: «Pedro Coach (ya no es entrenador activo)» mide 287 px y la columna deja 175 px. Es un punto conocido. |
+| Módulos nuevos | `30` | 41/41 (ADMIN 20, CONTADOR 9, ENTRENADOR 4 y MIEMBRO 8) |
+| Contraste | `31` | 0 fallos en oscuro y 0 en claro, en 34 páginas |
+| Tema claro | `32` | 10 capturas |
+| Sede renombrada | `33` | El nombre se conserva tras reiniciar la API |
+| **Abonos y mora** | `34` | **26/26**, y 0 fallos de contraste en oscuro y en claro en las 5 vistas nuevas |
+| **Tema según el sistema** | `35` | **14/14** |
+| **Tablas con teclado** | `36` | **15/15**, con las 11 tablas |
+| **QR regenerados** | `37` | **5/5 antes y 5/5 después** de reiniciar la API |
+
+En la primera pasada, `12`, `13` y `22` corrieron cada uno con una base nueva y fallaron porque no encontraron los datos que crean `04`, `05` y `20`. Fue un error en el orden de la batería, no de la aplicación. Se repitieron en el orden correcto y pasaron.
+
+**Seguridad** (`20`–`27`): ninguna vulnerabilidad confirmada. Solo «confirman» las matrices de acceso a la ficha médica y al carnet, que es lo esperado. Con las reglas nuevas:
+- un abono de 1.000 COP ya no mueve `FechaFin`;
+- la mensualidad completa ingresada a mano renueva la membresía y deja el carnet ACTIVO.
+
+**Suites:**
+
+| Suite | `7e26f2be` | `aec35648` |
+| :-- | :-: | :-: |
+| Backend `dotnet test` | 329 | 379 |
+| Frontend `vitest run` | 119 (31 archivos) | 160 (36 archivos) |
+| Microservicios | 11 | 11 |
+| **Total** | **459** | **550** |
+
+Además, sobre `aec35648`:
+- Tipos sin errores.
+- Lint: 0 errores y 126 advertencias.
+- Cobertura del frontend: 49,23 % de sentencias y 50,05 % de líneas.
+- Build correcto: JS de 1.286,63 kB (gzip 359,15 kB).
+- `npm audit` y NuGet sin vulnerables.
+
+La primera corrida de las suites se detuvo porque el equipo se quedó sin memoria. Desde Vitest se repitió paso a paso, con Vitest limitado a 2 procesos.
+
+### K.4 Modern Web Guidance aplicada (1.0.2)
+
+- **Diálogo de pago.** `<dialog>` con `showModal()`, título `h1`, botón de cierre y `autofocus` en la opción marcada; sin `role` ni `aria-modal`.
+- **Formulario.**
+  - `fieldset` y `legend` para elegir mensualidad o abono, con `accent-color`.
+  - Los errores aparecen al salir del campo o al enviar, no mientras se escribe, y el foco va al primer campo con error.
+  - Cada mensaje empieza con un icono y el texto «Error», y entra en `aria-describedby` después de la ayuda, solo mientras el campo es inválido.
+  - El botón se desactiva tras un envío válido, para no enviar dos veces.
+- **Tema.**
+  - `color-scheme: light dark` en la raíz.
+  - El panel del tema es un `<dialog popover>` con botón de cierre.
+  - «Según el sistema» muestra el tema actual del dispositivo, borra la preferencia del navegador y sigue el evento `change` de `prefers-color-scheme`.
+  - Las pestañas se sincronizan con el evento `storage`.
+- **Tablas.** La región tiene `tabindex="0"`, `role="region"` y `aria-labelledby` apuntando al `caption` de su tabla.
+
+### K.5 Observaciones sin corregir
+
+1. **Aprobaciones simultáneas.** Si dos personas aprueban a la vez dos abonos de la misma membresía, las dos leen el acumulado `AbonadoPeriodoAbiertoCOP` antes de que la otra guarde, y uno de los abonos puede no sumarse. Haría falta un control de concurrencia sobre la membresía.
+2. **Reactivar una cancelada.** Si el ADMIN cambia a ACTIVA una membresía cancelada, su deuda vuelve a crecer desde la fecha en que estaba paga.
+3. **Primer pago de una membresía PENDIENTE.** Al asignarla, `FechaFin` ya queda un periodo después del inicio (`MembershipService`), y el primer pago aprobado la mueve otro periodo (`MembershipDebtRules.ApplyApprovedPayment`): ese pago cubre dos periodos. Ya pasaba antes de este ciclo; se dejó igual para no cambiar sin decisión las membresías que existen.
+4. **Decimales del formulario multipart.** Se leen con la cultura del servidor (es-CO), donde `11666.67` vale 1.166.667. El frontend envía pesos enteros y desde `1fb928e2` las cuotas también lo son, pero otro cliente que envíe decimales con punto obtendría un valor distinto.
+5. **Tema.**
+   - En bases existentes, la columna `PreferenciaTema` conserva el valor por defecto `'dark'`. No afecta a las cuentas nuevas, porque la API guarda `system`.
+   - La paleta clara depende de `data-theme`, que pone JavaScript. Sin JavaScript, la página se ve en oscuro.
+6. **Avisos y datos de prueba.**
+   - Cada inicio de sesión de las cuentas sembradas muestra el aviso del documento provisional (`PROV-…`). Viene de antes.
+   - La membresía sembrada de Mario se calcula desde el arranque de la API (día −10 al +20): en una base nueva siempre está al día.
+7. **Base de datos al arrancar.** La API ejecuta `CREATE DATABASE IF NOT EXISTS sportify_db` aunque la cadena de conexión apunte a otra base (`Program.cs`, línea 161). Una base existente no se modifica. Viene de antes.
+8. **Puntos de J.5 que siguen abiertos.** Los diálogos `div` de las otras páginas, el contraste de estados que axe no abre, el desfase de `tokenExpira`, el panel de alertas en móvil y los conocidos de antes.
+
+   Quedaron resueltos:
+   - la opción «según el sistema» (J.5.3);
+   - los abonos desde el portal (J.5.5);
+   - el modal de comprobantes del portal del deportista (J.5.1), que ahora es `MemberPaymentDialog`.
+
+### K.6 Pendientes
+
+1. **Publicación.** Hay 60 commits locales sobre `origin` (`6cc85689`), contando el de este documento. No se ha hecho `git push`.
+2. **Antes del próximo despliegue en Render:** `JwtSettings__Secret` y `EncryptionSettings__MasterKey` (H.4).
+3. **Docker y CI:** siguen como en J.6.3 y J.6.4.
+4. **Decidir** los puntos de K.5 y los que siguen abiertos de J.5 y H.4.
+
+### K.7 Evidencias
+
+Fuera del repositorio, en `PROYECTO\Evidencias_Prueba_Navegador_2026-11-24\`. Su `README.md` explica cada carpeta y cómo repetir la prueba:
+- Pasada final del navegador.
+- Abonos y mora.
+- Tema.
+- Tablas.
+- QR.
+- Contraste.
+- Seguridad.
+- Suites.
+- Prueba de concepto de la mora.
+- Scripts.
+
+Los JWT se reemplazaron por `[JWT eliminado]` y las secuencias hexadecimales largas se abreviaron. Las capturas de `37` llevan el QR tapado. Los QR que se ven en otras capturas son de `sportify_e2e`, la base de prueba que se eliminó al terminar, y no verifican en ninguna otra base.
+
+### K.8 Estado operativo vigente
+
+- **Rama:** `Requerimientos_en_Automatico`, con 60 commits sobre `origin` (`6cc85689`) y sin `git push`.
+- **Código:** `aec35648`. Este documento se registra en el commit siguiente.
+- **Pruebas:** 550 en verde: 379 del backend, 160 del frontend y 11 de los microservicios.
+- **Navegador:** todos los recorridos pasan sobre `aec35648`, con contraste 0 en oscuro y 0 en claro. La batería de seguridad no confirma vulnerabilidades.
+- **Bases de datos:** `sportify_db` sin tocar. `sportify_e2e` se borró al terminar.
+- **Árbol de trabajo:** limpio después de este commit. Los 2 stashes de GitHub Desktop siguen sin tocar.
+- **Skill:** `modern-web-guidance` 1.0.2.
+- **Evidencias:** `PROYECTO\Evidencias_Prueba_Navegador_2026-11-24\`.
