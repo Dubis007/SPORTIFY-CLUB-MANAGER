@@ -52,6 +52,8 @@ public class EvaluationRepository : IEvaluationRepository
             .Include(i => i.Usuario)
             .Include(i => i.Competencia)
             .Where(i => i.Estado == Sportify.Domain.Enums.EstadoInscripcion.CONFIRMADA || i.Estado == Sportify.Domain.Enums.EstadoInscripcion.PAGO)
+            // Solo las que faltan por evaluar: las demás se podían elegir y el servidor las rechazaba
+            .Where(i => i.Evaluacion == null)
             .ToListAsync();
     }
 

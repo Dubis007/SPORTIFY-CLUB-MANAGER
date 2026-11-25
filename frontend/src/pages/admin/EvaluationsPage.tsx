@@ -342,13 +342,21 @@ export default function EvaluationsPage() {
                   value={formData.inscripcionId}
                   onChange={(e) => setFormData({ ...formData, inscripcionId: e.target.value })}
                 >
-                  <option value="">Seleccione una inscripción confirmada...</option>
-                  {options?.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.usuarioNombre} — {opt.competenciaNombre} (
-                      {new Date(opt.fechaInicio).toLocaleDateString('es-CO')})
+                  {editingEvaluation ? (
+                    <option value={editingEvaluation.inscripcionId}>
+                      {editingEvaluation.usuarioNombre} — {editingEvaluation.competenciaNombre}
                     </option>
-                  ))}
+                  ) : (
+                    <>
+                      <option value="">Seleccione una inscripción confirmada...</option>
+                      {options?.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.usuarioNombre} — {opt.competenciaNombre} (
+                          {new Date(opt.fechaInicio).toLocaleDateString('es-CO')})
+                        </option>
+                      ))}
+                    </>
+                  )}
                 </select>
                 {options?.length === 0 && !editingEvaluation && (
                   <p className="text-xs text-amber-400 mt-1">

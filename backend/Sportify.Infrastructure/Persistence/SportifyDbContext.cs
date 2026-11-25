@@ -296,6 +296,10 @@ public class SportifyDbContext : DbContext
                   .HasForeignKey<EvaluacionCompetencia>(e => e.InscripcionId)
                   .OnDelete(DeleteBehavior.Cascade);
 
+            // El mismo de la inscripción: las de una competencia eliminada se contaban en el total y no salían en la lista
+            entity.HasQueryFilter(e => e.Inscripcion != null && e.Inscripcion.Competencia != null
+                && e.Inscripcion.Competencia.EliminadoEn == null);
+
             // Evitar ciclos: EvaluadoPor -> Usuario
             entity.HasOne(e => e.EvaluadoPor)
                   .WithMany()

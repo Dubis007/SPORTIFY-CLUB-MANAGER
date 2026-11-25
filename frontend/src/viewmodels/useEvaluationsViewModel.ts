@@ -62,6 +62,7 @@ export const useEvaluationsViewModel = () => {
       setFormError(null);
       await evaluationService.create(data);
       fetchEvaluations();
+      fetchOptions();
       return true;
     } catch (err: any) {
       setFormError(err.response?.data?.message || 'Error al registrar observación');
@@ -85,6 +86,7 @@ export const useEvaluationsViewModel = () => {
     try {
       await evaluationService.delete(id);
       fetchEvaluations();
+      fetchOptions();
       return true;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al eliminar observación');

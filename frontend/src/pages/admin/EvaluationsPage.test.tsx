@@ -109,5 +109,18 @@ describe('EvaluationsPage — Regla Excluyente 1 de 2 (Catálogo 10 Observacione
         })
       );
     });
+    // Ya evaluada deja de ofrecerse: las opciones se piden otra vez
+    await waitFor(() => expect(evaluationService.getOptions).toHaveBeenCalledTimes(2));
+  });
+
+  it('al editar dice de quién es aunque ya no esté entre las pendientes por evaluar', async () => {
+    vi.mocked(evaluationService.getOptions).mockResolvedValue([]);
+    render(<EvaluationsPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar observación de Mario Miembro' }));
+
+    const participacion = screen.getByLabelText(/Participación \/ Deportista/i);
+    expect(participacion).toHaveValue('5');
+    expect(participacion).toHaveTextContent('Mario Miembro — Copa Nacional');
   });
 });

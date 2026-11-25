@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Sportify.Application.DTOs.Common;
 using Sportify.Application.DTOs.Evaluations;
@@ -7,11 +8,21 @@ using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Tests.Services;
 
 public class EvaluationServiceTests
 {
+    [Fact]
+    public void Evaluaciones_DeUnaCompetenciaEliminada_NoSeListanNiSeCuentan()
+    {
+        using var context = new SportifyDbContext(
+            new DbContextOptionsBuilder<SportifyDbContext>().UseMySQL("Server=localhost;Database=sin_conexion").Options);
+
+        Assert.Contains("EliminadoEn", context.EvaluacionesCompetencia.ToQueryString());
+    }
+
     [Fact]
     public async Task CreateAsync_UniqueInscripcion_PersistsEvaluationWithCurrentCoachId()
     {
