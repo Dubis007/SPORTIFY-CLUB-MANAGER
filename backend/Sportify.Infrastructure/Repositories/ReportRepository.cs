@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Sportify.Application.DTOs.Reports;
 using Sportify.Application.Interfaces;
+using Sportify.Domain.Entities;
+using Sportify.Domain.Rules;
 using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Infrastructure.Repositories;
@@ -34,10 +36,8 @@ public class ReportRepository : IReportRepository
 
     public async Task<IReadOnlyList<MemberReportRowDto>> GetActiveMembersReportDataAsync()
     {
-        var usuarios = await _context.Usuarios
-            .Include(u => u.UsuarioRoles)
-                .ThenInclude(ur => ur.Rol)
-            .Where(u => u.Activo)
+        var usuarios = await ActiveMembers(_context)
+            .Include(u => u.Sede)
             .OrderBy(u => u.Apellido)
             .ToListAsync();
 
@@ -45,10 +45,14 @@ public class ReportRepository : IReportRepository
         {
             NombreCompleto = $"{u.Nombre} {u.Apellido}".Trim(),
             Correo = u.Correo,
-            Roles = string.Join(", ", u.UsuarioRoles.Select(ur => ur.Rol.Nombre)),
+            Categoria = $"{SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre)} · {SportifyCategoryRules.ResolveMemberCategory(u)}",
             FechaRegistro = u.CreadoEn
         }).ToList();
     }
+
+    /// <summary>Sin el personal: el contador también descarga el reporte y su lista de usuarios no le muestra esos correos.</summary>
+    public static IQueryable<Usuario> ActiveMembers(SportifyDbContext context) =>
+        context.Usuarios.Where(u => u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"));
 
     public async Task<IReadOnlyList<LocationReportRowDto>> GetLocationsReportDataAsync()
     {

@@ -123,7 +123,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                     {
                         header.Cell().Element(HeaderCell).Text("Nombre y Apellido");
                         header.Cell().Element(HeaderCell).Text("Correo");
-                        header.Cell().Element(HeaderCell).Text("Roles");
+                        header.Cell().Element(HeaderCell).Text("Categoría");
                         header.Cell().Element(HeaderCell).Text("Fecha Registro");
                     });
 
@@ -133,7 +133,7 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                         var bgColor = rowIndex++ % 2 == 0 ? Colors.White : Colors.Grey.Lighten4;
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(user.NombreCompleto).Bold();
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(user.Correo);
-                        table.Cell().Element(c => DataCell(c, bgColor)).Text(user.Roles);
+                        table.Cell().Element(c => DataCell(c, bgColor)).Text(user.Categoria);
                         table.Cell().Element(c => DataCell(c, bgColor)).Text(user.FechaRegistro.ToString("dd/MM/yyyy"));
                     }
                 });

@@ -1,9 +1,12 @@
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Sportify.Application.DTOs.Reports;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
+using Sportify.Infrastructure.Persistence;
 using Sportify.Infrastructure.Reports;
+using Sportify.Infrastructure.Repositories;
 
 namespace Sportify.Tests.Services;
 
@@ -42,7 +45,7 @@ public class ReportServiceTests
             {
                 NombreCompleto = "Mario Gómez",
                 Correo = "mario@sportify.com",
-                Roles = "MIEMBRO",
+                Categoria = "CLUB · MAYORES",
                 FechaRegistro = DateTime.UtcNow
             }
         });
@@ -52,6 +55,15 @@ public class ReportServiceTests
 
         Assert.True(bytes.Length > 400);
         Assert.Equal("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
+    }
+
+    [Fact]
+    public void ReporteDeMiembros_NoTraeAlPersonal()
+    {
+        using var context = new SportifyDbContext(
+            new DbContextOptionsBuilder<SportifyDbContext>().UseMySQL("Server=localhost;Database=sin_conexion").Options);
+
+        Assert.Contains("'MIEMBRO'", ReportRepository.ActiveMembers(context).ToQueryString());
     }
 
     [Fact]
