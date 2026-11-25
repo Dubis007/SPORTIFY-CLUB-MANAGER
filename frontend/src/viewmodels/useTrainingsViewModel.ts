@@ -8,6 +8,7 @@ export const useTrainingsViewModel = () => {
   const [trainings, setTrainings] = useState<Training[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Sedes y entrenadores que se pueden elegir en el formulario de sesiones
   const [formOptions, setFormOptions] = useState<TrainingFormOptions>(EMPTY_FORM_OPTIONS);
@@ -46,25 +47,27 @@ export const useTrainingsViewModel = () => {
   };
 
   const createTraining = async (data: Partial<Training>) => {
-    setError(null);
+    setFormError(null);
     try {
       const newTraining = await trainingService.create(data);
       setTrainings(prev => [newTraining, ...prev]);
+      setError(null);
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear entrenamiento');
+      setFormError(err.response?.data?.message || 'Error al crear entrenamiento');
       return false;
     }
   };
 
   const updateTraining = async (id: number, data: Partial<Training>) => {
-    setError(null);
+    setFormError(null);
     try {
       const updated = await trainingService.update(id, data);
       setTrainings(prev => prev.map(t => t.id === id ? updated : t));
+      setError(null);
       return true;
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar entrenamiento');
+      setFormError(err.response?.data?.message || 'Error al actualizar entrenamiento');
       return false;
     }
   };
@@ -73,6 +76,7 @@ export const useTrainingsViewModel = () => {
     try {
       await trainingService.delete(id);
       setTrainings(prev => prev.filter(t => t.id !== id));
+      setError(null);
       return true;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al eliminar entrenamiento');
@@ -84,6 +88,7 @@ export const useTrainingsViewModel = () => {
     try {
       const updated = await trainingService.closeTraining(id);
       setTrainings(prev => prev.map(t => t.id === id ? updated : t));
+      setError(null);
       return true;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al cerrar entrenamiento');
@@ -100,6 +105,8 @@ export const useTrainingsViewModel = () => {
     trainings,
     loading,
     error,
+    formError,
+    clearFormError: () => setFormError(null),
     formOptions,
     formOptionsLoaded,
     formOptionsError,

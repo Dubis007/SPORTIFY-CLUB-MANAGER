@@ -28,6 +28,7 @@ import {
 import { useTrainingsViewModel } from '../../viewmodels/useTrainingsViewModel';
 import { useAttendanceSheet } from '../../viewmodels/useAttendanceSheet';
 import FieldError from '../../components/common/FieldError';
+import FormError from '../../components/common/FormError';
 import { trainingSchema } from '../../validations/schemas';
 import {
   Training,
@@ -120,6 +121,8 @@ export default function TrainingsPage() {
     trainings,
     loading,
     error,
+    formError,
+    clearFormError,
     formOptions,
     formOptionsLoaded,
     formOptionsError,
@@ -317,6 +320,7 @@ export default function TrainingsPage() {
   }, [loading, trainings]);
 
   const handleEdit = (training: Training) => {
+    clearFormError();
     setEditingTraining(training);
     reset({
       titulo: training.titulo,
@@ -332,6 +336,7 @@ export default function TrainingsPage() {
   };
 
   const handleAddNew = () => {
+    clearFormError();
     setEditingTraining(null);
 
     const now = new Date();
@@ -821,14 +826,6 @@ export default function TrainingsPage() {
             </div>
             {/* noValidate: los mensajes los da el esquema de validación, en español y junto a cada campo */}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {error && (
-                <div
-                  role="alert"
-                  className="bg-rose-500/10 border border-rose-500/30 text-rose-300 rounded-xl p-3 text-xs flex items-center gap-2"
-                >
-                  <AlertTriangle size={15} aria-hidden="true" className="shrink-0" /> {error}
-                </div>
-              )}
               <p className="text-[11px] text-slate-400">
                 Los campos marcados con * son obligatorios.
               </p>
@@ -1025,6 +1022,7 @@ export default function TrainingsPage() {
                 />
                 <FieldError id="training-notas-error" message={errors.descripcion?.message} />
               </div>
+              <FormError message={formError} />
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button
                   type="button"

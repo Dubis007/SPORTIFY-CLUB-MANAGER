@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import TrainingsPage from './TrainingsPage';
 import { trainingService } from '../../services/trainings/trainingService';
 
@@ -366,5 +366,49 @@ describe('TrainingsPage — sede y entrenador de la sesión', () => {
         expect.objectContaining({ sedeId: 9, entrenadorId: 1, capacidadMaxima: 18 })
       );
     });
+  });
+
+  it('el motivo por el que no se guardó sale solo en el formulario y no vuelve al reabrirlo', async () => {
+    vi.mocked(trainingService.create).mockRejectedValueOnce({
+      response: { data: { message: 'Selecciona una sede activa para el entrenamiento.' } },
+    });
+    await abrirNuevaSesion();
+    fireEvent.change(screen.getByLabelText(/^Título de la sesión/), { target: { value: 'Fuerza' } });
+    fireEvent.change(screen.getByLabelText(/^Sede/), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText(/^Entrenador responsable/), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar Sesión' }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('Selecciona una sede activa para el entrenamiento.');
+    expect(aviso.closest('form')).not.toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1); // No se repite al inicio de la página
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar sesión Entrenamiento Táctico Sub-20' }));
+    await screen.findByRole('heading', { name: 'Editar Sesión' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('el error de una eliminación no sale en el formulario y se quita cuando la siguiente sale bien', async () => {
+    vi.mocked(trainingService.delete)
+      .mockRejectedValueOnce({ response: { data: { message: 'La sesión ya no existe.' } } })
+      .mockResolvedValueOnce(undefined);
+    render(<TrainingsPage />);
+    const eliminar = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Eliminar sesión Entrenamiento Táctico Sub-20' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
+    };
+
+    await eliminar();
+    expect(await screen.findByRole('alert')).toHaveTextContent('La sesión ya no existe.');
+
+    fireEvent.click(screen.getByRole('button', { name: /Nueva Sesión/i }));
+    const form = screen.getByRole('button', { name: 'Guardar Sesión' }).closest('form')!;
+    expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await eliminar();
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.queryByText('Entrenamiento Táctico Sub-20')).not.toBeInTheDocument();
   });
 });
