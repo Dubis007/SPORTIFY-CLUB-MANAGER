@@ -20,6 +20,7 @@ Las reglas de negocio definen las condiciones y restricciones bajo las cuales op
 | RN-08 | Validación de pagos exclusiva del CONTADOR| Solo el rol CONTADOR puede aprobar o rechazar pagos y visualizar comprobantes.                    | Pagos, Comprobantes         |
 | RN-09 | Asistencia registrada por el ENTRENADOR   | Solo el ENTRENADOR responsable de una actividad puede registrar asistencia en ella.               | Asistencia, Entrenamientos  |
 | RN-10 | Comprobantes cargados solo por el MIEMBRO | Solo el MIEMBRO puede cargar el comprobante de su propio pago.                                    | Comprobantes                |
+| RN-11 | Código QR del carnet siempre vigente      | Si cambian los datos que muestra el carnet se genera otro código QR y el anterior deja de servir. | Carnet                      |
 
 ---
 
@@ -49,7 +50,7 @@ IF usuario.activo = false → Retornar 401 Unauthorized con mensaje "Cuenta desa
 ```
 
 **Aplicación:**
-- Backend: Validación en `AuthService.Login()` tras verificar contraseña
+- Backend: Validación en `AuthService.LoginAsync()` tras verificar contraseña y en `RenewAsync()` al renovar la sesión
 - No debe revelar si el correo existe o no (seguridad)
 
 ---
@@ -153,6 +154,15 @@ public class AttendanceController { }
 
 ---
 
+### RN-11 — Código QR del carnet siempre vigente
+
+- El código se genera con los datos que muestra el carnet: nombre, rol, modalidad, categoría y foto. La huella de esos datos
+  queda en `usuarios.carnet_qr_huella`.
+- Si alguno cambia, el código anterior deja de servir aunque el titular no haya abierto su carnet. Al abrirlo recibe otro.
+- El estado (activo, en mora, autorizado) no cambia el código: se calcula cada vez que alguien lo lee.
+
+---
+
 ## Matriz Regla → Implementación
 
 | Regla | Backend (Service)       | Backend (Controller) | Frontend (UI)              | BD (Constraint)     |
@@ -167,3 +177,4 @@ public class AttendanceController { }
 | RN-08 | PaymentService          | [Authorize(CONTADOR)]| Menú oculto               | —                   |
 | RN-09 | AttendanceService       | [Authorize(ENTREN.)] | Menú oculto               | —                   |
 | RN-10 | ReceiptService          | ReceiptsController   | Solo su pago               | —                   |
+| RN-11 | VirtualCarnetService    | VirtualCarnetCtrl    | Aviso junto al código      | —                   |

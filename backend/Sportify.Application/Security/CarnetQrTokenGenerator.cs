@@ -1,11 +1,11 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Sportify.Application.Security;
 
 /// <summary>
-/// Tokens del QR público del carnet. Con el token cualquiera ve, sin iniciar sesión, el nombre, el rol,
-/// la categoría y la foto del titular, así que se sacan del generador criptográfico (256 bits).
-/// No se usa UUID() de MariaDB: es un UUID de versión 1 (hora + MAC) y a partir de un QR se deducen los demás.
+/// Código QR público del carnet. Con el token cualquiera ve, sin iniciar sesión, el nombre, el rol, la categoría y la foto
+/// del titular, así que se saca del generador criptográfico (256 bits).
 /// </summary>
 public static class CarnetQrTokenGenerator
 {
@@ -15,16 +15,10 @@ public static class CarnetQrTokenGenerator
     public static string NewToken() => RandomNumberGenerator.GetHexString(TokenLength, lowercase: true);
 
     /// <summary>
-    /// true si el token falta o es un UUID de versión 1 sin guiones (32 caracteres con un '1' en la posición 13),
-    /// como los que dejaba el relleno con UUID() al arrancar. Los GUID aleatorios de versión 4 y los tokens
-    /// de 64 caracteres se conservan para no invalidar carnets que ya se compartieron.
+    /// Huella de los datos que muestra el carnet. El código solo vale con los datos de cuando se generó: si cambian, se
+    /// genera otro. El estado (activo, en mora) no entra en la huella porque se calcula en cada lectura.
     /// </summary>
-    public static bool NeedsRegeneration(string? token)
-    {
-        if (string.IsNullOrWhiteSpace(token))
-            return true;
-
-        var clean = token.Trim();
-        return clean.Length == 32 && clean[12] == '1';
-    }
+    public static string Fingerprint(string nombreCompleto, string rol, string modalidad, string? categoria, string? foto) =>
+        Convert.ToHexStringLower(SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new[] { nombreCompleto, rol, modalidad, categoria, foto })));
 }

@@ -99,8 +99,12 @@ public class VirtualCarnetController : ControllerBase
     public async Task<IActionResult> VerifyQr(string qrToken)
     {
         var verification = await _carnetService.VerifyByQrTokenAsync(qrToken);
+        Response.Headers.CacheControl = "no-store";
         if (verification is null)
-            return NotFound(new { message = "Código QR de carnet no encontrado o inválido." });
+            return NotFound(new
+            {
+                message = "Este código QR no existe o se reemplazó porque cambiaron los datos del carnet. Pide ver el carnet actualizado."
+            });
 
         return Ok(verification);
     }

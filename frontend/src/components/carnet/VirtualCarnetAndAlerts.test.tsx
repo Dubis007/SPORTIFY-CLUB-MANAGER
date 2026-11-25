@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encode } from 'uqr';
@@ -10,6 +10,7 @@ import AlertsPopoverButton from '../alerts/AlertsPopoverButton';
 const ALERTS_PANEL_ID = 'inapp-alerts-panel';
 import { carnetService } from '../../services/api/carnetService';
 import { alertsService } from '../../services/api/alertsService';
+import type { VirtualCarnet } from '../../models';
 
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -164,5 +165,125 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
 
     expect(screen.getByText('Mensualidad por pagar')).toBeInTheDocument();
     expect(screen.getByText('Documento Provisional Detectado')).toBeInTheDocument();
+  });
+});
+
+describe('Carnet Virtual — el código QR siempre es el vigente', () => {
+  const carnet = (overrides: Partial<VirtualCarnet> = {}): VirtualCarnet => ({
+    usuarioId: 4,
+    nombreCompleto: 'Mario Patinador',
+    rol: 'MIEMBRO',
+    modalidad: 'CLUB',
+    categoria: 'TRANSICION',
+    estadoCarnet: 'ACTIVO',
+    motivoEstado: 'Membresía activa y al día',
+    autorizadoEntrenarEnMora: false,
+    tieneFoto: false,
+    fotoUrl: null,
+    qrToken: 'codigo-uno-0000',
+    qrVerificationPath: '/api/carnet/verify/codigo-uno-0000',
+    emitidoEnColombia: '2026-11-25T10:00:00',
+    ...overrides,
+  });
+  const card = (targetUserId?: number) => (
+    <MemoryRouter>
+      <VirtualCarnetCard targetUserId={targetUserId} />
+    </MemoryRouter>
+  );
+  const pending = () => {
+    let resolve: (value: VirtualCarnet) => void = () => undefined;
+    const promise = new Promise<VirtualCarnet>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+  const comeBack = () =>
+    act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(carnetService.getMyCarnet).mockReset();
+    vi.mocked(carnetService.getUserCarnet).mockReset();
+  });
+
+  it('al volver a la pestaña muestra los datos y el código que haya en ese momento', async () => {
+    vi.mocked(carnetService.getMyCarnet).mockResolvedValueOnce(carnet());
+    render(card());
+    expect(await screen.findByText(/codigo-uno-0/)).toBeInTheDocument();
+
+    vi.mocked(carnetService.getMyCarnet).mockResolvedValueOnce(
+      carnet({ nombreCompleto: 'Mario Andrés Patinador', qrToken: 'codigo-dos-0000' })
+    );
+    await comeBack();
+
+    expect(screen.getByText('Mario Andrés Patinador')).toBeInTheDocument();
+    expect(screen.getByText(/codigo-dos-0/)).toBeInTheDocument();
+    expect(screen.queryByText(/codigo-uno-0/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Probar escaneo QR' })).toHaveAttribute('href', '/carnet/verify/codigo-dos-0000');
+  });
+
+  it('avisa que el código anterior deja de servir', async () => {
+    vi.mocked(carnetService.getMyCarnet).mockResolvedValue(carnet());
+    render(card());
+
+    expect(await screen.findByText('Si cambian tus datos o tu foto se genera otro código y este deja de servir.')).toBeInTheDocument();
+  });
+
+  it('una respuesta que llega tarde no reemplaza al código más reciente', async () => {
+    const slow = pending();
+    vi.mocked(carnetService.getMyCarnet).mockReturnValueOnce(slow.promise);
+    vi.mocked(carnetService.getMyCarnet).mockResolvedValueOnce(carnet({ qrToken: 'codigo-dos-0000' }));
+    render(card());
+    await comeBack();
+    expect(screen.getByText(/codigo-dos-0/)).toBeInTheDocument();
+
+    await act(async () => slow.resolve(carnet()));
+    expect(screen.getByText(/codigo-dos-0/)).toBeInTheDocument();
+  });
+
+  it('ni reemplaza al de la foto que se acaba de subir', async () => {
+    vi.mocked(carnetService.getMyCarnet).mockResolvedValueOnce(carnet());
+    render(card());
+    await screen.findByText(/codigo-uno-0/);
+
+    const upload = pending();
+    const slow = pending();
+    vi.mocked(carnetService.uploadMyPhoto).mockReturnValueOnce(upload.promise);
+    vi.mocked(carnetService.getMyCarnet).mockReturnValueOnce(slow.promise);
+    fireEvent.change(screen.getByLabelText('Subir / Cambiar Foto'), {
+      target: { files: [new File(['x'], 'foto.png', { type: 'image/png' })] },
+    });
+    await comeBack();
+    await act(async () => upload.resolve(carnet({ tieneFoto: true, qrToken: 'codigo-foto-000' })));
+    await act(async () => slow.resolve(carnet()));
+
+    expect(screen.getByText(/codigo-foto-/)).toBeInTheDocument();
+  });
+
+  it('si no se puede consultar lo dice y deja intentar de nuevo, sin mostrar el carnet de otra persona', async () => {
+    vi.mocked(carnetService.getUserCarnet).mockResolvedValueOnce(carnet());
+    const { rerender } = render(card(4));
+    expect(await screen.findByText('Mario Patinador')).toBeInTheDocument();
+
+    vi.mocked(carnetService.getUserCarnet).mockRejectedValueOnce(new Error('404'));
+    rerender(card(99));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No fue posible cargar el carnet.');
+    expect(screen.queryByText('Mario Patinador')).not.toBeInTheDocument();
+
+    vi.mocked(carnetService.getUserCarnet).mockResolvedValueOnce(carnet({ usuarioId: 99, nombreCompleto: 'Nadia Nueva' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+    await waitFor(() => expect(screen.getByText('Nadia Nueva')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('un fallo al refrescar conserva el carnet que ya se estaba viendo', async () => {
+    vi.mocked(carnetService.getMyCarnet).mockResolvedValueOnce(carnet());
+    render(card());
+    await screen.findByText('Mario Patinador');
+
+    vi.mocked(carnetService.getMyCarnet).mockRejectedValueOnce(new Error('sin red'));
+    await comeBack();
+
+    expect(screen.getByText('Mario Patinador')).toBeInTheDocument();
   });
 });

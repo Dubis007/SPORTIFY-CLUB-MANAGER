@@ -30,6 +30,7 @@ public class VirtualCarnetServiceTests
             }
         };
 
+        member.CarnetQrHuella = VirtualCarnetService.FingerprintOf(member);
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr-token-activo-123")).ReturnsAsync(member);
 
@@ -60,6 +61,7 @@ public class VirtualCarnetServiceTests
             }
         };
 
+        member.CarnetQrHuella = VirtualCarnetService.FingerprintOf(member);
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr-token-mora-456")).ReturnsAsync(member);
 
@@ -124,6 +126,7 @@ public class VirtualCarnetServiceTests
 
     private async Task<string> EstadoAsync(Usuario member)
     {
+        member.CarnetQrHuella = VirtualCarnetService.FingerprintOf(member);
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetByCarnetQrTokenAsync("qr")).ReturnsAsync(member);
         var service = new VirtualCarnetService(userRepo.Object, new Mock<IFileStorageService>().Object, _paymentRepository.Object);
@@ -160,12 +163,29 @@ public class VirtualCarnetServiceTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.UploadCarnetPhotoAsync(4, file, requesterUserId: 99, requesterRole: "MIEMBRO"));
 
-        // Permitido para el propio usuario y ADMIN
+        // Permitido para el propio usuario y ADMIN. Con otra foto se genera otro código
+        userRepo.Setup(r => r.ReplaceCarnetQrAsync(4, It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync("codigo-nuevo");
         var byOwner = await service.UploadCarnetPhotoAsync(4, file, requesterUserId: 4, requesterRole: "MIEMBRO");
         Assert.True(byOwner.TieneFoto);
+        Assert.Equal("codigo-nuevo", byOwner.QrToken);
+        Assert.Equal("/api/carnet/verify/codigo-nuevo/photo", byOwner.FotoUrl);
 
         var byAdmin = await service.UploadCarnetPhotoAsync(4, file, requesterUserId: 1, requesterRole: "ADMIN");
         Assert.True(byAdmin.TieneFoto);
+    }
+
+    [Fact]
+    public async Task VerifyQr_NoSeGuardaEnCacheYExplicaElCodigoReemplazado()
+    {
+        var controller = new Sportify.Api.Controllers.VirtualCarnetController(new Mock<IVirtualCarnetService>().Object)
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+
+        var result = Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundObjectResult>(await controller.VerifyQr("anterior"));
+
+        Assert.Contains("se reemplazó", result.Value!.ToString());
+        Assert.Equal("no-store", controller.Response.Headers.CacheControl.ToString());
     }
 
     [Fact]

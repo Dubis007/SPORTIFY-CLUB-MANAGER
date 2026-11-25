@@ -61,6 +61,18 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.CarnetQrToken == cleanToken);
     }
 
+    public async Task<string?> ReplaceCarnetQrAsync(int userId, string huella, string newToken)
+    {
+        // En una sola instrucción: si el carnet se abre en dos pestañas a la vez, las dos quedan con el mismo código
+        await _context.Usuarios
+            .Where(u => u.Id == userId && (u.CarnetQrToken == null || u.CarnetQrHuella != huella))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.CarnetQrToken, newToken)
+                .SetProperty(u => u.CarnetQrHuella, huella));
+
+        return await _context.Usuarios.Where(u => u.Id == userId).Select(u => u.CarnetQrToken).SingleOrDefaultAsync();
+    }
+
     public async Task<Sede?> GetSedeByIdAsync(int sedeId)
     {
         return await _context.Sedes.FirstOrDefaultAsync(s => s.Id == sedeId);

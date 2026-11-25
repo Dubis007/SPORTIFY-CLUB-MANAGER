@@ -131,6 +131,8 @@ El modelo de datos está diseñado para soportar los 13 requisitos funcionales d
 | apellido          | VARCHAR(100)   | NOT NULL                     | Apellido del usuario           |
 | correo            | VARCHAR(150)   | NOT NULL, UNIQUE             | Correo electrónico (login)     |
 | contrasena_hash   | VARCHAR(255)   | NOT NULL                     | Hash BCrypt de la contraseña   |
+| carnet_qr_token   | VARCHAR(100)   | NULL                         | Código QR público del carnet   |
+| carnet_qr_huella  | VARCHAR(64)    | NULL                         | Datos con los que se generó    |
 | activo            | BOOLEAN        | DEFAULT TRUE                 | Borrado lógico                 |
 | creado_en         | DATETIME       | DEFAULT NOW()                | Fecha de creación              |
 | actualizado_en    | DATETIME       | DEFAULT NOW() ON UPDATE      | Fecha de última actualización  |

@@ -8,8 +8,57 @@ namespace Sportify.Tests.Services;
 
 public class CarnetQrTokenGeneratorTests
 {
-    // UUID de versión 1 que dejaba UPDATE Usuarios SET CarnetQrToken = LOWER(REPLACE(UUID(), '-', ''))
-    private const string MariaDbUuidV1Token = "2038f706e7b911f1a42224b2b9db5b92";
+    private readonly Mock<IUserRepository> _users = new();
+
+    private VirtualCarnetService Service() => new(
+        _users.Object, new Mock<IFileStorageService>().Object, new Mock<IPaymentRepository>().Object);
+
+    /// <summary>Titular con un código vigente: la huella es la de sus datos.</summary>
+    private Usuario Titular(Action<Usuario>? cambios = null)
+    {
+        var user = new Usuario
+        {
+            Id = 4,
+            Nombre = "Mario",
+            Apellido = "Miembro",
+            Activo = true,
+            Categoria = "JUVENIL",
+            FotoCarnetRuta = "carnet-photos/foto.png",
+            SedeId = 2,
+            Sede = new Sede { Id = 2, Nombre = "Club Norte" },
+            UsuarioRoles = [new UsuarioRol { Rol = new Rol { Nombre = "MIEMBRO" } }],
+            CarnetQrToken = "token-vigente"
+        };
+        user.CarnetQrHuella = VirtualCarnetService.FingerprintOf(user);
+        cambios?.Invoke(user);
+
+        _users.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(user);
+        _users.Setup(r => r.GetByCarnetQrTokenAsync("token-vigente")).ReturnsAsync(user);
+        _users.Setup(r => r.ReplaceCarnetQrAsync(4, It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync((int _, string _, string nuevo) => nuevo);
+        return user;
+    }
+
+    public static TheoryData<string, Action<Usuario>> CambiosDelCarnet => new()
+    {
+        { "nombre", u => u.Nombre = "Mario Andrés" },
+        { "apellido", u => u.Apellido = "Pérez" },
+        { "categoría", u => u.Categoria = "MAYORES" },
+        { "sin categoría", u => u.Categoria = null },
+        { "foto", u => u.FotoCarnetRuta = "carnet-photos/otra.png" },
+        { "modalidad", u => u.Sede = new Sede { Id = 1, Nombre = "Escuela Sur" } },
+        { "rol", u => u.UsuarioRoles = [new UsuarioRol { Rol = new Rol { Nombre = "ENTRENADOR" } }] }
+    };
+
+    public static TheoryData<string, Action<Usuario>> CambiosQueNoSonDelCarnet => new()
+    {
+        { "correo", u => u.Correo = "otro@sportify.com" },
+        { "contraseña", u => u.ContrasenaHash = "otra" },
+        { "documento", u => u.NumeroDocumento = "123" },
+        { "estado de la cuenta", u => u.Activo = false },
+        { "autorización en mora", u => u.AutorizadoEntrenarEnMora = true },
+        { "tema", u => u.PreferenciaTema = "dark" }
+    };
 
     [Fact]
     public void NewToken_Devuelve64CaracteresHexadecimalesEnMinusculaYNoSeRepite()
@@ -24,46 +73,82 @@ public class CarnetQrTokenGeneratorTests
         Assert.Equal(tokens.Count, tokens.Distinct().Count());
     }
 
+    [Fact]
+    public void Fingerprint_NoConfundeDatosQueSeCorrenDeCampo()
+    {
+        Assert.NotEqual(
+            CarnetQrTokenGenerator.Fingerprint("Ana", "MIEMBRO", "CLUB", "A,B", null),
+            CarnetQrTokenGenerator.Fingerprint("Ana", "MIEMBRO", "CLUB", "A", "B"));
+        Assert.Matches("^[0-9a-f]{64}$", CarnetQrTokenGenerator.Fingerprint("Ana", "MIEMBRO", "CLUB", null, null));
+    }
+
+    [Fact]
+    public async Task ConLosMismosDatos_ElCodigoSeConservaYSirve()
+    {
+        Titular();
+
+        var carnet = await Service().GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "MIEMBRO");
+
+        Assert.Equal("token-vigente", carnet!.QrToken);
+        Assert.Equal("Mario Miembro", (await Service().VerifyByQrTokenAsync("token-vigente"))!.NombreCompleto);
+        _users.Verify(r => r.ReplaceCarnetQrAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("", true)]
-    [InlineData("   ", true)]
-    [InlineData(MariaDbUuidV1Token, true)]
-    [InlineData("9f0c2a4be1d34c6f8a1b2c3d4e5f6a7b", false)] // GUID aleatorio (versión 4) generado antes con Guid.NewGuid()
-    [InlineData("qr-token-activo-123", false)]
-    public void NeedsRegeneration_DetectaTokensVaciosYUuidVersion1(string? token, bool expected)
+    [MemberData(nameof(CambiosDelCarnet))]
+    public async Task SiCambianLosDatosDelCarnet_ElCodigoAnteriorNoSirveYSeGeneraOtro(string dato, Action<Usuario> cambio)
     {
-        Assert.Equal(expected, CarnetQrTokenGenerator.NeedsRegeneration(token));
+        var user = Titular(cambio);
+
+        // Aunque el titular no haya vuelto a abrir su carnet
+        Assert.Null(await Service().VerifyByQrTokenAsync("token-vigente"));
+        Assert.Null(await Service().GetPhotoByQrTokenAsync("token-vigente"));
+
+        var carnet = await Service().GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "MIEMBRO");
+        Assert.True(carnet!.QrToken.Length == CarnetQrTokenGenerator.TokenLength, dato);
+        Assert.Contains(carnet.QrToken, carnet.QrVerificationPath);
+        Assert.Contains(carnet.QrToken, carnet.FotoUrl);
+        _users.Verify(r => r.ReplaceCarnetQrAsync(4, VirtualCarnetService.FingerprintOf(user), carnet.QrToken), Times.Once);
+    }
+
+    [Theory]
+    [MemberData(nameof(CambiosQueNoSonDelCarnet))]
+    public async Task LoQueNoMuestraElCarnet_NoCambiaElCodigo(string dato, Action<Usuario> cambio)
+    {
+        Titular(cambio);
+
+        var carnet = await Service().GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "MIEMBRO");
+
+        Assert.True(carnet!.QrToken == "token-vigente", dato);
+        Assert.NotNull(await Service().VerifyByQrTokenAsync("token-vigente"));
     }
 
     [Fact]
-    public void NeedsRegeneration_ConservaLosTokensNuevos()
+    public async Task UnCodigoAnteriorSinHuella_NoSirveYSeReemplaza()
     {
-        Assert.False(CarnetQrTokenGenerator.NeedsRegeneration(CarnetQrTokenGenerator.NewToken()));
+        Titular(u => u.CarnetQrHuella = null);
+
+        Assert.Null(await Service().VerifyByQrTokenAsync("token-vigente"));
+        var carnet = await Service().GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "MIEMBRO");
+        Assert.Equal(CarnetQrTokenGenerator.TokenLength, carnet!.QrToken.Length);
     }
 
     [Fact]
-    public async Task GetCarnetByUserIdAsync_ReemplazaElTokenUuidVersion1PorUnoAleatorio()
+    public async Task SiOtraPeticionYaLoGenero_MuestraEseMismoCodigo()
     {
-        var user = new Usuario
-        {
-            Id = 4,
-            Nombre = "Mario",
-            Apellido = "Miembro",
-            Activo = true,
-            CarnetQrToken = MariaDbUuidV1Token,
-            UsuarioRoles = new List<UsuarioRol> { new() { Rol = new Rol { Nombre = "MIEMBRO" } } }
-        };
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetByIdAsync(4)).ReturnsAsync(user);
+        Titular(u => u.CarnetQrToken = null);
+        _users.Setup(r => r.ReplaceCarnetQrAsync(4, It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync("el-de-la-otra");
 
-        var service = new VirtualCarnetService(
-            userRepo.Object, new Mock<IFileStorageService>().Object, new Mock<IPaymentRepository>().Object);
-        var carnet = await service.GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "MIEMBRO");
+        var carnet = await Service().GetCarnetByUserIdAsync(4, requesterUserId: 4, requesterRole: "MIEMBRO");
 
-        Assert.NotNull(carnet);
-        Assert.NotEqual(MariaDbUuidV1Token, carnet!.QrToken);
-        Assert.Equal(CarnetQrTokenGenerator.TokenLength, carnet.QrToken.Length);
-        userRepo.Verify(r => r.UpdateAsync(It.Is<Usuario>(u => u.CarnetQrToken == carnet.QrToken)), Times.Once);
+        Assert.Equal("el-de-la-otra", carnet!.QrToken);
+    }
+
+    [Fact]
+    public async Task UnCodigoInexistente_NoSirve()
+    {
+        Titular();
+        Assert.Null(await Service().VerifyByQrTokenAsync("no-existe"));
+        Assert.Null(await Service().GetPhotoByQrTokenAsync("no-existe"));
     }
 }

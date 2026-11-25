@@ -18,6 +18,7 @@ public class Usuario
     public bool AutorizadoEntrenarEnMora { get; set; } = false;
     public string? FotoCarnetRuta { get; set; }
     public string? CarnetQrToken { get; set; }
+    public string? CarnetQrHuella { get; set; } // Datos del carnet con los que se generó el token
     public bool Activo { get; set; } = true;
     public bool SolicitaCambioClave { get; set; } = false;
     public int IntentosFallidos { get; set; } = 0;

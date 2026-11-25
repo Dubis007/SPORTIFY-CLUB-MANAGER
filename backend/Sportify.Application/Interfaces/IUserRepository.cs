@@ -8,6 +8,8 @@ public interface IUserRepository
     Task<Usuario?> GetByIdAsync(int id);
     Task<Usuario?> GetByEmailAsync(string email);
     Task<Usuario?> GetByCarnetQrTokenAsync(string qrToken);
+    /// <summary>Guarda otro token del QR si el actual falta o es de otros datos. Devuelve el que queda vigente.</summary>
+    Task<string?> ReplaceCarnetQrAsync(int userId, string huella, string newToken);
     /// <summary>Sede registrada con ese id (entidad del mismo contexto, para asignarla sin crear otra instancia).</summary>
     Task<Sede?> GetSedeByIdAsync(int sedeId);
     Task<Usuario> CreateAsync(Usuario usuario, string rolNombre = "MIEMBRO");

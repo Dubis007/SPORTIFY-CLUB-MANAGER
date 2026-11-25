@@ -262,6 +262,13 @@ using (var scope = app.Services.CreateScope())
             EnsureColumn(schemaConn, "Usuarios", "AutorizadoEntrenarEnMora", "TINYINT(1) NOT NULL DEFAULT 0");
             EnsureColumn(schemaConn, "Usuarios", "FotoCarnetRuta", "VARCHAR(500) NULL");
             EnsureColumn(schemaConn, "Usuarios", "CarnetQrToken", "VARCHAR(100) NULL");
+            if (EnsureColumn(schemaConn, "Usuarios", "CarnetQrHuella", "VARCHAR(64) NULL"))
+            {
+                // Una sola vez: los códigos anteriores dejan de servir y cada quien recibe uno nuevo al abrir su carnet
+                using var qrResetCmd = schemaConn.CreateCommand();
+                qrResetCmd.CommandText = "UPDATE Usuarios SET CarnetQrToken = NULL;";
+                qrResetCmd.ExecuteNonQuery();
+            }
             EnsureColumn(schemaConn, "Entrenamientos", "Categoria", "VARCHAR(50) NULL");
             EnsureColumn(schemaConn, "Competencias", "CostoInscripcionCOP", "DECIMAL(18,2) NOT NULL DEFAULT 50000");
             EnsureColumn(schemaConn, "Pagos", "TipoPago", "VARCHAR(30) NOT NULL DEFAULT 'MENSUALIDAD_TOTAL'");
@@ -380,33 +387,6 @@ using (var scope = app.Services.CreateScope())
                     FechaHoraColombia DATETIME NOT NULL
                 );";
             createAuditCmd.ExecuteNonQuery();
-
-            // Tokens del QR público del carnet: los genera la aplicación (CarnetQrTokenGenerator). Se completan
-            // los vacíos y se reemplazan los UUID de versión 1 que dejaba el relleno anterior con UUID() de MariaDB.
-            var weakTokenUserIds = new List<int>();
-            using (var tokenSelectCmd = schemaConn.CreateCommand())
-            {
-                tokenSelectCmd.CommandText = "SELECT Id, CarnetQrToken FROM Usuarios;";
-                using var tokenReader = tokenSelectCmd.ExecuteReader();
-                while (tokenReader.Read())
-                {
-                    var currentToken = tokenReader.IsDBNull(1) ? null : tokenReader.GetString(1);
-                    if (Sportify.Application.Security.CarnetQrTokenGenerator.NeedsRegeneration(currentToken))
-                        weakTokenUserIds.Add(tokenReader.GetInt32(0));
-                }
-            }
-
-            foreach (var weakTokenUserId in weakTokenUserIds)
-            {
-                using var tokenUpdateCmd = schemaConn.CreateCommand();
-                tokenUpdateCmd.CommandText = "UPDATE Usuarios SET CarnetQrToken = @token WHERE Id = @id;";
-                tokenUpdateCmd.Parameters.AddWithValue("@token", Sportify.Application.Security.CarnetQrTokenGenerator.NewToken());
-                tokenUpdateCmd.Parameters.AddWithValue("@id", weakTokenUserId);
-                tokenUpdateCmd.ExecuteNonQuery();
-            }
-
-            if (weakTokenUserIds.Count > 0)
-                app.Logger.LogInformation("Se generaron {Count} tokens QR de carnet nuevos (vacíos o UUID de versión 1).", weakTokenUserIds.Count);
         }
         catch
         {

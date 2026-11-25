@@ -68,13 +68,13 @@ public class VirtualCarnetService : IVirtualCarnetService
         if (user is null)
             return null;
 
-        await EnsureQrTokenAsync(user);
+        await EnsureCurrentQrAsync(user);
         return await BuildCarnetDtoAsync(user);
     }
 
     public async Task<PublicCarnetVerificationDto?> VerifyByQrTokenAsync(string qrToken)
     {
-        var user = await _userRepository.GetByCarnetQrTokenAsync(qrToken);
+        var user = await FindByCurrentQrAsync(qrToken);
         if (user is null)
             return null;
 
@@ -122,13 +122,10 @@ public class VirtualCarnetService : IVirtualCarnetService
         var fotoAnterior = user.FotoCarnetRuta;
 
         user.FotoCarnetRuta = relativePath;
-        if (CarnetQrTokenGenerator.NeedsRegeneration(user.CarnetQrToken))
-        {
-            user.CarnetQrToken = CarnetQrTokenGenerator.NewToken();
-        }
         user.ActualizadoEn = ColombiaClock.Now;
 
         await _userRepository.UpdateAsync(user);
+        await EnsureCurrentQrAsync(user);
 
         // La foto reemplazada ya no la referencia ningún usuario: se borra para no acumular fotos en el servidor
         if (!string.IsNullOrWhiteSpace(fotoAnterior) && !string.Equals(fotoAnterior, relativePath, StringComparison.OrdinalIgnoreCase))
@@ -139,7 +136,7 @@ public class VirtualCarnetService : IVirtualCarnetService
 
     public async Task<(byte[] Content, string ContentType, string FileName)?> GetPhotoByQrTokenAsync(string qrToken)
     {
-        var user = await _userRepository.GetByCarnetQrTokenAsync(qrToken);
+        var user = await FindByCurrentQrAsync(qrToken);
         if (user is null || string.IsNullOrWhiteSpace(user.FotoCarnetRuta))
             return null;
 
@@ -153,15 +150,30 @@ public class VirtualCarnetService : IVirtualCarnetService
         return (bytes, contentType, fileName);
     }
 
-    private async Task EnsureQrTokenAsync(Usuario user)
+    /// <summary>Genera otro código si no hay o si los datos del carnet cambiaron: el anterior deja de servir.</summary>
+    private async Task EnsureCurrentQrAsync(Usuario user)
     {
-        if (!CarnetQrTokenGenerator.NeedsRegeneration(user.CarnetQrToken))
+        var huella = FingerprintOf(user);
+        if (!string.IsNullOrEmpty(user.CarnetQrToken) && user.CarnetQrHuella == huella)
             return;
 
-        user.CarnetQrToken = CarnetQrTokenGenerator.NewToken();
-        user.ActualizadoEn = ColombiaClock.Now;
-        await _userRepository.UpdateAsync(user);
+        user.CarnetQrToken = await _userRepository.ReplaceCarnetQrAsync(user.Id, huella, CarnetQrTokenGenerator.NewToken());
+        user.CarnetQrHuella = huella;
     }
+
+    /// <summary>Titular del código, o null si no existe o sus datos cambiaron después de generarlo.</summary>
+    private async Task<Usuario?> FindByCurrentQrAsync(string qrToken)
+    {
+        var user = await _userRepository.GetByCarnetQrTokenAsync(qrToken);
+        return user is not null && user.CarnetQrHuella == FingerprintOf(user) ? user : null;
+    }
+
+    public static string FingerprintOf(Usuario u) => CarnetQrTokenGenerator.Fingerprint(
+        $"{u.Nombre} {u.Apellido}".Trim(),
+        ResolvePrimaryRole(u),
+        SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre),
+        u.Categoria,
+        u.FotoCarnetRuta);
 
     private static string ResolvePrimaryRole(Usuario u) =>
         u.UsuarioRoles?

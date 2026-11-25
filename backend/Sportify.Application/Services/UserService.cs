@@ -98,7 +98,6 @@ public class UserService : IUserService
             Categoria = categoria,
             CategoriaAsignadaManualmente = asignadaManualmente,
             PreferenciaTema = preferenciaTema,
-            CarnetQrToken = CarnetQrTokenGenerator.NewToken(),
             FechaNacimiento = dto.FechaNacimiento?.Date,
             Activo = true,
             CreadoEn = ColombiaClock.Now,

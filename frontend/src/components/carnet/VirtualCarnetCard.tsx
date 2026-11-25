@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -27,29 +27,37 @@ export default function VirtualCarnetCard({
   allowPhotoUpload = true,
 }: VirtualCarnetCardProps) {
   const [carnet, setCarnet] = useState<VirtualCarnet | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [photoTimestamp, setPhotoTimestamp] = useState<number>(() => Date.now());
+  // Una respuesta que llega tarde no reemplaza a otra más reciente: traería un código QR que ya no sirve
+  const lastRequest = useRef(0);
 
-  const loadCarnet = async () => {
-    if (typeof carnetService.getMyCarnet !== 'function') return;
-    setLoading(true);
+  const loadCarnet = useCallback(async () => {
+    const request = ++lastRequest.current;
     try {
       const data = targetUserId
         ? await carnetService.getUserCarnet(targetUserId)
         : await carnetService.getMyCarnet();
+      if (request !== lastRequest.current) return;
       setCarnet(data);
+      setFailed(false);
     } catch {
-      // Silencioso en caso de entornos de prueba sin mock de carnet
-    } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setFailed(true);
     }
-  };
+  }, [targetUserId]);
 
   useEffect(() => {
+    setCarnet(null);
     void loadCarnet();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetUserId]);
+
+    // El carnet se deja abierto en el celular: al volver pudieron cambiar los datos y, con ellos, el código QR
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void loadCarnet();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [loadCarnet]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -66,6 +74,7 @@ export default function VirtualCarnetCard({
       const updated = targetUserId
         ? await carnetService.uploadUserPhoto(targetUserId, file)
         : await carnetService.uploadMyPhoto(file);
+      lastRequest.current += 1; // Lo que se haya pedido antes de subir la foto ya no vale
       setCarnet(updated);
       setPhotoTimestamp(Date.now());
       toast.success('Fotografía del carnet actualizada correctamente.');
@@ -77,13 +86,25 @@ export default function VirtualCarnetCard({
     }
   };
 
-  if (loading && !carnet) {
-    return (
+  if (!carnet) {
+    return failed ? (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 text-xs text-slate-300"
+      >
+        <span>No fue posible cargar el carnet.</span>
+        <button
+          type="button"
+          onClick={() => void loadCarnet()}
+          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold"
+        >
+          Intentar de nuevo
+        </button>
+      </div>
+    ) : (
       <div className="h-64 bg-slate-900/90 border border-slate-800 rounded-2xl animate-pulse p-6" />
     );
   }
-
-  if (!carnet) return null;
 
   const isActive = carnet.estadoCarnet === 'ACTIVO';
   const photoSrc = carnet.tieneFoto
@@ -202,6 +223,9 @@ export default function VirtualCarnetCard({
             <p className="text-[10px] font-mono text-slate-400 truncate max-w-[160px]">
               Token: {carnet.qrToken.slice(0, 12)}...
             </p>
+            <p className="text-[11px] text-slate-400 max-w-[200px] mt-1">
+              Si cambian tus datos o tu foto se genera otro código y este deja de servir.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Link
@@ -212,7 +236,7 @@ export default function VirtualCarnetCard({
             </Link>
             <button
               type="button"
-              onClick={loadCarnet}
+              onClick={() => void loadCarnet()}
               aria-label="Refrescar estado del carnet"
               title="Refrescar estado del carnet"
               className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700"
