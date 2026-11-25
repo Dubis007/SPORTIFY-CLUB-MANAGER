@@ -2,6 +2,7 @@ using Sportify.Application.DTOs.Registrations;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
@@ -35,7 +36,7 @@ public class RegistrationService : IRegistrationService
             CompetenciaId = dto.CompetenciaId,
             UsuarioId = dto.UsuarioId,
             Estado = EstadoInscripcion.PENDIENTE,
-            FechaInscripcion = DateTime.UtcNow
+            FechaInscripcion = ColombiaClock.Now
         };
 
         await _repository.AddAsync(entity);

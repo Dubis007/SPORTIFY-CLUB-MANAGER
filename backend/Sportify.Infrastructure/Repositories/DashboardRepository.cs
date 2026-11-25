@@ -51,10 +51,10 @@ public class DashboardRepository : IDashboardRepository
         return _context.Pagos.CountAsync(p => p.Estado == estado);
     }
 
-    public Task<decimal> SumApprovedPaymentsSinceAsync(DateTime fromUtc)
+    public Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde)
     {
         return _context.Pagos
-            .Where(p => p.Estado == EstadoPago.APROBADO && p.FechaPago >= fromUtc)
+            .Where(p => p.Estado == EstadoPago.APROBADO && p.FechaPago >= desde)
             .SumAsync(p => p.MontoCOP);
     }
 
@@ -65,19 +65,19 @@ public class DashboardRepository : IDashboardRepository
             .SumAsync(p => p.MontoCOP);
     }
 
-    public Task<int> CountScheduledTrainingsAsync(DateTime fromUtc)
+    public Task<int> CountScheduledTrainingsAsync(DateTime desde)
     {
         return _context.Entrenamientos.CountAsync(e =>
             e.EliminadoEn == null &&
             e.Estado != "CERRADO" &&
-            e.FechaFin >= fromUtc);
+            e.FechaFin >= desde);
     }
 
-    public Task<int> CountActiveCompetitionsAsync(DateTime fromUtc)
+    public Task<int> CountActiveCompetitionsAsync(DateTime desde)
     {
         return _context.Competencias.CountAsync(c =>
             c.EliminadoEn == null &&
-            c.FechaFin >= fromUtc);
+            c.FechaFin >= desde);
     }
 
     public async Task<(int PresentCount, int TotalCount)> GetAttendanceTotalsAsync()
@@ -92,10 +92,10 @@ public class DashboardRepository : IDashboardRepository
         return (present, total);
     }
 
-    public async Task<IReadOnlyList<(int Year, int Month, decimal TotalCOP)>> GetMonthlyApprovedPaymentsSinceAsync(DateTime fromUtc)
+    public async Task<IReadOnlyList<(int Year, int Month, decimal TotalCOP)>> GetMonthlyApprovedPaymentsSinceAsync(DateTime desde)
     {
         var rows = await _context.Pagos
-            .Where(p => p.Estado == EstadoPago.APROBADO && p.FechaPago >= fromUtc)
+            .Where(p => p.Estado == EstadoPago.APROBADO && p.FechaPago >= desde)
             .GroupBy(p => new { p.FechaPago.Year, p.FechaPago.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Total = g.Sum(p => p.MontoCOP) })
             .ToListAsync();
@@ -103,10 +103,10 @@ public class DashboardRepository : IDashboardRepository
         return rows.Select(r => (r.Year, r.Month, r.Total)).ToList();
     }
 
-    public async Task<IReadOnlyList<(int Year, int Month, int Count)>> GetMonthlyNewUsersSinceAsync(DateTime fromUtc)
+    public async Task<IReadOnlyList<(int Year, int Month, int Count)>> GetMonthlyNewUsersSinceAsync(DateTime desde)
     {
         var rows = await _context.Usuarios
-            .Where(u => u.CreadoEn >= fromUtc)
+            .Where(u => u.CreadoEn >= desde)
             .GroupBy(u => new { u.CreadoEn.Year, u.CreadoEn.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Cantidad = g.Count() })
             .ToListAsync();

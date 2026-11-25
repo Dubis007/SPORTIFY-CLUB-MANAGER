@@ -292,6 +292,10 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
         return document.GeneratePdf();
     }
 
+    /// <summary>Los pagos se guardan en hora de Colombia: tratarlos como UTC imprimía cinco horas menos.</summary>
+    public static string FormatColombiaDateTime(DateTime fecha) =>
+        $"{ColombiaClock.ToColombiaTime(fecha):dd/MM/yyyy HH:mm} (UTC-5 Colombia)";
+
     public byte[] RenderPaymentVoucher(PaymentVoucherDataDto voucher)
     {
         var (statusBg, statusFg, statusLabel) = voucher.Estado switch
@@ -383,8 +387,8 @@ public class QuestPdfReportRenderer : IPdfReportRenderer
                     {
                         audit.Spacing(4);
                         audit.Item().Text("TRAZABILIDAD CONTABLE").Bold().FontSize(10).FontColor(Colors.Blue.Darken3);
-                        audit.Item().Text($"Fecha de Registro: {Sportify.Domain.Time.ColombiaClock.FromUtc(voucher.FechaPago):dd/MM/yyyy HH:mm} (UTC-5 Colombia)");
-                        audit.Item().Text($"Fecha de Revisión Contable: {(voucher.FechaAprobacion.HasValue ? Sportify.Domain.Time.ColombiaClock.FromUtc(voucher.FechaAprobacion.Value).ToString("dd/MM/yyyy HH:mm") + " (UTC-5 Colombia)" : "En espera de validación")}");
+                        audit.Item().Text($"Fecha de Registro: {FormatColombiaDateTime(voucher.FechaPago)}");
+                        audit.Item().Text($"Fecha de Revisión Contable: {(voucher.FechaAprobacion is { } revision ? FormatColombiaDateTime(revision) : "En espera de validación")}");
                         audit.Item().Text($"Auditor Responsable: {voucher.AprobadoPorNombre ?? "Pendiente de asignación"}");
                         if (!string.IsNullOrWhiteSpace(voucher.ComentarioRechazo))
                         {

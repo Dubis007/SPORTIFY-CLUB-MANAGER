@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Sportify.Application.Interfaces;
 using Sportify.Application.DTOs.MemberProfile;
+using Sportify.Domain.Time;
 
 namespace Sportify.Application.Services;
 
@@ -49,7 +50,7 @@ public class MemberProfileService : IMemberProfileService
         if (user == null) return false;
 
         user.PreferenciaTema = Sportify.Domain.Rules.SportifyCategoryRules.NormalizeThemePreference(preferenciaTema);
-        user.ActualizadoEn = Sportify.Domain.Time.ColombiaClock.Now;
+        user.ActualizadoEn = ColombiaClock.Now;
         await _repository.UpdateUserAsync(user);
         return true;
     }
@@ -68,7 +69,7 @@ public class MemberProfileService : IMemberProfileService
         user.TipoDocumento = tipo;
         user.NumeroDocumento = numero;
         user.RequiereActualizarDocumento = false;
-        user.ActualizadoEn = Sportify.Domain.Time.ColombiaClock.Now;
+        user.ActualizadoEn = ColombiaClock.Now;
         await _repository.UpdateUserAsync(user);
         return true;
     }
@@ -79,7 +80,7 @@ public class MemberProfileService : IMemberProfileService
         if (user == null) return false;
 
         user.FechaNacimiento = fechaNacimiento?.Date;
-        user.ActualizadoEn = DateTime.UtcNow;
+        user.ActualizadoEn = ColombiaClock.Now;
         await _repository.UpdateUserAsync(user);
         return true;
     }
@@ -131,8 +132,8 @@ public class MemberProfileService : IMemberProfileService
 
     public async Task<MemberActivitiesDto> GetActivitiesAsync(int userId)
     {
-        var now = DateTime.UtcNow;
-        var trainingsDomain = await _repository.GetUpcomingTrainingsAsync(now);
+        // Los entrenamientos se guardan en hora de Colombia: con UTC dejaban de ser próximos cinco horas antes
+        var trainingsDomain = await _repository.GetUpcomingTrainingsAsync(ColombiaClock.Now);
         var attendancesDomain = await _repository.GetAttendancesByUserIdAsync(userId);
         var competitionsDomain = await _repository.GetCompetitionsByUserIdAsync(userId);
 

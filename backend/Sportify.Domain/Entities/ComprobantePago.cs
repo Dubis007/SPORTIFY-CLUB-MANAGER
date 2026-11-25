@@ -1,4 +1,6 @@
-﻿namespace Sportify.Domain.Entities;
+﻿using Sportify.Domain.Time;
+
+namespace Sportify.Domain.Entities;
 
 public class ComprobantePago
 {
@@ -8,7 +10,7 @@ public class ComprobantePago
     public string RutaArchivo { get; set; } = string.Empty;
     public string TipoMime { get; set; } = string.Empty;
     public long TamanoBytes { get; set; }
-    public DateTime SubidoEn { get; set; } = DateTime.UtcNow;
+    public DateTime SubidoEn { get; set; } = ColombiaClock.Now;
 
     // Navigation properties
     public virtual Pago Pago { get; set; } = null!;

@@ -12,7 +12,7 @@ public class DashboardStatsDto
     /// <summary>Porcentaje de miembros deportivos con membresía al día (0% cuando TotalMiembrosDeportivos == 0, evitando división 0/0).</summary>
     public decimal TasaMembresiasAlDiaPct { get; set; }
 
-    /// <summary>Suma de pagos APROBADO cuya FechaPago cae en el mes actual (UTC).</summary>
+    /// <summary>Suma de pagos APROBADO cuya FechaPago cae en el mes actual (hora de Colombia).</summary>
     public decimal IngresosMesCOP { get; set; }
 
     /// <summary>Suma acumulada de pagos APROBADO en la ventana móvil de los últimos 12 meses.</summary>

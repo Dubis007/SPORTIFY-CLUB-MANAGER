@@ -104,7 +104,8 @@ public class DashboardService : IDashboardService
 
     public async Task<DashboardLiveMetricsDto> GetLiveMetricsAsync()
     {
-        var ahora = DateTime.UtcNow;
+        // Los entrenamientos y las competencias se guardan en hora de Colombia
+        var ahora = Sportify.Domain.Time.ColombiaClock.Now;
         var membresiasAgrupadas = await _dashboardRepository.GetMembershipsGroupedByStatusAsync();
         var ingresosTotales = await _dashboardRepository.SumAllApprovedPaymentsAsync();
         var pagosPendientes = await _dashboardRepository.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE);

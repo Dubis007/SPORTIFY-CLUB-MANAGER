@@ -4,6 +4,7 @@ using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Time;
 
 namespace Sportify.Tests.Services;
 
@@ -27,6 +28,7 @@ public class RegistrationServiceTests
         Assert.Equal(4, result!.UsuarioId);
         Assert.Equal(9, result.CompetenciaId);
         Assert.Equal(EstadoInscripcion.PENDIENTE, result.Estado);
+        Assert.Equal(ColombiaClock.Now, result.FechaInscripcion, TimeSpan.FromMinutes(1));
         mockRepo.Verify(
             r => r.AddAsync(It.Is<InscripcionCompetencia>(i => i.Estado == EstadoInscripcion.PENDIENTE)),
             Times.Once);

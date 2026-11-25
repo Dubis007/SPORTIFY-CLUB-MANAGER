@@ -2,6 +2,7 @@ using Moq;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Enums;
+using Sportify.Domain.Time;
 
 namespace Sportify.Tests.Services;
 
@@ -39,7 +40,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task GetStatsAsync_WithMembersAndAlerts_ComputesPercentageAnnualSumAndActionableAlerts()
     {
-        var now = DateTime.UtcNow;
+        var now = ColombiaClock.Now;
         var prevMonth = now.AddMonths(-1);
 
         var mockRepo = new Mock<IDashboardRepository>();
@@ -80,6 +81,24 @@ public class DashboardServiceTests
         Assert.Equal(2, stats.AlertasAccionables.MembresiasVencidas);
         Assert.Equal(2, stats.AlertasAccionables.PagosPendientesRevision);
         Assert.Equal(7 + porPagar, stats.AlertasAccionables.TotalAlertas);
+    }
+
+    [Fact]
+    public async Task GetLiveMetricsAsync_CuentaLoProgramadoDesdeLaHoraDeColombia()
+    {
+        var mockRepo = new Mock<IDashboardRepository>();
+        mockRepo.Setup(r => r.GetMembershipsGroupedByStatusAsync())
+            .ReturnsAsync(Array.Empty<(EstadoMembresia Estado, int Count)>());
+        DateTime? entrenamientos = null, competencias = null;
+        mockRepo.Setup(r => r.CountScheduledTrainingsAsync(It.IsAny<DateTime>()))
+            .Callback<DateTime>(desde => entrenamientos = desde).ReturnsAsync(0);
+        mockRepo.Setup(r => r.CountActiveCompetitionsAsync(It.IsAny<DateTime>()))
+            .Callback<DateTime>(desde => competencias = desde).ReturnsAsync(0);
+
+        await new DashboardService(mockRepo.Object).GetLiveMetricsAsync();
+
+        Assert.Equal(ColombiaClock.Now, entrenamientos!.Value, TimeSpan.FromMinutes(1));
+        Assert.Equal(ColombiaClock.Now, competencias!.Value, TimeSpan.FromMinutes(1));
     }
 
     [Fact]

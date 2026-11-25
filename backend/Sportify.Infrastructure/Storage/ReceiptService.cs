@@ -5,6 +5,7 @@ using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Time;
 using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Infrastructure.Storage;
@@ -49,7 +50,7 @@ public class ReceiptService : IReceiptService
             pago.Comprobante.RutaArchivo = relativePath;
             pago.Comprobante.TipoMime = tipoMime;
             pago.Comprobante.TamanoBytes = archivo.Length;
-            pago.Comprobante.SubidoEn = DateTime.UtcNow;
+            pago.Comprobante.SubidoEn = ColombiaClock.Now;
         }
         else
         {
@@ -60,7 +61,7 @@ public class ReceiptService : IReceiptService
                 RutaArchivo = relativePath,
                 TipoMime = tipoMime,
                 TamanoBytes = archivo.Length,
-                SubidoEn = DateTime.UtcNow
+                SubidoEn = ColombiaClock.Now
             };
             _context.ComprobantesPago.Add(comprobante);
         }

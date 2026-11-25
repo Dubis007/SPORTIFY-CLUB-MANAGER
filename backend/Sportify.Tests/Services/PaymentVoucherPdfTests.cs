@@ -42,6 +42,16 @@ public class PaymentVoucherPdfTests
     }
 
     [Fact]
+    public void FormatColombiaDateTime_LasFechasDeLaBaseYaVienenEnHoraDeColombia()
+    {
+        var deLaBase = new DateTime(2026, 11, 24, 8, 30, 0, DateTimeKind.Unspecified);
+        var enUtc = new DateTime(2026, 11, 24, 13, 30, 0, DateTimeKind.Utc);
+
+        Assert.Equal("24/11/2026 08:30 (UTC-5 Colombia)", QuestPdfReportRenderer.FormatColombiaDateTime(deLaBase));
+        Assert.Equal("24/11/2026 08:30 (UTC-5 Colombia)", QuestPdfReportRenderer.FormatColombiaDateTime(enUtc));
+    }
+
+    [Fact]
     public async Task GeneratePaymentVoucherPdfAsync_DifferentOwnerRestriction_ReturnsNull()
     {
         var mockRepo = new Mock<IReportRepository>();
