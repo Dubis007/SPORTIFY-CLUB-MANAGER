@@ -103,6 +103,7 @@ Decisión: ≥ 70 → `EXTENDER_GRACIA_7_DIAS` (ALTA); ≥ 45 → `CONTACTAR` (M
 |---|---|---|
 | GET | `/api/agents/status` | Tipo, intervalo y modo de cada agente |
 | POST | `/api/agents/membership-watcher/run` | Ejecuta un ciclo del vigilante ahora |
+| POST | `/api/agents/demo-data` | Crea o reinicia los 12 miembros de demostración |
 | GET | `/api/agents/events?agente=` | Últimos eventos (vigilante y asesor) |
 | POST | `/api/agents/retention/analyze` | `{ "meta": "..." }` → `{ modo, traza[], resumen, propuestas[] }` |
 | GET | `/api/agents/proposals` | Propuestas del asesor |
@@ -118,7 +119,29 @@ Decisión: ≥ 70 → `EXTENDER_GRACIA_7_DIAS` (ALTA); ≥ 45 → `CONTACTAR` (M
 
 Base de datos: migración `20261130022846_AgentesInteligentes`, que crea las tablas `AgenteEventos` y `PropuestasAgente`.
 
+## Datos de demostración
+
+El botón **Cargar datos de demostración** (`POST /api/agents/demo-data`, solo ADMIN) crea 12 miembros ficticios `demo.<nombre>.<apellido>@sportify.com` (contraseña `Demo123!`), con 15 sesiones de entrenamiento pasadas `[Demo] ...`, pagos y asistencias. Si ya existen, **reinicia** su historial y recalcula las fechas desde hoy, así que sirve para dejar la demo lista antes de presentar. No toca otros usuarios.
+
+| Miembro | Situación | Vigilante | Asesor (modo simulado) |
+|---|---|---|---|
+| Laura Gómez | Venció hace 2 días (sigue ACTIVA), 0 asistencias | R1 → VENCIDA | 80 → Extender gracia (ALTA) |
+| Andrés Rojas | Venció hace 1 día, 2 asistencias, 1 pago rechazado | R1 → VENCIDA | 75 → Extender gracia (ALTA) |
+| Camila Torres | Vence en 2 días, 0 asistencias | R2 | 75 → Extender gracia (ALTA) |
+| Sofía Mejía | Vence en 1 día, 3 asistencias, pago pendiente hace 6 días | R2 + R3 | 65 → Contactar (MEDIA) |
+| Daniela Castro | Vence en 9 días, 0 asistencias, 2 pagos rechazados | — | 65 → Contactar (MEDIA) |
+| Valentina Ríos | Vence en 6 días, 1 asistencia, pago pendiente reciente | — | 50 → Contactar (MEDIA) |
+| Julián Herrera | Vence en 3 días, 6 asistencias | R2 | 40 → Ofrecer cambio de plan (BAJA) |
+| Santiago Moreno | Vence en 5 días, 10 asistencias | — | 25 → sin acción |
+| Felipe Vargas | Al día, pago pendiente hace 8 días | R3 | fuera de alcance |
+| Natalia Ortiz, Tomás Jiménez | Al día, asisten seguido | — | fuera de alcance |
+| Miguel Ruiz | Vencida hace 20 días | — | fuera de alcance (> 7 días) |
+
 ## Cómo demostrarlo
+
+**Forma rápida (con datos de demostración):** pulsar **Cargar datos de demostración** → **Ejecutar ciclo ahora** (2 vencidas, 3 por vencer, 2 pagos estancados) → **Analizar riesgo** (traza con 8 miembros evaluados y 7 propuestas) → aprobar o rechazar.
+
+**Forma manual (solo con los datos semilla):**
 
 1. `docker compose up -d --build` e iniciar sesión como `admin@sportify.com`.
 2. **Reactivo:** vencer a propósito la membresía semilla (la advertencia "Using a password on the command line…" es normal):

@@ -15,6 +15,7 @@ export const useAgentsViewModel = () => {
   const [runningWatcher, setRunningWatcher] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [deciding, setDeciding] = useState<number | null>(null);
+  const [loadingDemo, setLoadingDemo] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -59,6 +60,22 @@ export const useAgentsViewModel = () => {
     }
   };
 
+  const loadDemoData = async () => {
+    if (!window.confirm('Se crearán o reiniciarán 12 miembros ficticios (demo.*@sportify.com) con sus membresías, pagos y asistencias. ¿Continuar?')) return;
+    setLoadingDemo(true);
+    try {
+      const r = await agentService.loadDemoData();
+      setWatcherResult(null);
+      setAnalysis(null);
+      toast.success(`Datos de demostración listos: ${r.membresias} miembros, ${r.pagos} pagos, ${r.asistencias} asistencias`);
+      await reload();
+    } catch (err) {
+      toast.error(errorMessage(err, 'No se pudieron cargar los datos de demostración'));
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
+
   const decide = async (id: number, approve: boolean) => {
     setDeciding(id);
     try {
@@ -74,7 +91,7 @@ export const useAgentsViewModel = () => {
 
   return {
     status, events, proposals, watcherResult, analysis,
-    runningWatcher, analyzing, deciding,
-    runWatcher, analyze, decide, reload,
+    runningWatcher, analyzing, deciding, loadingDemo,
+    runWatcher, analyze, decide, reload, loadDemoData,
   };
 };

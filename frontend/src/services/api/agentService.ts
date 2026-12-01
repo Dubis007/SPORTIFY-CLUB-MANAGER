@@ -60,7 +60,19 @@ export interface ResultadoAsesor {
   nota: string | null;
 }
 
+export interface ResultadoDatosDemo {
+  miembrosCreados: number;
+  miembrosReiniciados: number;
+  membresias: number;
+  pagos: number;
+  asistencias: number;
+  contrasena: string;
+}
+
 export const agentService = {
+  loadDemoData: async (): Promise<ResultadoDatosDemo> =>
+    (await apiClient.post<ResultadoDatosDemo>('/api/agents/demo-data', null, { timeout: 120_000 })).data,
+
   getStatus: async (): Promise<AgentStatus> => (await apiClient.get<AgentStatus>('/api/agents/status')).data,
 
   runWatcher: async (): Promise<ResultadoVigilante> =>

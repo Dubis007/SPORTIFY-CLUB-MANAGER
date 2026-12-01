@@ -50,6 +50,14 @@ public class AgentsController : ControllerBase
     public async Task<IActionResult> RunWatcher([FromServices] MembershipWatcher watcher, CancellationToken ct)
         => Ok(await watcher.EjecutarCicloAsync(ct));
 
+    /// <summary>
+    /// Crea o reinicia miembros ficticios (demo.*@sportify.com) con membresías vencidas, por vencer, pagos
+    /// rechazados o estancados y asistencias variadas, para que los dos agentes tengan casos que mostrar.
+    /// </summary>
+    [HttpPost("demo-data")]
+    public async Task<IActionResult> LoadDemoData([FromServices] DemoDataSeeder seeder, CancellationToken ct)
+        => Ok(await seeder.CargarAsync(ct));
+
     [HttpGet("events")]
     public async Task<IActionResult> GetEvents([FromQuery] string? agente, [FromQuery] int limite = 50, CancellationToken ct = default)
     {

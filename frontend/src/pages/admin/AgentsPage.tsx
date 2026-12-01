@@ -38,12 +38,23 @@ export default function AgentsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-sportify-dark">Agentes inteligentes</h1>
-        <p className="text-gray-500 mt-1">
-          Dos agentes independientes: uno <strong>reactivo</strong> que vigila membresías y pagos automáticamente,
-          y uno <strong>deliberativo</strong> que analiza el riesgo de abandono y propone acciones que tú apruebas.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex-1 min-w-[16rem]">
+          <h1 className="text-2xl font-bold text-sportify-dark">Agentes inteligentes</h1>
+          <p className="text-gray-500 mt-1">
+            Dos agentes independientes: uno <strong>reactivo</strong> que vigila membresías y pagos automáticamente,
+            y uno <strong>deliberativo</strong> que analiza el riesgo de abandono y propone acciones que tú apruebas.
+          </p>
+        </div>
+        <button
+          onClick={vm.loadDemoData}
+          disabled={vm.loadingDemo}
+          title="Crea o reinicia 12 miembros ficticios con casos variados (contraseña Demo123!)"
+          className="px-4 py-2 rounded-lg border border-sportify-primary text-sportify-primary font-semibold hover:bg-gray-50 disabled:opacity-50"
+        >
+          <i className="bi bi-database-add mr-2"></i>
+          {vm.loadingDemo ? 'Cargando…' : 'Cargar datos de demostración'}
+        </button>
       </div>
 
       {/* ─── Agente 1: reactivo ─────────────────────────────────────────── */}

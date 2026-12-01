@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<Agents.RetentionTools>();
         services.AddScoped<Agents.RulePlanner>();
         services.AddScoped<Agents.RetentionAdvisorAgent>();
+        // Datos ficticios para demostrar los agentes (botón de admin)
+        services.AddScoped<Agents.DemoDataSeeder>();
 
         return services;
     }

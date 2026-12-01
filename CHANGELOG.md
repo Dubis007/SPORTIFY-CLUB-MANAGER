@@ -3,6 +3,11 @@
 Todos los cambios relevantes del proyecto Sportify Club Manager se documentan en este archivo.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las entradas más recientes van arriba.
 
+## [v1.2.0] 2026-12-01 Datos de demostración para los agentes
+
+### Añadido
+- Botón **Cargar datos de demostración** en *Admin → Agentes IA* (`POST /api/agents/demo-data`): crea o reinicia 12 miembros ficticios (`demo.*@sportify.com`, contraseña `Demo123!`) con membresías vencidas y por vencer, pagos rechazados y estancados y asistencias variadas. Ver la tabla de casos en `docs/agentes/README.md`.
+
 ## [v1.1.0] 2026-12-01 Agentes inteligentes
 
 Detalle en `docs/agentes/README.md`.
