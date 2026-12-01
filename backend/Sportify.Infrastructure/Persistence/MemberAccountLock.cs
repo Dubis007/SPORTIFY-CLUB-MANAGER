@@ -31,6 +31,13 @@ public sealed class MemberAccountLock : IMemberAccountLock
             () => _context.Database.SqlQueryRaw<int>("SELECT Id AS Value FROM Roles ORDER BY Id FOR UPDATE").ToListAsync(),
             operation);
 
+    // Las filas de los planes sirven de turno: desactivar o eliminar uno comprueba que quede otro activo
+    public Task<T> ForPlanCatalogAsync<T>(Func<Task<T>> operation) =>
+        RunAsync(
+            () => _context.Database.SqlQueryRaw<int>("SELECT Id AS Value FROM PlanesMembresia ORDER BY Id FOR UPDATE").ToListAsync(),
+            operation,
+            "Otro cambio en los planes sigue en curso. Espera unos segundos e intenta de nuevo.");
+
     public Task<T> ForMembershipAsync<T>(int membresiaId, Func<Task<T>> operation) =>
         RunAsync(
             async () => await LockAccountAsync(
@@ -48,7 +55,10 @@ public sealed class MemberAccountLock : IMemberAccountLock
                 pagoId)),
             operation);
 
-    private async Task<T> RunAsync<T>(Func<Task> lockRows, Func<Task<T>> operation)
+    private async Task<T> RunAsync<T>(
+        Func<Task> lockRows,
+        Func<Task<T>> operation,
+        string busyMessage = "Otra operación sobre esta cuenta sigue en curso. Espera unos segundos e intenta de nuevo.")
     {
         // Una operación que ya corre dentro de otra se suma a su transacción
         if (_context.Database.CurrentTransaction is not null)
@@ -69,8 +79,7 @@ public sealed class MemberAccountLock : IMemberAccountLock
             }
             catch (Exception ex) when (MySqlErrors.NumberOf(ex) is MySqlErrors.Deadlock or MySqlErrors.LockWaitTimeout)
             {
-                throw new InvalidOperationException(
-                    "Otra operación sobre esta cuenta sigue en curso. Espera unos segundos e intenta de nuevo.", ex);
+                throw new InvalidOperationException(busyMessage, ex);
             }
         }
     }

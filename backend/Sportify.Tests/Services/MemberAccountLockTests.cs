@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using Sportify.Application.DTOs.Evaluations;
 using Sportify.Application.DTOs.MedicalRecords;
+using Sportify.Application.DTOs.MembershipPlans;
 using Sportify.Application.DTOs.Memberships;
 using Sportify.Application.DTOs.Payments;
 using Sportify.Application.DTOs.Registrations;
@@ -32,6 +33,7 @@ public class MemberAccountLockTests
 
         public Task<T> ForMemberAsync<T>(int usuarioId, Func<Task<T>> operation) => RunAsync($"titular {usuarioId}", operation);
         public Task<T> ForAccountsAsync<T>(Func<Task<T>> operation) => RunAsync("cuentas", operation);
+        public Task<T> ForPlanCatalogAsync<T>(Func<Task<T>> operation) => RunAsync("planes", operation);
         public Task<T> ForMembershipAsync<T>(int membresiaId, Func<Task<T>> operation) => RunAsync($"membresía {membresiaId}", operation);
         public Task<T> ForPaymentAsync<T>(int pagoId, Func<Task<T>> operation) => RunAsync($"pago {pagoId}", operation);
 
@@ -240,6 +242,30 @@ public class MemberAccountLockTests
 
         string[] turno = ["bloquea cuentas", "libera cuentas"];
         Assert.Equal([.. turno, .. turno, .. turno, .. turno, "borra carnet-photos/a.png", .. turno, .. turno], _lock.Eventos);
+    }
+
+    [Fact]
+    public async Task CambiosDelCatalogoDePlanes_PasanDeAUnoYElUltimoActivoSeCompruebaConElTurno()
+    {
+        var plan = new PlanMembresia { Id = 1, Nombre = "Plan Básico", PrecioCOP = 50_000m, DuracionDias = 30, Activo = true };
+        var otroActivo = true;
+        var planes = new Mock<IMembershipPlanRepository>();
+        planes.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(plan);
+        planes.Setup(r => r.HasOtherActivePlanAsync(1)).ReturnsAsync(() => otroActivo);
+        var service = new MembershipPlanService(planes.Object, _lock);
+
+        // Mientras esta petición esperaba el turno, otra desactivó el otro plan activo
+        _lock.AlObtenerlo = () => otroActivo = false;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SetStatusAsync(1, activo: false));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(1));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(
+            1, new SaveMembershipPlanDto { Nombre = "Plan Básico", PrecioCOP = 50_000m, DuracionDias = 30, Activo = false }));
+
+        Assert.True(plan.Activo);
+        planes.Verify(r => r.UpdateAsync(It.IsAny<PlanMembresia>()), Times.Never);
+        planes.Verify(r => r.DeleteAsync(It.IsAny<PlanMembresia>()), Times.Never);
+        Assert.Equal(["bloquea planes", "bloquea planes", "bloquea planes"], _lock.Eventos);
     }
 
     private static SportifyDbContext CreateContext() => new(

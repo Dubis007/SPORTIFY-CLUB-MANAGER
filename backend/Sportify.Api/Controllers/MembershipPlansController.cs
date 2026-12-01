@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.MembershipPlans;
 using Sportify.Application.Interfaces;
 
@@ -17,11 +18,15 @@ public class MembershipPlansController : ControllerBase
         _planService = planService;
     }
 
+    /// <summary>
+    /// Lista los planes. El administrador también recibe cuántas membresías usa cada uno, para saber cuáles puede eliminar.
+    /// </summary>
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> GetAll()
     {
-        var planes = await _planService.GetAllAsync();
+        var esAdmin = User.IsInRole("ADMIN") || User.IsInRole("Admin");
+        var planes = esAdmin ? await _planService.GetAllWithUsageAsync() : await _planService.GetAllAsync();
         return Ok(planes);
     }
 
@@ -40,12 +45,28 @@ public class MembershipPlansController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>Activa o desactiva un plan. Siempre queda al menos uno activo para asignar membresías.</summary>
+    [HttpPatch("{id:int}/status")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] bool activo)
+    {
+        HttpContext.Items[GlobalAuditMiddleware.ActionItemKey] = activo ? "ACTIVATE" : "DEACTIVATE";
+        if (!await _planService.SetStatusAsync(id, activo)) return NotFound();
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Elimina un plan que ninguna membresía usa, si queda otro activo. Un plan con membresías solo se desactiva.
+    /// </summary>
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
-        var success = await _planService.DeleteAsync(id);
-        if (!success) return NotFound();
-
-        return Ok(new { message = "Plan desactivado correctamente." });
+        if (!await _planService.DeleteAsync(id)) return NotFound();
+        return NoContent();
     }
 }

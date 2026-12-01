@@ -5,7 +5,7 @@ import { useLocationsViewModel } from './useLocationsViewModel';
 import { planService } from '../services/api/planService';
 import { locationService } from '../services/api/locationService';
 
-vi.mock('../services/api/planService', () => ({ planService: { getAll: vi.fn(), delete: vi.fn() } }));
+vi.mock('../services/api/planService', () => ({ planService: { getAll: vi.fn(), delete: vi.fn(), setStatus: vi.fn() } }));
 vi.mock('../services/api/locationService', () => ({
   locationService: { getAll: vi.fn(), delete: vi.fn(), setStatus: vi.fn() },
 }));
@@ -13,7 +13,7 @@ vi.mock('../services/api/locationService', () => ({
 const rechazo = (message: string) => ({ response: { status: 400, data: { message } } });
 
 describe('listas de planes y sedes', () => {
-  it('el error de una desactivación se quita cuando la siguiente sale bien', async () => {
+  it('el error de un borrado se quita cuando el siguiente sale bien', async () => {
     vi.mocked(planService.getAll).mockResolvedValue([]);
     vi.mocked(planService.delete).mockRejectedValueOnce(rechazo('Plan en uso.')).mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => usePlansViewModel());
@@ -52,6 +52,24 @@ describe('listas de planes y sedes', () => {
     await act(async () => { ok = await result.current.setLocationStatus(3, true); });
     expect(ok).toBe(true);
     expect(locationService.setStatus).toHaveBeenLastCalledWith(3, true);
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it('activar o desactivar un plan muestra el motivo si el servidor lo rechaza', async () => {
+    vi.mocked(planService.getAll).mockResolvedValue([]);
+    vi.mocked(planService.setStatus)
+      .mockRejectedValueOnce(rechazo("No se puede desactivar el plan 'Plan Básico' porque no queda otro plan activo."))
+      .mockResolvedValueOnce(undefined);
+    const { result } = renderHook(() => usePlansViewModel());
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await result.current.setPlanStatus(1, false); });
+    expect(ok).toBe(false);
+    expect(result.current.error).toMatch(/no queda otro plan activo/);
+
+    await act(async () => { ok = await result.current.setPlanStatus(2, true); });
+    expect(ok).toBe(true);
+    expect(planService.setStatus).toHaveBeenLastCalledWith(2, true);
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 });

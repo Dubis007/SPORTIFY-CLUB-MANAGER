@@ -22,6 +22,7 @@ Las reglas de negocio definen las condiciones y restricciones bajo las cuales op
 | RN-10 | Comprobantes cargados solo por el MIEMBRO | Solo el MIEMBRO puede cargar el comprobante de su propio pago.                                    | Comprobantes                |
 | RN-11 | Código QR del carnet siempre vigente      | Si cambian los datos que muestra el carnet se genera otro código QR y el anterior deja de servir. | Carnet                      |
 | RN-12 | Sede eliminable solo sin historial        | Una sede se activa o desactiva cuando se quiera, pero solo se elimina si ningún usuario ni entrenamiento la usó. ESCUELA y CLUB no se desactivan ni se eliminan. | Sedes |
+| RN-13 | Al menos un plan activo                   | Un plan se activa o desactiva cuando se quiera y se elimina si ninguna membresía lo usa, pero siempre queda al menos un plan activo. | Planes |
 
 ---
 
@@ -178,6 +179,23 @@ public class AttendanceController { }
 
 ---
 
+### RN-13 — Al menos un plan activo
+
+- Desactivar un plan (`PATCH /api/plans/{id}/status`) solo impide asignarlo en membresías nuevas. Las membresías que ya lo
+  usan no cambian y el plan se puede activar de nuevo.
+- Eliminarlo (`DELETE /api/plans/{id}`) lo borra de la base, así que solo se permite si ninguna membresía, de cualquier
+  estado o titular, lo usa. La clave foránea no borra en cascada; si una membresía lo toma mientras se elimina, la base
+  rechaza el borrado y se responde con el mismo aviso.
+- Sin un plan activo no se pueden asignar membresías, así que no se desactiva ni se elimina el último activo, ni se elimina
+  un plan mientras no haya ninguno activo. Estos cambios pasan de a uno (las filas de los planes quedan bloqueadas mientras
+  se comprueba), para que dos peticiones simultáneas no dejen el club sin planes activos.
+- El precio y la duración del plan rigen las cuotas sin pagar de las membresías que lo usan. El formulario de edición lo
+  avisa cuando el plan tiene membresías.
+- En la pantalla, los botones bloqueados quedan deshabilitados y dicen por qué: cuántas membresías usan el plan o que es
+  el único activo.
+
+---
+
 ## Matriz Regla → Implementación
 
 | Regla | Backend (Service)       | Backend (Controller) | Frontend (UI)              | BD (Constraint)     |
@@ -194,3 +212,4 @@ public class AttendanceController { }
 | RN-10 | ReceiptService          | ReceiptsController   | Solo su pago               | —                   |
 | RN-11 | VirtualCarnetService    | VirtualCarnetCtrl    | Aviso junto al código      | —                   |
 | RN-12 | LocationService         | [Authorize(ADMIN)]   | Eliminar con el motivo     | FK sin cascada      |
+| RN-13 | MembershipPlanService   | [Authorize(ADMIN)]   | Botones con el motivo      | FK sin cascada      |

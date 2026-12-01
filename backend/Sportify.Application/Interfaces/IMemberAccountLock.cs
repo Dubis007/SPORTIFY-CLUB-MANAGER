@@ -17,6 +17,12 @@ public interface IMemberAccountLock
     /// </summary>
     Task<T> ForAccountsAsync<T>(Func<Task<T>> operation);
 
+    /// <summary>
+    /// Cambios del catálogo de planes uno a la vez. Desactivar o eliminar un plan comprueba antes de guardar que quede
+    /// otro activo, y dos peticiones simultáneas sobre los dos últimos pasarían las dos la comprobación.
+    /// </summary>
+    Task<T> ForPlanCatalogAsync<T>(Func<Task<T>> operation);
+
     /// <summary>Bloquea la cuenta del titular de la membresía.</summary>
     Task<T> ForMembershipAsync<T>(int membresiaId, Func<Task<T>> operation);
 

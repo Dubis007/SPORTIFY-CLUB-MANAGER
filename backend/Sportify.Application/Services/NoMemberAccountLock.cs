@@ -18,6 +18,8 @@ public sealed class NoMemberAccountLock : IMemberAccountLock
 
     public Task<T> ForAccountsAsync<T>(Func<Task<T>> operation) => operation();
 
+    public Task<T> ForPlanCatalogAsync<T>(Func<Task<T>> operation) => operation();
+
     public Task<T> ForMembershipAsync<T>(int membresiaId, Func<Task<T>> operation) => operation();
 
     public Task<T> ForPaymentAsync<T>(int pagoId, Func<Task<T>> operation) => operation();

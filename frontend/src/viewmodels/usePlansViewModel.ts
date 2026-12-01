@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
 import { planService, PlanDto } from '../services/api/planService';
+import { serverReason } from '../utils/apiError';
 
 export const usePlansViewModel = () => {
   const [plans, setPlans] = useState<PlanDto[]>([]);
@@ -13,8 +14,8 @@ export const usePlansViewModel = () => {
       const data = await planService.getAll();
       setPlans(data);
       setError(null);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cargar planes');
+    } catch (err) {
+      setError(serverReason(err) ?? 'Error al cargar planes');
     } finally {
       setLoading(false);
     }
@@ -26,8 +27,8 @@ export const usePlansViewModel = () => {
       await planService.create(data);
       fetchPlans();
       return true;
-    } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Error al crear plan');
+    } catch (err) {
+      setFormError(serverReason(err) ?? 'Error al crear plan');
       return false;
     }
   };
@@ -38,8 +39,19 @@ export const usePlansViewModel = () => {
       await planService.update(id, data);
       fetchPlans();
       return true;
-    } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Error al actualizar plan');
+    } catch (err) {
+      setFormError(serverReason(err) ?? 'Error al actualizar plan');
+      return false;
+    }
+  };
+
+  const setPlanStatus = async (id: number, activo: boolean) => {
+    try {
+      await planService.setStatus(id, activo);
+      fetchPlans();
+      return true;
+    } catch (err) {
+      setError(serverReason(err) ?? 'Error al cambiar el estado del plan');
       return false;
     }
   };
@@ -49,8 +61,8 @@ export const usePlansViewModel = () => {
       await planService.delete(id);
       fetchPlans();
       return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al eliminar plan');
+    } catch (err) {
+      setError(serverReason(err) ?? 'Error al eliminar plan');
       return false;
     }
   };
@@ -67,6 +79,7 @@ export const usePlansViewModel = () => {
     clearFormError: () => setFormError(null),
     createPlan,
     updatePlan,
+    setPlanStatus,
     deletePlan
   };
 };

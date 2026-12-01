@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Sportify.Application.DTOs.MembershipPlans;
 
@@ -11,6 +12,13 @@ public class MembershipPlanDto
     public int DuracionDias { get; set; }
     public bool Activo { get; set; }
     public DateTime CreadoEn { get; set; }
+
+    /// <summary>
+    /// Membresías de cualquier estado que usan el plan: mientras haya alguna no se puede eliminar. Solo se envía al
+    /// administrador; la lista pública de planes no la incluye.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MembresiasVinculadas { get; set; }
 }
 
 public class SaveMembershipPlanDto

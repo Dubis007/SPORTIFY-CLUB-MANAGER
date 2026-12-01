@@ -38,4 +38,39 @@ public class MembershipPlanRepository : IMembershipPlanRepository
         _context.PlanesMembresia.Update(plan);
         await _context.SaveChangesAsync();
     }
+
+    // Sin los filtros globales: la clave foránea cuenta las membresías de todos los titulares y sedes
+    public async Task<IReadOnlyDictionary<int, int>> CountMembershipsByPlanAsync()
+    {
+        return await _context.Membresias.IgnoreQueryFilters()
+            .GroupBy(m => m.PlanMembresiaId)
+            .Select(g => new { PlanId = g.Key, Total = g.Count() })
+            .ToDictionaryAsync(x => x.PlanId, x => x.Total);
+    }
+
+    public async Task<int> CountMembershipsAsync(int id)
+    {
+        return await _context.Membresias.IgnoreQueryFilters().CountAsync(m => m.PlanMembresiaId == id);
+    }
+
+    public async Task<bool> HasOtherActivePlanAsync(int id)
+    {
+        return await _context.PlanesMembresia.AnyAsync(p => p.Activo && p.Id != id);
+    }
+
+    public async Task DeleteAsync(PlanMembresia plan)
+    {
+        _context.PlanesMembresia.Remove(plan);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (MySqlErrors.NumberOf(ex) == MySqlErrors.RowIsReferenced)
+        {
+            // Una membresía lo tomó entre el conteo y el borrado: se deja de rastrear para que el registro de auditoría no reintente el borrado
+            _context.Entry(plan).State = EntityState.Unchanged;
+            throw new InvalidOperationException(
+                $"No se puede eliminar el plan '{plan.Nombre}' porque ya tiene membresías vinculadas. Desactívelo para conservar el historial.");
+        }
+    }
 }
