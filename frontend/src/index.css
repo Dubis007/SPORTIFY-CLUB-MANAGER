@@ -357,6 +357,7 @@ html[data-theme="light"] .text-rose-400 {
   color: #9f1239 !important;
 }
 
+html[data-theme="light"] .hover\:text-rose-200:hover,
 html[data-theme="light"] .hover\:text-rose-300:hover {
   color: #881337 !important;
 }
