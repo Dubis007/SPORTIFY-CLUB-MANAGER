@@ -35,6 +35,15 @@ public static class DependencyInjection
         services.AddScoped<IFileStorageService, FileStorageService>();
         services.AddScoped<IMembershipService, Sportify.Infrastructure.Services.MembershipService>();
 
+        // Agentes inteligentes
+        // 1) Reactivo: vigilante de membresías (automático, en segundo plano)
+        services.AddScoped<Agents.MembershipWatcher>();
+        services.AddHostedService<Agents.MembershipWatcherAgent>();
+        // 2) Deliberativo: asesor de retención (ReAct con Claude, semiautomático)
+        services.AddScoped<Agents.RetentionTools>();
+        services.AddScoped<Agents.RulePlanner>();
+        services.AddScoped<Agents.RetentionAdvisorAgent>();
+
         return services;
     }
 }

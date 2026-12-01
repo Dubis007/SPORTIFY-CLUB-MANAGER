@@ -32,6 +32,9 @@ services:
       ConnectionStrings__DefaultConnection: "Server=db;Port=3306;Database=sportify_db;Uid=root;Pwd=${MYSQL_ROOT_PASSWORD};"
       JwtSettings__Secret: ${JWT_SECRET}
       Cors__AllowedOrigins__0: http://localhost:8081
+      # Agentes inteligentes (ver docs/agentes/README.md)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      Agents__MembershipWatcher__IntervalMinutes: ${WATCHER_INTERVAL_MINUTES:-60}
     ports:
       - "8080:8080"
     volumes:

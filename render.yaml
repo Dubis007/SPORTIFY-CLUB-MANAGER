@@ -21,6 +21,9 @@ services:
       # URL pública del frontend, p. ej. https://sportify-web.onrender.com
       - key: Cors__AllowedOrigins__0
         sync: false
+      # Agente deliberativo (asesor de retención). Opcional: sin clave funciona en modo simulado
+      - key: ANTHROPIC_API_KEY
+        sync: false
 
   - type: web
     name: sportify-web

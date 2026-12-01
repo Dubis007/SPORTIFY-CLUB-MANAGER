@@ -79,6 +79,10 @@ export default function AdminLayout() {
               <i className="bi bi-currency-dollar mr-3 text-lg text-gray-400"></i>
               Pagos Financieros
             </Link>
+            <Link to="/admin/agents" className="flex items-center px-4 py-3 bg-white text-sportify-dark rounded-lg hover:bg-gray-50 transition-colors shadow-sm font-semibold border-l-4 border-transparent hover:border-sportify-primary">
+              <i className="bi bi-robot mr-3 text-lg text-gray-400"></i>
+              Agentes IA
+            </Link>
           </nav>
         </aside>
 

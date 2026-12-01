@@ -22,6 +22,8 @@ public class SportifyDbContext : DbContext
     public DbSet<InscripcionCompetencia> InscripcionesCompetencia => Set<InscripcionCompetencia>();
     public DbSet<EvaluacionCompetencia> EvaluacionesCompetencia => Set<EvaluacionCompetencia>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<AgenteEvento> AgenteEventos => Set<AgenteEvento>();
+    public DbSet<PropuestaAgente> PropuestasAgente => Set<PropuestaAgente>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -238,6 +240,32 @@ public class SportifyDbContext : DbContext
             entity.HasOne(t => t.Usuario)
                   .WithMany(u => u.PasswordResetTokens)
                   .HasForeignKey(t => t.UsuarioId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ─── Agentes inteligentes ─────────────────────────────────────────────
+        modelBuilder.Entity<AgenteEvento>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Agente).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Tipo).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Entidad).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Mensaje).IsRequired().HasMaxLength(2000);
+            entity.HasIndex(e => new { e.Agente, e.Tipo, e.EntidadId });
+        });
+
+        modelBuilder.Entity<PropuestaAgente>(entity =>
+        {
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Accion).IsRequired().HasMaxLength(50);
+            entity.Property(p => p.Prioridad).IsRequired().HasMaxLength(20);
+            entity.Property(p => p.Justificacion).IsRequired().HasMaxLength(1000);
+            entity.Property(p => p.Modo).IsRequired().HasMaxLength(20);
+            entity.Property(p => p.Estado).IsRequired().HasMaxLength(30);
+
+            entity.HasOne(p => p.Usuario)
+                  .WithMany()
+                  .HasForeignKey(p => p.UsuarioId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 

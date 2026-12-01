@@ -15,6 +15,7 @@ import MembershipsPage from '../pages/admin/MembershipsPage';
 import LocationsPage from '../pages/admin/LocationsPage';
 import PlansPage from '../pages/admin/PlansPage';
 import AdminPaymentsPage from '../pages/admin/AdminPaymentsPage';
+import AgentsPage from '../pages/admin/AgentsPage';
 
 import AccountantDashboard from '../pages/accountant/AccountantDashboard';
 
@@ -57,6 +58,7 @@ export default function AppRoutes() {
             <Route path="/admin/locations" element={<LocationsPage />} />
             <Route path="/admin/plans" element={<PlansPage />} />
             <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+            <Route path="/admin/agents" element={<AgentsPage />} />
           </Route>
         </Route>
 

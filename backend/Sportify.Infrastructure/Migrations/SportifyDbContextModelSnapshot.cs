@@ -19,6 +19,45 @@ namespace Sportify.Infrastructure.Migrations
                 .HasAnnotation("ProductVersion", "10.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("Sportify.Domain.Entities.AgenteEvento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Agente")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int?>("EntidadId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Mensaje")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Agente", "Tipo", "EntidadId");
+
+                    b.ToTable("AgenteEventos");
+                });
+
             modelBuilder.Entity("Sportify.Domain.Entities.Asistencia", b =>
                 {
                     b.Property<int>("Id")
@@ -89,10 +128,10 @@ namespace Sportify.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(9938),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 828, DateTimeKind.Utc).AddTicks(4664),
                             Descripcion = "Torneo de fin de mes",
-                            FechaFin = new DateTime(2026, 10, 13, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(9661),
-                            FechaInicio = new DateTime(2026, 10, 12, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(9518),
+                            FechaFin = new DateTime(2026, 12, 6, 2, 28, 40, 828, DateTimeKind.Utc).AddTicks(1176),
+                            FechaInicio = new DateTime(2026, 12, 5, 2, 28, 40, 827, DateTimeKind.Utc).AddTicks(5368),
                             Nombre = "Torneo Relámpago",
                             Ubicacion = "Sede Principal Norte"
                         });
@@ -187,12 +226,12 @@ namespace Sportify.Infrastructure.Migrations
                         {
                             Id = 1,
                             CapacidadMaxima = 20,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 771, DateTimeKind.Utc).AddTicks(1478),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 830, DateTimeKind.Utc).AddTicks(2444),
                             Descripcion = "Cardio y resistencia",
                             EntrenadorId = 3,
                             Estado = "PENDIENTE",
                             FechaFin = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            FechaHora = new DateTime(2026, 10, 8, 2, 31, 3, 771, DateTimeKind.Utc).AddTicks(1205),
+                            FechaHora = new DateTime(2026, 12, 1, 2, 28, 40, 830, DateTimeKind.Utc).AddTicks(171),
                             SedeId = 1,
                             Titulo = "Entrenamiento Funcional"
                         });
@@ -270,7 +309,7 @@ namespace Sportify.Infrastructure.Migrations
                             Id = 1,
                             CompetenciaId = 1,
                             Estado = "CONFIRMADA",
-                            FechaInscripcion = new DateTime(2026, 10, 7, 2, 31, 3, 771, DateTimeKind.Utc).AddTicks(2464),
+                            FechaInscripcion = new DateTime(2026, 11, 30, 2, 28, 40, 833, DateTimeKind.Utc).AddTicks(1456),
                             UsuarioId = 4
                         });
                 });
@@ -316,11 +355,11 @@ namespace Sportify.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            ActualizadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(5987),
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(5987),
+                            ActualizadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 822, DateTimeKind.Utc).AddTicks(8585),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 822, DateTimeKind.Utc).AddTicks(8576),
                             Estado = "ACTIVA",
-                            FechaFin = new DateTime(2026, 10, 27, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(6679),
-                            FechaInicio = new DateTime(2026, 9, 27, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(6473),
+                            FechaFin = new DateTime(2026, 12, 20, 2, 28, 40, 823, DateTimeKind.Utc).AddTicks(9061),
+                            FechaInicio = new DateTime(2026, 11, 20, 2, 28, 40, 823, DateTimeKind.Utc).AddTicks(7169),
                             PlanMembresiaId = 2,
                             UsuarioId = 4
                         });
@@ -381,11 +420,11 @@ namespace Sportify.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            ActualizadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(7440),
+                            ActualizadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 825, DateTimeKind.Utc).AddTicks(3850),
                             AprobadoPorId = 2,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(7440),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 825, DateTimeKind.Utc).AddTicks(3850),
                             Estado = "APROBADO",
-                            FechaPago = new DateTime(2026, 9, 27, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(8031),
+                            FechaPago = new DateTime(2026, 11, 20, 2, 28, 40, 825, DateTimeKind.Utc).AddTicks(9778),
                             MembresiaId = 1,
                             MontoCOP = 120000m,
                             UsuarioId = 4
@@ -458,7 +497,7 @@ namespace Sportify.Infrastructure.Migrations
                         {
                             Id = 1,
                             Activo = true,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(4714),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 821, DateTimeKind.Utc).AddTicks(5566),
                             Descripcion = "Acceso a instalaciones básicas",
                             DuracionDias = 30,
                             Nombre = "Plan Básico",
@@ -468,12 +507,65 @@ namespace Sportify.Infrastructure.Migrations
                         {
                             Id = 2,
                             Activo = true,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(5488),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 822, DateTimeKind.Utc).AddTicks(2599),
                             Descripcion = "Acceso total y entrenamientos guiados",
                             DuracionDias = 30,
                             Nombre = "Plan Premium",
                             PrecioCOP = 120000m
                         });
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.PropuestaAgente", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DecididoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("DecididoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Justificacion")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int?>("MembresiaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Modo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Prioridad")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("PropuestasAgente");
                 });
 
             modelBuilder.Entity("Sportify.Domain.Entities.Rol", b =>
@@ -505,28 +597,28 @@ namespace Sportify.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 769, DateTimeKind.Utc).AddTicks(4826),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 813, DateTimeKind.Utc).AddTicks(8742),
                             Descripcion = "",
                             Nombre = "ADMIN"
                         },
                         new
                         {
                             Id = 2,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 769, DateTimeKind.Utc).AddTicks(5348),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 814, DateTimeKind.Utc).AddTicks(3129),
                             Descripcion = "",
                             Nombre = "CONTADOR"
                         },
                         new
                         {
                             Id = 3,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 769, DateTimeKind.Utc).AddTicks(5349),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 814, DateTimeKind.Utc).AddTicks(3148),
                             Descripcion = "",
                             Nombre = "ENTRENADOR"
                         },
                         new
                         {
                             Id = 4,
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 769, DateTimeKind.Utc).AddTicks(5350),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 814, DateTimeKind.Utc).AddTicks(3149),
                             Descripcion = "",
                             Nombre = "MIEMBRO"
                         });
@@ -570,7 +662,7 @@ namespace Sportify.Infrastructure.Migrations
                             Id = 1,
                             Activo = true,
                             Ciudad = "Bogotá",
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(3614),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 820, DateTimeKind.Utc).AddTicks(4983),
                             Direccion = "Calle 100 # 15-20",
                             Nombre = "Sede Principal Norte"
                         },
@@ -579,7 +671,7 @@ namespace Sportify.Infrastructure.Migrations
                             Id = 2,
                             Activo = true,
                             Ciudad = "Medellín",
-                            CreadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(4256),
+                            CreadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 821, DateTimeKind.Utc).AddTicks(661),
                             Direccion = "Avenida Sur # 45-10",
                             Nombre = "Sede Sur"
                         });
@@ -643,7 +735,7 @@ namespace Sportify.Infrastructure.Migrations
                         {
                             Id = 1,
                             Activo = true,
-                            ActualizadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(597),
+                            ActualizadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 818, DateTimeKind.Utc).AddTicks(837),
                             Apellido = "Sportify",
                             ContrasenaHash = "$2a$11$mZJ.s.JDmtQaNuZhGamf6eDqrjO6KBWxUZLPUiR974ubJoxpFunHO",
                             Correo = "admin@sportify.com",
@@ -655,7 +747,7 @@ namespace Sportify.Infrastructure.Migrations
                         {
                             Id = 2,
                             Activo = true,
-                            ActualizadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(2027),
+                            ActualizadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 819, DateTimeKind.Utc).AddTicks(4272),
                             Apellido = "Contador",
                             ContrasenaHash = "$2a$11$mZJ.s.JDmtQaNuZhGamf6eDqrjO6KBWxUZLPUiR974ubJoxpFunHO",
                             Correo = "contador@sportify.com",
@@ -667,7 +759,7 @@ namespace Sportify.Infrastructure.Migrations
                         {
                             Id = 3,
                             Activo = true,
-                            ActualizadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(2031),
+                            ActualizadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 819, DateTimeKind.Utc).AddTicks(4319),
                             Apellido = "Entrenador",
                             ContrasenaHash = "$2a$11$mZJ.s.JDmtQaNuZhGamf6eDqrjO6KBWxUZLPUiR974ubJoxpFunHO",
                             Correo = "entrenador@sportify.com",
@@ -679,7 +771,7 @@ namespace Sportify.Infrastructure.Migrations
                         {
                             Id = 4,
                             Activo = true,
-                            ActualizadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(2033),
+                            ActualizadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 819, DateTimeKind.Utc).AddTicks(4430),
                             Apellido = "Miembro",
                             ContrasenaHash = "$2a$11$mZJ.s.JDmtQaNuZhGamf6eDqrjO6KBWxUZLPUiR974ubJoxpFunHO",
                             Correo = "miembro@sportify.com",
@@ -717,28 +809,28 @@ namespace Sportify.Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            AsignadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(2526),
+                            AsignadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 819, DateTimeKind.Utc).AddTicks(7673),
                             RolId = 1,
                             UsuarioId = 1
                         },
                         new
                         {
                             Id = 2,
-                            AsignadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(2955),
+                            AsignadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 820, DateTimeKind.Utc).AddTicks(737),
                             RolId = 2,
                             UsuarioId = 2
                         },
                         new
                         {
                             Id = 3,
-                            AsignadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(2956),
+                            AsignadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 820, DateTimeKind.Utc).AddTicks(744),
                             RolId = 3,
                             UsuarioId = 3
                         },
                         new
                         {
                             Id = 4,
-                            AsignadoEn = new DateTime(2026, 10, 7, 2, 31, 3, 770, DateTimeKind.Utc).AddTicks(2956),
+                            AsignadoEn = new DateTime(2026, 11, 30, 2, 28, 40, 820, DateTimeKind.Utc).AddTicks(745),
                             RolId = 4,
                             UsuarioId = 4
                         });
@@ -879,6 +971,17 @@ namespace Sportify.Infrastructure.Migrations
                 {
                     b.HasOne("Sportify.Domain.Entities.Usuario", "Usuario")
                         .WithMany("PasswordResetTokens")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Sportify.Domain.Entities.PropuestaAgente", b =>
+                {
+                    b.HasOne("Sportify.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
