@@ -21,6 +21,7 @@ Las reglas de negocio definen las condiciones y restricciones bajo las cuales op
 | RN-09 | Asistencia registrada por el ENTRENADOR   | Solo el ENTRENADOR responsable de una actividad puede registrar asistencia en ella.               | Asistencia, Entrenamientos  |
 | RN-10 | Comprobantes cargados solo por el MIEMBRO | Solo el MIEMBRO puede cargar el comprobante de su propio pago.                                    | Comprobantes                |
 | RN-11 | Código QR del carnet siempre vigente      | Si cambian los datos que muestra el carnet se genera otro código QR y el anterior deja de servir. | Carnet                      |
+| RN-12 | Sede eliminable solo sin historial        | Una sede se activa o desactiva cuando se quiera, pero solo se elimina si ningún usuario ni entrenamiento la usó. ESCUELA y CLUB no se desactivan ni se eliminan. | Sedes |
 
 ---
 
@@ -163,6 +164,20 @@ public class AttendanceController { }
 
 ---
 
+### RN-12 — Sede eliminable solo sin historial
+
+- Desactivar una sede no borra nada: deja de ofrecerse para nuevos entrenamientos y para asignar usuarios, conserva su
+  historial y se puede activar de nuevo (`PATCH /api/locations/{id}/status`).
+- Eliminarla (`DELETE /api/locations/{id}`) la borra de la base, así que solo se permite si ningún usuario, de cualquier rol
+  o estado, la tiene asignada y si no tiene entrenamientos, ni siquiera borrados. Las claves foráneas no borran en cascada; si
+  alguien la vincula mientras se elimina, la base rechaza el borrado y se responde con el mismo aviso.
+- ESCUELA (Id 1) y CLUB (Id 2) son las modalidades oficiales: de ellas salen las categorías, la promoción y los carnets, así
+  que siempre están habilitadas y no se eliminan.
+- En la pantalla, el botón Eliminar de una sede con historial queda deshabilitado y dice cuántos usuarios y entrenamientos
+  la usan.
+
+---
+
 ## Matriz Regla → Implementación
 
 | Regla | Backend (Service)       | Backend (Controller) | Frontend (UI)              | BD (Constraint)     |
@@ -178,3 +193,4 @@ public class AttendanceController { }
 | RN-09 | AttendanceService       | [Authorize(ENTREN.)] | Menú oculto               | —                   |
 | RN-10 | ReceiptService          | ReceiptsController   | Solo su pago               | —                   |
 | RN-11 | VirtualCarnetService    | VirtualCarnetCtrl    | Aviso junto al código      | —                   |
+| RN-12 | LocationService         | [Authorize(ADMIN)]   | Eliminar con el motivo     | FK sin cascada      |

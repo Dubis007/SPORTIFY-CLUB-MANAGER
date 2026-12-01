@@ -9,7 +9,11 @@ export interface LocationDto {
   activo: boolean;
   usuariosActivos?: number;
   empleados?: number;
-  /** ESCUELA y CLUB: siempre están habilitadas */
+  /** Usuarios de cualquier rol o estado con la sede asignada */
+  usuariosVinculados?: number;
+  /** Entrenamientos de la sede, incluidos los borrados */
+  entrenamientosVinculados?: number;
+  /** ESCUELA y CLUB: siempre están habilitadas y no se eliminan */
   esModalidadOficial?: boolean;
 }
 
@@ -29,6 +33,15 @@ export const locationService = {
     return response.data;
   },
 
+  setStatus: async (id: number, activo: boolean): Promise<void> => {
+    await apiClient.patch(`/api/locations/${id}/status`, activo, {
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+  },
+
+  /** Borrado definitivo: el servidor lo rechaza si la sede tiene usuarios o entrenamientos */
   delete: async (id: number): Promise<void> => {
     await apiClient.delete(`/api/locations/${id}`);
   },

@@ -14,6 +14,10 @@ public class LocationDto
     public DateTime CreadoEn { get; set; }
     public int UsuariosActivos { get; set; }
     public int Empleados { get; set; }
+    /// <summary>Usuarios de cualquier rol o estado con la sede asignada: mientras haya alguno no se puede eliminar.</summary>
+    public int UsuariosVinculados { get; set; }
+    /// <summary>Entrenamientos de la sede, incluidos los borrados, que la base sigue guardando.</summary>
+    public int EntrenamientosVinculados { get; set; }
     public bool EsModalidadOficial => SportifyCategoryRules.IsOfficialSede(Id);
 }
 

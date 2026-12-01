@@ -6,7 +6,9 @@ import { planService } from '../services/api/planService';
 import { locationService } from '../services/api/locationService';
 
 vi.mock('../services/api/planService', () => ({ planService: { getAll: vi.fn(), delete: vi.fn() } }));
-vi.mock('../services/api/locationService', () => ({ locationService: { getAll: vi.fn(), delete: vi.fn() } }));
+vi.mock('../services/api/locationService', () => ({
+  locationService: { getAll: vi.fn(), delete: vi.fn(), setStatus: vi.fn() },
+}));
 
 const rechazo = (message: string) => ({ response: { status: 400, data: { message } } });
 
@@ -32,6 +34,24 @@ describe('listas de planes y sedes', () => {
     expect(result.current.error).toBe('Sede en uso.');
 
     await act(async () => { await result.current.deleteLocation(4); });
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it('activar o desactivar una sede muestra el motivo si el servidor lo rechaza', async () => {
+    vi.mocked(locationService.getAll).mockResolvedValue([]);
+    vi.mocked(locationService.setStatus)
+      .mockRejectedValueOnce(rechazo("'CLUB' es una modalidad oficial del club y siempre está habilitada."))
+      .mockResolvedValueOnce(undefined);
+    const { result } = renderHook(() => useLocationsViewModel());
+
+    let ok: boolean | undefined;
+    await act(async () => { ok = await result.current.setLocationStatus(2, false); });
+    expect(ok).toBe(false);
+    expect(result.current.error).toMatch(/siempre está habilitada/);
+
+    await act(async () => { ok = await result.current.setLocationStatus(3, true); });
+    expect(ok).toBe(true);
+    expect(locationService.setStatus).toHaveBeenLastCalledWith(3, true);
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 });

@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
 import { locationService, LocationDto } from '../services/api/locationService';
+import { serverReason } from '../utils/apiError';
 
 export const useLocationsViewModel = () => {
   const [locations, setLocations] = useState<LocationDto[]>([]);
@@ -13,8 +14,8 @@ export const useLocationsViewModel = () => {
       const data = await locationService.getAll();
       setLocations(data);
       setError(null);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cargar sedes');
+    } catch (err) {
+      setError(serverReason(err) ?? 'Error al cargar sedes');
     } finally {
       setLoading(false);
     }
@@ -26,8 +27,8 @@ export const useLocationsViewModel = () => {
       await locationService.create(data);
       fetchLocations();
       return true;
-    } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Error al crear sede');
+    } catch (err) {
+      setFormError(serverReason(err) ?? 'Error al crear sede');
       return false;
     }
   };
@@ -38,8 +39,19 @@ export const useLocationsViewModel = () => {
       await locationService.update(id, data);
       fetchLocations();
       return true;
-    } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Error al actualizar sede');
+    } catch (err) {
+      setFormError(serverReason(err) ?? 'Error al actualizar sede');
+      return false;
+    }
+  };
+
+  const setLocationStatus = async (id: number, activo: boolean) => {
+    try {
+      await locationService.setStatus(id, activo);
+      fetchLocations();
+      return true;
+    } catch (err) {
+      setError(serverReason(err) ?? 'Error al cambiar el estado de la sede');
       return false;
     }
   };
@@ -49,8 +61,8 @@ export const useLocationsViewModel = () => {
       await locationService.delete(id);
       fetchLocations();
       return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al eliminar sede');
+    } catch (err) {
+      setError(serverReason(err) ?? 'Error al eliminar sede');
       return false;
     }
   };
@@ -75,6 +87,7 @@ export const useLocationsViewModel = () => {
     clearFormError: () => setFormError(null),
     createLocation,
     updateLocation,
+    setLocationStatus,
     deleteLocation,
     downloadReport
   };

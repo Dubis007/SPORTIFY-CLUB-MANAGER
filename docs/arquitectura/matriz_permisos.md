@@ -170,7 +170,8 @@ La implementación técnica se apoya en **ASP.NET Core** con políticas de autor
 |----------------|:--------:|:-----------:|:-------------:|:---------:|
 | Ver sedes disponibles | ✅ | ✅ | ✅ | ✅ |
 | Crear / Editar sedes | ✅ | ❌ | ❌ | ❌ |
-| Activar / Desactivar sede | ✅ | ❌ | ❌ | ❌ |
+| Activar / Desactivar sede (ESCUELA y CLUB siempre habilitadas) | ✅ | ❌ | ❌ | ❌ |
+| Eliminar sede sin usuarios ni entrenamientos (nunca ESCUELA ni CLUB) | ✅ | ❌ | ❌ | ❌ |
 
 ---
 

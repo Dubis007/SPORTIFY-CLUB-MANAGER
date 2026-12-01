@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import LocationsPage from './LocationsPage';
 import PlansPage from './PlansPage';
 
@@ -11,8 +11,17 @@ const locations = {
   clearFormError: vi.fn(),
   createLocation: vi.fn(async () => true),
   updateLocation: vi.fn(),
-  deleteLocation: vi.fn(),
+  setLocationStatus: vi.fn(async () => true),
+  deleteLocation: vi.fn(async () => true),
   downloadReport: vi.fn(),
+};
+const sedeBase = {
+  direccion: 'Calle 100', ciudad: 'Bogotá', telefono: '', usuariosActivos: 0, empleados: 0,
+  usuariosVinculados: 0, entrenamientosVinculados: 0, esModalidadOficial: false,
+};
+const confirmar = async (titulo: string, boton: string) => {
+  const dialogo = await screen.findByRole('alertdialog', { name: titulo });
+  fireEvent.click(within(dialogo).getByRole('button', { name: boton }));
 };
 const plans = {
   plans: [],
@@ -41,6 +50,10 @@ describe('formularios de sedes y planes', () => {
     render(<LocationsPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Nueva Sede' }));
 
+    const dialogo = screen.getByRole('dialog', { name: 'Nueva Sede' });
+    expect(dialogo.tagName).toBe('DIALOG');
+    expect(screen.getByLabelText('Nombre de la Sede')).toHaveAttribute('autofocus');
+    expect(within(dialogo).getByRole('button', { name: 'Cerrar formulario de sede' })).toBeInTheDocument();
     expect(atributos('Nombre de la Sede', 'maxlength', 'required')).toEqual({ maxlength: '150', required: '' });
     expect(atributos('Ciudad', 'maxlength', 'required')).toEqual({ maxlength: '100', required: '' });
     expect(atributos('Teléfono', 'maxlength', 'type', 'required')).toEqual({ maxlength: '30', type: 'tel', required: null });
@@ -57,19 +70,65 @@ describe('formularios de sedes y planes', () => {
     });
   });
 
-  it('las modalidades oficiales no se pueden desactivar', async () => {
-    const sede = { direccion: 'Calle 100', ciudad: 'Bogotá', telefono: '', usuariosActivos: 0, empleados: 0 };
+  it('las modalidades oficiales no se pueden desactivar ni eliminar', async () => {
     locations.locations = [
-      { ...sede, id: 2, nombre: 'CLUB', activo: true, esModalidadOficial: true },
-      { ...sede, id: 3, nombre: 'Sede Norte', activo: true, esModalidadOficial: false },
+      { ...sedeBase, id: 2, nombre: 'CLUB', activo: true, esModalidadOficial: true },
+      { ...sedeBase, id: 3, nombre: 'Sede Norte', activo: true },
     ];
     render(<LocationsPage />);
     expect(screen.queryByRole('button', { name: 'Desactivar sede CLUB' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Eliminar sede CLUB' })).not.toBeInTheDocument();
+    expect(screen.getByText('Modalidad oficial: siempre habilitada y no se puede eliminar.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Desactivar sede Sede Norte' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eliminar sede Sede Norte' })).not.toHaveAttribute('aria-disabled');
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar sede CLUB' }));
+    expect(screen.getByRole('dialog', { name: 'Editar Sede' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getByText(/modalidad oficial del club: siempre está habilitada/)).toBeInTheDocument();
+    locations.locations = [];
+  });
+
+  it('una sede se desactiva, se activa y se elimina, cada una con su confirmación', async () => {
+    locations.locations = [
+      { ...sedeBase, id: 3, nombre: 'Sede Norte', activo: true },
+      { ...sedeBase, id: 4, nombre: 'Sede Sur', activo: false },
+    ];
+    render(<LocationsPage />);
+    expect(screen.getByRole('button', { name: 'Activar sede Sede Sur' })).toHaveTextContent('Activar');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Desactivar sede Sede Norte' }));
+    await confirmar('Desactivar sede', 'Desactivar');
+    await waitFor(() => expect(locations.setLocationStatus).toHaveBeenCalledWith(3, false));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Activar sede Sede Sur' }));
+    await confirmar('Activar sede', 'Activar');
+    await waitFor(() => expect(locations.setLocationStatus).toHaveBeenCalledWith(4, true));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar sede Sede Norte' }));
+    await confirmar('Eliminar sede permanentemente', 'Sí, eliminar');
+    await waitFor(() => expect(locations.deleteLocation).toHaveBeenCalledWith(3));
+    // La tarjeta se va con el botón: el foco no se pierde, queda en el título de la página
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Modalidades y Sedes/ })).toHaveFocus(),
+    );
+    locations.locations = [];
+  });
+
+  it('una sede con historial no se puede eliminar y el botón dice por qué', async () => {
+    locations.locations = [
+      { ...sedeBase, id: 5, nombre: 'Sede Vieja', activo: false, usuariosVinculados: 2, entrenamientosVinculados: 1 },
+    ];
+    render(<LocationsPage />);
+    const eliminar = screen.getByRole('button', { name: 'Eliminar sede Sede Vieja' });
+
+    expect(eliminar).toHaveAttribute('aria-disabled', 'true');
+    expect(eliminar).toHaveAccessibleDescription(
+      'Tiene 2 usuario(s) y 1 entrenamiento(s) en su historial: no se puede eliminar, solo desactivar.',
+    );
+    fireEvent.click(eliminar);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(locations.deleteLocation).not.toHaveBeenCalled();
     locations.locations = [];
   });
 

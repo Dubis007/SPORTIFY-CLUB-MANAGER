@@ -42,14 +42,43 @@ public class LocationService : ILocationService
         return MapToDto(sede);
     }
 
+    public async Task<bool> SetStatusAsync(int id, bool activo)
+    {
+        var sede = await _repository.GetByIdAsync(id);
+        if (sede == null) return false;
+
+        if (!activo)
+            EnsureCanBeDeactivated(sede);
+        sede.Activo = activo;
+
+        await _repository.UpdateAsync(sede);
+        return true;
+    }
+
     public async Task<bool> DeleteAsync(int id)
     {
         var sede = await _repository.GetByIdAsync(id);
         if (sede == null) return false;
 
-        EnsureCanBeDeactivated(sede);
-        sede.Activo = false;
-        await _repository.UpdateAsync(sede);
+        if (SportifyCategoryRules.IsOfficialSede(sede.Id))
+        {
+            throw new InvalidOperationException(
+                $"'{sede.Nombre}' es una modalidad oficial del club: de ella salen las categorías, la promoción y los carnets, así que no se puede eliminar.");
+        }
+
+        // Las claves foráneas no borran en cascada: sin este aviso la base rechazaría el borrado
+        var (usuarios, entrenamientos) = await _repository.CountUsageAsync(id);
+        var vinculos = new List<string>();
+        if (usuarios > 0) vinculos.Add($"{usuarios} usuario(s)");
+        if (entrenamientos > 0) vinculos.Add($"{entrenamientos} entrenamiento(s)");
+        if (vinculos.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"No se puede eliminar la sede '{sede.Nombre}' porque tiene {string.Join(" y ", vinculos)} en su historial. " +
+                "Desactívela para conservar el historial.");
+        }
+
+        await _repository.DeleteAsync(sede);
         return true;
     }
 

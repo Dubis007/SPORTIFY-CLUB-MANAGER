@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.Locations;
 using Sportify.Application.Interfaces;
 
@@ -39,12 +40,24 @@ public class LocationsController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>Activa o desactiva una sede. ESCUELA y CLUB siempre están habilitadas.</summary>
+    [HttpPatch("{id:int}/status")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] bool activo)
+    {
+        HttpContext.Items[GlobalAuditMiddleware.ActionItemKey] = activo ? "ACTIVATE" : "DEACTIVATE";
+        if (!await _locationService.SetStatusAsync(id, activo)) return NotFound();
+        return NoContent();
+    }
+
+    /// <summary>Elimina una sede sin usuarios ni entrenamientos. ESCUELA y CLUB no se eliminan.</summary>
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
-        var success = await _locationService.DeleteAsync(id);
-        if (!success) return NotFound();
-
-        return Ok(new { message = "Sede desactivada correctamente." });
+        if (!await _locationService.DeleteAsync(id)) return NotFound();
+        return NoContent();
     }
 }
