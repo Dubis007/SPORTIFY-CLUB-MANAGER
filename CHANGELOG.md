@@ -3,6 +3,21 @@
 Todos los cambios relevantes del proyecto Sportify Club Manager se documentan en este archivo.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las entradas más recientes van arriba.
 
+## [v1.1.0] 2026-12-01 Agentes inteligentes
+
+Detalle en `docs/agentes/README.md`.
+
+### Añadido
+- **Vigilante de membresías (agente reactivo):** servicio en segundo plano que corre cada 60 min. R1 pasa a `VENCIDA` las membresías activas con fecha vencida; R2 avisa de las que vencen en ≤ 3 días; R3 avisa de los pagos pendientes con más de 5 días.
+- **Asesor de retención (agente deliberativo, ciclo ReAct):** recibe una meta, consulta la BD mediante herramientas y propone acciones (`CONTACTAR`, `EXTENDER_GRACIA_7_DIAS`, `OFRECER_CAMBIO_PLAN`) que un administrador aprueba o rechaza. Sin `ANTHROPIC_API_KEY` funciona en modo simulado con un planificador por reglas de utilidad.
+- Página **Admin → Agentes IA** con estado, eventos, traza del análisis y propuestas.
+- API `/api/agents/*` (solo ADMIN).
+- Migración `AgentesInteligentes`: tablas `AgenteEventos` y `PropuestasAgente`.
+- 12 pruebas xUnit (`backend/Sportify.Tests/Agents/`).
+
+### Configuración
+- `ANTHROPIC_API_KEY` (opcional) y `Agents__MembershipWatcher__IntervalMinutes` / `Agents__MembershipWatcher__Enabled`.
+
 ## [2026-10-19] Herramientas del ciclo de vida (construcción, test, liberación, implementación, operación)
 
 Detalle y bitácora en `docs/ciclo-vida/`.
