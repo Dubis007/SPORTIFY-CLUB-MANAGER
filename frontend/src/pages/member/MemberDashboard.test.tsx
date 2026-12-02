@@ -421,6 +421,45 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
     expect(screen.getByText('Torneo Relámpago')).toBeInTheDocument();
   });
 
+  it('cuando no hay nada que listar, cada aviso queda como texto y no dentro de una lista vacía', async () => {
+    vi.mocked(memberService.getActivities).mockResolvedValue({ upcomingTrainings: [], attendances: [], competitions: [] });
+    renderAt('actividades');
+
+    for (const aviso of [
+      'No tienes convocatorias pendientes por responder.',
+      'No estás inscrito en competencias.',
+      'No hay entrenamientos programados próximos.',
+      'No tienes registros de asistencia todavía.',
+    ]) {
+      // Un lector de pantalla anunciaría «lista, 0 elementos» antes del aviso (WCAG 1.3.1)
+      expect((await screen.findByText(aviso)).closest('ul, ol')).toBeNull();
+    }
+  });
+
+  it('con datos, las competencias inscritas, los próximos entrenamientos y las asistencias son listas', async () => {
+    vi.mocked(memberService.getActivities).mockResolvedValue({
+      upcomingTrainings: [{ titulo: 'Técnica de salida', fechaHora: '2026-12-07T08:00:00' }],
+      attendances: [{ titulo: 'Fondo aeróbico', fechaHora: '2026-11-28T08:00:00', estado: 'PRESENTE' }],
+      competitions: [
+        {
+          inscripcionId: 3,
+          competenciaId: 2,
+          nombre: 'Torneo Relámpago',
+          fechaInicio: '2026-11-16T09:00:00',
+          ubicacion: 'Sede Principal Norte',
+          estadoInscripcion: 'CONFIRMADA',
+        },
+      ],
+    });
+    renderAt('actividades');
+
+    for (const titulo of ['Torneo Relámpago', 'Técnica de salida', 'Fondo aeróbico']) {
+      const item = (await screen.findByText(titulo)).closest('li');
+      expect(item).not.toBeNull();
+      expect(item?.parentElement?.tagName).toBe('UL');
+    }
+  });
+
   it('acepta una convocatoria y confirma la inscripción', async () => {
     vi.mocked(memberService.acceptInvitation).mockResolvedValue({ id: 7, estado: 'CONFIRMADA' });
     renderAt('actividades');

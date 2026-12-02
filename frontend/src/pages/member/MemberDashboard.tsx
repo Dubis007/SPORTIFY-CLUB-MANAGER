@@ -470,13 +470,13 @@ export default function MemberDashboard() {
                   <Medal size={17} className="text-blue-400" /> Mis Competencias Inscritas
                 </h2>
               </div>
-              <ul className="divide-y divide-slate-800 flex-1 overflow-y-auto max-h-80">
-                {myCompetitions.length === 0 ? (
-                  <p className="p-6 text-center text-slate-400 text-sm">
-                    No estás inscrito en competencias.
-                  </p>
-                ) : (
-                  myCompetitions.map((c: any, i: number) => (
+              {myCompetitions.length === 0 ? (
+                <p className="p-6 text-center text-slate-400 text-sm">
+                  No estás inscrito en competencias.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-800 flex-1 overflow-y-auto max-h-80">
+                  {myCompetitions.map((c: any, i: number) => (
                     <li key={i} className="p-4 hover:bg-slate-800/40">
                       <div className="flex justify-between items-start mb-1.5">
                         <h3 className="font-bold text-slate-100 text-sm">{c.nombre}</h3>
@@ -490,9 +490,9 @@ export default function MemberDashboard() {
                         <Target size={12} className="text-emerald-400" /> {c.ubicacion}
                       </p>
                     </li>
-                  ))
-                )}
-              </ul>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden flex flex-col">
@@ -501,13 +501,13 @@ export default function MemberDashboard() {
                   <Clock size={17} className="text-emerald-400" /> Próximos Entrenamientos
                 </h2>
               </div>
-              <ul className="divide-y divide-slate-800 flex-1 overflow-y-auto max-h-80">
-                {activitiesData.upcomingTrainings?.length === 0 ? (
-                  <p className="p-6 text-center text-slate-400 text-sm">
-                    No hay entrenamientos programados próximos.
-                  </p>
-                ) : (
-                  activitiesData.upcomingTrainings?.slice(0, 5).map((t: any, i: number) => (
+              {activitiesData.upcomingTrainings?.length === 0 ? (
+                <p className="p-6 text-center text-slate-400 text-sm">
+                  No hay entrenamientos programados próximos.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-800 flex-1 overflow-y-auto max-h-80">
+                  {activitiesData.upcomingTrainings?.slice(0, 5).map((t: any, i: number) => (
                     <li key={i} className="p-4 hover:bg-slate-800/40">
                       <h3 className="font-bold text-slate-100 text-sm mb-1">{t.titulo}</h3>
                       <p className="text-xs text-slate-400 flex items-center gap-1.5">
@@ -519,9 +519,9 @@ export default function MemberDashboard() {
                         })}
                       </p>
                     </li>
-                  ))
-                )}
-              </ul>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
 
@@ -531,13 +531,13 @@ export default function MemberDashboard() {
                 <Activity size={17} className="text-blue-400" /> Historial de Asistencias
               </h2>
             </div>
-            <ul className="divide-y divide-slate-800">
-              {activitiesData.attendances?.length === 0 ? (
-                <p className="p-6 text-center text-slate-400 text-sm">
-                  No tienes registros de asistencia todavía.
-                </p>
-              ) : (
-                activitiesData.attendances?.map((a: any, i: number) => {
+            {activitiesData.attendances?.length === 0 ? (
+              <p className="p-6 text-center text-slate-400 text-sm">
+                No tienes registros de asistencia todavía.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-800">
+                {activitiesData.attendances?.map((a: any, i: number) => {
                   const badge = getAttendanceBadge(a.estado);
                   return (
                     <li
@@ -562,9 +562,9 @@ export default function MemberDashboard() {
                       </span>
                     </li>
                   );
-                })
-              )}
-            </ul>
+                })}
+              </ul>
+            )}
           </div>
         </div>
       )}
