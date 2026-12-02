@@ -73,7 +73,10 @@ public class AccessControlAuthorizationTests
 
         var result = await controller.GetByUser(userId: 99);
 
-        Assert.IsType<ForbidResult>(result);
+        var forbidden = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(forbidden.Value);
+        Assert.Equal("Acceso denegado", problem.Title);
         serviceMock.Verify(s => s.GetMembershipsByUserAsync(It.IsAny<int>()), Times.Never);
     }
 }

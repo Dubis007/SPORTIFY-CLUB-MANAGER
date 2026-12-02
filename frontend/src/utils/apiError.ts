@@ -1,10 +1,9 @@
 /**
  * Normaliza el cuerpo de error de la API para que las pantallas siempre encuentren el texto en `message`.
  *
- * El backend responde de tres formas:
- *  - `{ message }` en los controladores que devuelven BadRequest explícito.
- *  - ProblemDetails (RFC 7807) desde GlobalExceptionHandler: `{ title, status, detail }`.
- *  - ValidationProblemDetails de ASP.NET: `{ title, status, errors: { Campo: ['mensaje'] } }`.
+ * El backend responde los errores como ProblemDetails (RFC 9457): `{ title, status, detail, instance }`,
+ * y los de validación de modelo como ValidationProblemDetails: `{ title, status, errors: { Campo: ['mensaje'] } }`.
+ * Se acepta también `{ message }` por si algún servicio externo lo sigue enviando así.
  *
  * Los ViewModels leen `err.response.data.message`; sin esta normalización el motivo real
  * (cuenta bloqueada, regla de negocio incumplida, campo inválido) nunca llegaba al usuario.

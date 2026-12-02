@@ -59,6 +59,10 @@ public class XssInputValidationTests
 
         var badRequest = Assert.IsType<BadRequestObjectResult>(executingContext.Result);
         Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode ?? StatusCodes.Status400BadRequest);
+        // Mismo formato que el resto de errores de la API
+        var problem = Assert.IsType<ProblemDetails>(badRequest.Value);
+        Assert.Equal("Solicitud inválida", problem.Title);
+        Assert.Contains("Nombre", problem.Detail);
     }
 
     [Fact]

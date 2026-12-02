@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.Registrations;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -36,7 +37,7 @@ public class RegistrationsController : ControllerBase
     {
         var created = await _registrationService.CreateAsync(dto);
         if (created == null)
-            return BadRequest(new { message = "El usuario ya se encuentra inscrito en esta competencia." });
+            return this.BadRequestProblem("El usuario ya se encuentra inscrito en esta competencia.");
 
         return CreatedAtAction(nameof(GetAll), new { id = created.Id }, created);
     }
@@ -45,7 +46,7 @@ public class RegistrationsController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] SaveRegistrationDto dto)
     {
         var updated = await _registrationService.UpdateAsync(id, dto);
-        if (updated == null) return NotFound();
+        if (updated == null) return this.NotFoundProblem("Inscripción no encontrada.");
 
         return Ok(updated);
     }
@@ -54,7 +55,7 @@ public class RegistrationsController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var result = await _registrationService.DeleteAsync(id);
-        if (!result) return NotFound();
+        if (!result) return this.NotFoundProblem("Inscripción no encontrada.");
 
         return NoContent();
     }

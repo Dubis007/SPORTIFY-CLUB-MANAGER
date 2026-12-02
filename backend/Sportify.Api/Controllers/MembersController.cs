@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Sportify.Api.Extensions;
 using Sportify.Application.DTOs;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -42,7 +43,7 @@ public class MembersController : ControllerBase
         var userId = GetUserId();
         var profile = await _memberProfileService.GetProfileAsync(userId);
             
-        if (profile == null) return NotFound();
+        if (profile == null) return this.NotFoundProblem("Perfil no encontrado.");
         return Ok(profile);
     }
 
@@ -53,7 +54,7 @@ public class MembersController : ControllerBase
         var success = await _memberProfileService.ChangePasswordAsync(userId, req.CurrentPassword, req.NewPassword);
 
         if (!success)
-            return BadRequest(new { message = "La contraseña actual es incorrecta o el usuario no existe." });
+            return this.BadRequestProblem("La contraseña actual es incorrecta o el usuario no existe.");
 
         var sesion = await _authService.IssueAsync(userId);
         Response.AppendSessionTokens(sesion);

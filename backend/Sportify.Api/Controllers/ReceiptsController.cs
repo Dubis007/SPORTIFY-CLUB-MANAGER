@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -35,7 +36,7 @@ public class ReceiptsController : ControllerBase
     {
         var validation = FileUploadValidator.Validate(archivo);
         if (!validation.IsValid)
-            return BadRequest(new { message = validation.ErrorMessage });
+            return this.BadRequestProblem(validation.ErrorMessage!);
 
         var nombreArchivo = await _receiptService.SaveReceiptAsync(pagoId, archivo, GetUserIdFromToken());
         return Ok(new { message = "Comprobante subido exitosamente.", nombreArchivo });
@@ -58,7 +59,7 @@ public class ReceiptsController : ControllerBase
         {
             restrictToUserId = GetUserIdFromToken();
             if (restrictToUserId is null)
-                return Unauthorized();
+                return this.UnauthorizedProblem();
         }
 
         var (contenido, tipoMime, nombreArchivo) = await _receiptService.GetReceiptAsync(id, restrictToUserId);

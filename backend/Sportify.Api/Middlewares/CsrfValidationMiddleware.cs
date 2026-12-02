@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Middlewares;
 
@@ -31,12 +32,14 @@ public sealed class CsrfValidationMiddleware
     {
         if (RequiresToken(context) && !HasValidToken(context, jwtTokenService))
         {
+            var problem = ApiProblems.Create(
+                context,
+                StatusCodes.Status403Forbidden,
+                "La petición no trae un token de seguridad válido para esta sesión. Intenta de nuevo.");
+            // El frontend reconoce este código para pedir un token nuevo y repetir la petición una sola vez
+            problem.Extensions["code"] = InvalidTokenCode;
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new
-            {
-                code = InvalidTokenCode,
-                message = "La petición no trae un token de seguridad válido para esta sesión. Intenta de nuevo."
-            });
+            await context.Response.WriteAsJsonAsync(problem, options: (System.Text.Json.JsonSerializerOptions?)null, contentType: "application/problem+json");
             return;
         }
 

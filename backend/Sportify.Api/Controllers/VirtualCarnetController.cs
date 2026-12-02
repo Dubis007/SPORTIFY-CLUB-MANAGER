@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -41,7 +42,7 @@ public class VirtualCarnetController : ControllerBase
     {
         var (userId, role) = GetRequesterContext();
         var carnet = await _carnetService.GetCarnetByUserIdAsync(userId, userId, role);
-        if (carnet is null) return NotFound();
+        if (carnet is null) return this.NotFoundProblem("Carnet no encontrado.");
         return Ok(carnet);
     }
 
@@ -53,12 +54,12 @@ public class VirtualCarnetController : ControllerBase
         try
         {
             var carnet = await _carnetService.GetCarnetByUserIdAsync(usuarioId, requesterId, role);
-            if (carnet is null) return NotFound();
+            if (carnet is null) return this.NotFoundProblem("Carnet no encontrado.");
             return Ok(carnet);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
-            return Forbid();
+            return this.ForbiddenProblem(ex.Message);
         }
     }
 
@@ -83,9 +84,9 @@ public class VirtualCarnetController : ControllerBase
             var updated = await _carnetService.UploadCarnetPhotoAsync(usuarioId, archivo, requesterId, role);
             return Ok(updated);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
-            return Forbid();
+            return this.ForbiddenProblem(ex.Message);
         }
     }
 
@@ -101,10 +102,8 @@ public class VirtualCarnetController : ControllerBase
         var verification = await _carnetService.VerifyByQrTokenAsync(qrToken);
         Response.Headers.CacheControl = "no-store";
         if (verification is null)
-            return NotFound(new
-            {
-                message = "Este código QR no existe o se reemplazó porque cambiaron los datos del carnet. Pide ver el carnet actualizado."
-            });
+            return this.NotFoundProblem(
+                "Este código QR no existe o se reemplazó porque cambiaron los datos del carnet. Pide ver el carnet actualizado.");
 
         return Ok(verification);
     }
@@ -117,7 +116,7 @@ public class VirtualCarnetController : ControllerBase
     {
         var photo = await _carnetService.GetPhotoByQrTokenAsync(qrToken);
         if (photo is null)
-            return NotFound();
+            return this.NotFoundProblem("Foto del carnet no encontrada.");
 
         Response.Headers.Append("Cache-Control", "no-store");
         Response.Headers["Cross-Origin-Resource-Policy"] = "cross-origin";

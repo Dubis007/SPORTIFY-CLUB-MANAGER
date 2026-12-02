@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.Trainings;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Time;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -74,7 +75,7 @@ public class TrainingsController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] SaveTrainingDto dto)
     {
         var existing = await _trainingService.UpdateAsync(id, dto, GetActingCoachId());
-        if (existing == null) return NotFound();
+        if (existing == null) return this.NotFoundProblem("Entrenamiento no encontrado.");
 
         return Ok(existing);
     }
@@ -84,7 +85,7 @@ public class TrainingsController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var deleted = await _trainingService.DeleteAsync(id);
-        if (!deleted) return NotFound();
+        if (!deleted) return this.NotFoundProblem("Entrenamiento no encontrado.");
 
         return NoContent();
     }
@@ -94,7 +95,7 @@ public class TrainingsController : ControllerBase
     public async Task<IActionResult> CloseTraining(int id)
     {
         var existing = await _trainingService.CloseTrainingAsync(id);
-        if (existing == null) return NotFound();
+        if (existing == null) return this.NotFoundProblem("Entrenamiento no encontrado.");
 
         return Ok(existing);
     }
@@ -124,7 +125,7 @@ public class TrainingsController : ControllerBase
         [FromQuery] int? edad = null)
     {
         var pdfBytes = await _trainingService.GenerateAttendanceSheetPdfAsync(id, categorias, edad);
-        if (pdfBytes is null) return NotFound(new { message = "Entrenamiento no encontrado." });
+        if (pdfBytes is null) return this.NotFoundProblem("Entrenamiento no encontrado.");
 
         var suffix = string.IsNullOrWhiteSpace(categorias) ? "completa" : categorias.Replace(',', '_').ToLowerInvariant();
         return File(pdfBytes, "application/pdf", $"planilla_asistencia_{id}_{suffix}.pdf");
@@ -167,7 +168,7 @@ public class TrainingsController : ControllerBase
     public async Task<IActionResult> MarkAttendance(int id, [FromBody] MarkAttendanceDto dto)
     {
         var result = await _trainingService.MarkAttendanceAsync(id, dto.UsuarioId, dto.Estado, dto.Observaciones);
-        if (!result.IsSuccess) return BadRequest(new { message = result.ErrorMessage });
+        if (!result.IsSuccess) return this.BadRequestProblem(result.ErrorMessage!);
 
         return Ok(new { message = "Asistencia registrada correctamente." });
     }

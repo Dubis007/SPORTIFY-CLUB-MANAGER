@@ -4,6 +4,7 @@ using Sportify.Application.DTOs.Common;
 using Sportify.Application.DTOs.Evaluations;
 using Sportify.Application.Interfaces;
 using System.Security.Claims;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -49,7 +50,7 @@ public class EvaluationsController : ControllerBase
 
         var result = await _evaluationService.CreateAsync(dto, userId);
         if (!result.IsSuccess || result.Evaluation == null)
-            return BadRequest(new { message = result.ErrorMessage });
+            return this.BadRequestProblem(result.ErrorMessage!);
 
         return CreatedAtAction(nameof(GetAll), new { id = result.Evaluation.Id }, result.Evaluation);
     }
@@ -58,7 +59,7 @@ public class EvaluationsController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] SaveEvaluationDto dto)
     {
         var existing = await _evaluationService.UpdateAsync(id, dto);
-        if (existing == null) return NotFound();
+        if (existing == null) return this.NotFoundProblem("Evaluación no encontrada.");
 
         return Ok(existing);
     }
@@ -67,7 +68,7 @@ public class EvaluationsController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var deleted = await _evaluationService.DeleteAsync(id);
-        if (!deleted) return NotFound();
+        if (!deleted) return this.NotFoundProblem("Evaluación no encontrada.");
 
         return NoContent();
     }

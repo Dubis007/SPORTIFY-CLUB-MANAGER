@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.MembershipPlans;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -41,7 +42,7 @@ public class MembershipPlansController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] SaveMembershipPlanDto dto)
     {
         var result = await _planService.UpdateAsync(id, dto);
-        if (result == null) return NotFound();
+        if (result == null) return this.NotFoundProblem("Plan no encontrado.");
         return Ok(result);
     }
 
@@ -53,7 +54,7 @@ public class MembershipPlansController : ControllerBase
     public async Task<IActionResult> SetStatus(int id, [FromBody] bool activo)
     {
         HttpContext.Items[GlobalAuditMiddleware.ActionItemKey] = activo ? "ACTIVATE" : "DEACTIVATE";
-        if (!await _planService.SetStatusAsync(id, activo)) return NotFound();
+        if (!await _planService.SetStatusAsync(id, activo)) return this.NotFoundProblem("Plan no encontrado.");
         return NoContent();
     }
 
@@ -66,7 +67,7 @@ public class MembershipPlansController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
-        if (!await _planService.DeleteAsync(id)) return NotFound();
+        if (!await _planService.DeleteAsync(id)) return this.NotFoundProblem("Plan no encontrado.");
         return NoContent();
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.Memberships;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -43,7 +44,7 @@ public class MembershipsController : ControllerBase
         {
             var claimId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             if (!int.TryParse(claimId, out var currentUserId) || currentUserId != userId)
-                return Forbid();
+                return this.ForbiddenProblem("Solo puedes consultar tus propias membresías.");
         }
 
         var memberships = await _membershipService.GetMembershipsByUserAsync(userId);
@@ -61,11 +62,11 @@ public class MembershipsController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return this.BadRequestProblem(ex.Message);
         }
         catch (KeyNotFoundException ex)
         {
-            return NotFound(new { message = ex.Message });
+            return this.NotFoundProblem(ex.Message);
         }
     }
 
@@ -89,7 +90,7 @@ public class MembershipsController : ControllerBase
         var adminEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email") ?? "admin@sportify.com";
 
         var deleted = await _membershipService.HardDeleteByAdminAsync(id, adminUserId, adminEmail);
-        if (!deleted) return NotFound(new { message = "Membresía no encontrada." });
+        if (!deleted) return this.NotFoundProblem("Membresía no encontrada.");
 
         return NoContent();
     }

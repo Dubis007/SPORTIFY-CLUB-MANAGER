@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sportify.Application.Exceptions;
 using Sportify.Infrastructure.Persistence;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Middlewares;
 
@@ -59,16 +60,10 @@ public class GlobalExceptionHandler : IExceptionHandler
             _logger.LogWarning("Excepción controlada ({StatusCode}): {Message}", statusCode, exception.Message);
         }
 
-        var problemDetails = new ProblemDetails
-        {
-            Status = statusCode,
-            Title = title,
-            Detail = detail,
-            Instance = httpContext.Request.Path
-        };
+        var problemDetails = ApiProblems.Create(httpContext, statusCode, detail, title);
 
         httpContext.Response.StatusCode = statusCode;
-        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
+        await httpContext.Response.WriteAsJsonAsync(problemDetails, options: (System.Text.Json.JsonSerializerOptions?)null, contentType: "application/problem+json", cancellationToken);
 
         return true;
     }

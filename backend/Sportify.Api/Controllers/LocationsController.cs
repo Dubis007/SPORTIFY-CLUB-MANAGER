@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.Locations;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -36,7 +37,7 @@ public class LocationsController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] SaveLocationDto dto)
     {
         var result = await _locationService.UpdateAsync(id, dto);
-        if (result == null) return NotFound();
+        if (result == null) return this.NotFoundProblem("Sede no encontrada.");
         return Ok(result);
     }
 
@@ -47,7 +48,7 @@ public class LocationsController : ControllerBase
     public async Task<IActionResult> SetStatus(int id, [FromBody] bool activo)
     {
         HttpContext.Items[GlobalAuditMiddleware.ActionItemKey] = activo ? "ACTIVATE" : "DEACTIVATE";
-        if (!await _locationService.SetStatusAsync(id, activo)) return NotFound();
+        if (!await _locationService.SetStatusAsync(id, activo)) return this.NotFoundProblem("Sede no encontrada.");
         return NoContent();
     }
 
@@ -57,7 +58,7 @@ public class LocationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
-        if (!await _locationService.DeleteAsync(id)) return NotFound();
+        if (!await _locationService.DeleteAsync(id)) return this.NotFoundProblem("Sede no encontrada.");
         return NoContent();
     }
 }

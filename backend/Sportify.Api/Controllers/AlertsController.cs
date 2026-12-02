@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -26,7 +27,7 @@ public class AlertsController : ControllerBase
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (!int.TryParse(userIdStr, out var userId))
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var role = User.FindFirstValue(ClaimTypes.Role)
                 ?? User.FindFirstValue("role")

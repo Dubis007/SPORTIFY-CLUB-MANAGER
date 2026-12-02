@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.MedicalRecords;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -42,7 +43,7 @@ public class MedicalRecordsController : ControllerBase
     {
         var (userId, role) = GetRequesterContext();
         var record = await _medicalRecordService.GetByUserIdAsync(userId, userId, role);
-        if (record is null) return NotFound(new { message = "Aún no se ha registrado la ficha médica." });
+        if (record is null) return this.NotFoundProblem("Aún no se ha registrado la ficha médica.");
         return Ok(record);
     }
 
@@ -54,12 +55,12 @@ public class MedicalRecordsController : ControllerBase
         try
         {
             var record = await _medicalRecordService.GetByUserIdAsync(usuarioId, requesterId, role);
-            if (record is null) return NotFound(new { message = "El miembro no posee ficha médica registrada." });
+            if (record is null) return this.NotFoundProblem("El miembro no posee ficha médica registrada.");
             return Ok(record);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
-            return Forbid();
+            return this.ForbiddenProblem(ex.Message);
         }
     }
 
@@ -83,9 +84,9 @@ public class MedicalRecordsController : ControllerBase
             var saved = await _medicalRecordService.UpsertAsync(usuarioId, dto, requesterId, role);
             return Ok(saved);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
-            return Forbid();
+            return this.ForbiddenProblem(ex.Message);
         }
     }
 }

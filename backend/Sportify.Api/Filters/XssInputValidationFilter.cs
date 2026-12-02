@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Sportify.Application.Security;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Filters;
 
@@ -35,10 +36,10 @@ public class XssInputValidationFilter : IActionFilter
                 {
                     if (XssSanitizer.ContainsDangerousXssPayload(strVal))
                     {
-                        context.Result = new BadRequestObjectResult(new
-                        {
-                            message = $"Entrada rechazada por seguridad: el parámetro '{argName}' contiene caracteres o etiquetas potencialmente peligrosas (XSS)."
-                        });
+                        context.Result = new BadRequestObjectResult(ApiProblems.Create(
+                            context.HttpContext,
+                            StatusCodes.Status400BadRequest,
+                            $"Entrada rechazada por seguridad: el parámetro '{argName}' contiene caracteres o etiquetas potencialmente peligrosas (XSS)."));
                         return;
                     }
 
@@ -62,10 +63,10 @@ public class XssInputValidationFilter : IActionFilter
 
                 if (XssSanitizer.ContainsDangerousXssPayload(currentValue))
                 {
-                    context.Result = new BadRequestObjectResult(new
-                    {
-                        message = $"Entrada rechazada por seguridad: el campo '{prop.Name}' contiene caracteres o etiquetas potencialmente peligrosas (XSS)."
-                    });
+                    context.Result = new BadRequestObjectResult(ApiProblems.Create(
+                        context.HttpContext,
+                        StatusCodes.Status400BadRequest,
+                        $"Entrada rechazada por seguridad: el campo '{prop.Name}' contiene caracteres o etiquetas potencialmente peligrosas (XSS)."));
                     return;
                 }
 

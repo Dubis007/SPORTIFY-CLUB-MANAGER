@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using Sportify.Api.Extensions;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -35,7 +36,7 @@ public class ProfileController : ControllerBase
         var userId = GetUserId();
         var profile = await _memberProfileService.GetProfileAsync(userId);
 
-        if (profile == null) return NotFound();
+        if (profile == null) return this.NotFoundProblem("Perfil no encontrado.");
         return Ok(profile);
     }
 
@@ -44,7 +45,7 @@ public class ProfileController : ControllerBase
     {
         var userId = GetUserId();
         var updated = await _memberProfileService.UpdateBirthDateAsync(userId, req.FechaNacimiento);
-        if (!updated) return NotFound();
+        if (!updated) return this.NotFoundProblem("Perfil no encontrado.");
         return Ok(new { message = "Fecha de nacimiento actualizada." });
     }
 
@@ -54,7 +55,7 @@ public class ProfileController : ControllerBase
     {
         var userId = GetUserId();
         var updated = await _memberProfileService.UpdateThemePreferenceAsync(userId, req.PreferenciaTema);
-        if (!updated) return NotFound();
+        if (!updated) return this.NotFoundProblem("Perfil no encontrado.");
         // Se responde el valor guardado: antes se devolvía el texto recibido, con espacios y todo
         return Ok(new
         {
@@ -68,7 +69,7 @@ public class ProfileController : ControllerBase
     {
         var userId = GetUserId();
         var updated = await _memberProfileService.UpdateDocumentAsync(userId, req.TipoDocumento, req.NumeroDocumento);
-        if (!updated) return NotFound();
+        if (!updated) return this.NotFoundProblem("Perfil no encontrado.");
         return Ok(new { message = "Documento de identidad actualizado exitosamente." });
     }
 
@@ -80,7 +81,7 @@ public class ProfileController : ControllerBase
         var success = await _memberProfileService.ChangePasswordAsync(userId, req.CurrentPassword, req.NewPassword);
 
         if (!success)
-            return BadRequest(new { message = "La contraseña actual es incorrecta o el usuario no existe." });
+            return this.BadRequestProblem("La contraseña actual es incorrecta o el usuario no existe.");
 
         var sesion = await _authService.IssueAsync(userId);
         Response.AppendSessionTokens(sesion);

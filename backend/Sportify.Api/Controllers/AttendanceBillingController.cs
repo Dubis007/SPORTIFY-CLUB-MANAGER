@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.Payments;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Time;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -51,7 +52,7 @@ public class AttendanceBillingController : ControllerBase
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (!int.TryParse(userIdStr, out var userId))
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var settled = await _service.SettleMonthlyBillingAsync(userId, dto);
         return Ok(settled);

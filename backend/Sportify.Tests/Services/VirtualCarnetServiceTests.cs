@@ -184,7 +184,8 @@ public class VirtualCarnetServiceTests
 
         var result = Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundObjectResult>(await controller.VerifyQr("anterior"));
 
-        Assert.Contains("se reemplazó", result.Value!.ToString());
+        var problem = Assert.IsType<Microsoft.AspNetCore.Mvc.ProblemDetails>(result.Value);
+        Assert.Contains("se reemplazó", problem.Detail);
         Assert.Equal("no-store", controller.Response.Headers.CacheControl.ToString());
     }
 

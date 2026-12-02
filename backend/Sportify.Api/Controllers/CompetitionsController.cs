@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.Competitions;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -38,7 +39,7 @@ public class CompetitionsController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] SaveCompetitionDto dto)
     {
         var updated = await _competitionService.UpdateAsync(id, dto);
-        if (updated == null) return NotFound();
+        if (updated == null) return this.NotFoundProblem("Competencia no encontrada.");
 
         return Ok(updated);
     }
@@ -48,7 +49,7 @@ public class CompetitionsController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var result = await _competitionService.DeleteAsync(id);
-        if (!result) return NotFound();
+        if (!result) return this.NotFoundProblem("Competencia no encontrada.");
 
         return NoContent();
     }

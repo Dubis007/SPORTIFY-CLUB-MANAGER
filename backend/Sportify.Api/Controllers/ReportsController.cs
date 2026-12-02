@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Time;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -42,13 +43,13 @@ public class ReportsController : ControllerBase
         {
             var claimVal = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!int.TryParse(claimVal, out var currentUserId))
-                return Forbid();
+                return this.ForbiddenProblem();
             restrictToUserId = currentUserId;
         }
 
         var pdfBytes = await _reportService.GeneratePaymentVoucherPdfAsync(id, restrictToUserId);
         if (pdfBytes == null)
-            return NotFound(new { message = "No se encontró el pago solicitado para emitir la colilla PDF." });
+            return this.NotFoundProblem("No se encontró el pago solicitado para emitir la colilla PDF.");
 
         var fileName = $"colilla_pago_{id}_{ColombiaClock.Now:yyyyMMdd}.pdf";
         return File(pdfBytes, "application/pdf", fileName);

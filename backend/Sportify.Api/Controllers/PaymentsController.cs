@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Sportify.Application.DTOs.Common;
 using Sportify.Application.DTOs.Payments;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -86,7 +87,7 @@ public class PaymentsController : ControllerBase
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                        ?? User.FindFirst("sub")?.Value;
         if (!int.TryParse(userIdClaim, out var userId))
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var payment = await _paymentService.CreateAsync(userId, dto);
         return CreatedAtAction(nameof(GetAll), payment);
@@ -99,7 +100,7 @@ public class PaymentsController : ControllerBase
         var aprobadorIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                             ?? User.FindFirst("sub")?.Value;
         if (!int.TryParse(aprobadorIdClaim, out var aprobadorId))
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var pago = await _paymentService.ManualRegisterAsync(aprobadorId, dto);
         return Ok(pago);
@@ -112,7 +113,7 @@ public class PaymentsController : ControllerBase
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                        ?? User.FindFirst("sub")?.Value;
         if (!int.TryParse(userIdClaim, out var currentUserId))
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
         if (!isStaff)
@@ -139,7 +140,7 @@ public class PaymentsController : ControllerBase
         var aprobadorIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                             ?? User.FindFirst("sub")?.Value;
         if (!int.TryParse(aprobadorIdClaim, out var aprobadorId))
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var payment = await _paymentService.ApproveAsync(id, aprobadorId);
         return Ok(payment);
@@ -154,7 +155,7 @@ public class PaymentsController : ControllerBase
         var aprobadorIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                             ?? User.FindFirst("sub")?.Value;
         if (!int.TryParse(aprobadorIdClaim, out var aprobadorId))
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var payment = await _paymentService.RejectAsync(id, aprobadorId, dto);
         return Ok(payment);

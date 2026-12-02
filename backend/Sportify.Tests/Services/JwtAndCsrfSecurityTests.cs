@@ -204,6 +204,12 @@ public class JwtAndCsrfSecurityTests
         context.Response.Body.Position = 0;
         using var body = await System.Text.Json.JsonDocument.ParseAsync(context.Response.Body);
         Assert.Equal(CsrfValidationMiddleware.InvalidTokenCode, body.RootElement.GetProperty("code").GetString());
+        // Es un ProblemDetails como los demás errores de la API, con el código como extensión
+        Assert.StartsWith("application/problem+json", context.Response.ContentType);
+        Assert.Equal(403, body.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal("Acceso denegado", body.RootElement.GetProperty("title").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(body.RootElement.GetProperty("detail").GetString()));
+        Assert.Equal("/api/payments/manual", body.RootElement.GetProperty("instance").GetString());
     }
 
     [Theory]

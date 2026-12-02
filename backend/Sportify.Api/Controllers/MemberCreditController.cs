@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sportify.Application.DTOs.Payments;
 using Sportify.Application.Exceptions;
 using Sportify.Application.Interfaces;
+using Sportify.Api.Errors;
 
 namespace Sportify.Api.Controllers;
 
@@ -26,7 +27,7 @@ public class MemberCreditController : ControllerBase
     public async Task<IActionResult> Get(int usuarioId)
     {
         if (CurrentUserId is not int currentUserId)
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
         if (!isStaff && usuarioId != currentUserId)
@@ -42,7 +43,7 @@ public class MemberCreditController : ControllerBase
     public async Task<IActionResult> Apply(int usuarioId)
     {
         if (CurrentUserId is not int currentUserId)
-            return Unauthorized();
+            return this.UnauthorizedProblem();
 
         return Ok(await _creditService.ApplyAsync(usuarioId, currentUserId));
     }
