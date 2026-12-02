@@ -16,13 +16,16 @@ interface SessionExpiryDialogProps {
 
 const LAST_MINUTE = 60_000;
 
+/** Cierra la oración en la hora. Si la hora ya acaba en «a. m.» o «p. m.», ese punto también la cierra: no va otro. */
+const endSentence = (hora: string) => (hora.endsWith('.') ? hora : `${hora}.`);
+
 const REASON_TEXT: Record<SessionWarningReason, (hora: string) => string> = {
   idle: (hora) =>
     `No has usado el sistema en los últimos minutos. Para proteger tu cuenta, la sesión se cerrará a las ${hora} y se perderá lo que no hayas guardado.`,
   limit: (hora) =>
-    `Tu sesión llegó a su tiempo máximo y se cerrará a las ${hora}. Guarda lo que estés haciendo y vuelve a iniciar sesión.`,
+    `Tu sesión llegó a su tiempo máximo y se cerrará a las ${endSentence(hora)} Guarda lo que estés haciendo y vuelve a iniciar sesión.`,
   error: (hora) =>
-    `No fue posible renovar tu sesión y se cerrará a las ${hora}. Revisa tu conexión y elige seguir conectado.`,
+    `No fue posible renovar tu sesión y se cerrará a las ${endSentence(hora)} Revisa tu conexión y elige seguir conectado.`,
 };
 
 const hourFormat = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' });

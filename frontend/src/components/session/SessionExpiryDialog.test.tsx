@@ -144,6 +144,16 @@ describe('SessionExpiryDialog — la sesión está por terminar', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/No fue posible renovar tu sesión.*Revisa tu conexión/);
   });
 
+  it('si la hora acaba en «a. m.» o «p. m.», ese punto cierra la oración y no queda doble', () => {
+    for (const reason of ['idle', 'limit', 'error'] as const) {
+      const { unmount } = render(element(warn(reason)));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveAccessibleDescription(/a las \d{1,2}:\d{2}\s[ap]\.\sm\.\s\S/);
+      expect(dialog).not.toHaveAccessibleDescription(/\.\./);
+      unmount();
+    }
+  });
+
   it('también deja cerrar la sesión', async () => {
     render(element(warn('idle')));
     await click('Cerrar sesión');
