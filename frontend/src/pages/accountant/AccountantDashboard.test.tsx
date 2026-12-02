@@ -40,7 +40,9 @@ vi.mock('../../services/api/microserviceClient', () => ({
 }));
 vi.mock('../../components/payments/AttendanceBillingPanel', () => ({ default: () => <p>Panel de liquidación</p> }));
 vi.mock('../../components/payments/OverduePortfolioPanel', () => ({ default: () => <p>Panel de cartera en mora</p> }));
-vi.mock('../admin/MembershipsPage', () => ({ default: () => null }));
+vi.mock('../admin/MembershipsPage', () => ({
+  default: ({ embedded }: { embedded?: boolean }) => <p>{embedded ? 'Membresías dentro del panel' : 'Membresías como página propia'}</p>,
+}));
 vi.mock('../../components/carnet/VirtualCarnetCard', () => ({ default: () => null }));
 
 const renderAt = (url: string) =>
@@ -225,5 +227,15 @@ describe('AccountantDashboard · accesos a liquidación y cartera en mora', () =
 
     expect(screen.getByRole('button', { name: 'Liquidación por Asistencias' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('button', { name: 'Cartera en Mora' })).not.toHaveAttribute('aria-current');
+  });
+});
+
+describe('AccountantDashboard · pestaña de membresías', () => {
+  it('muestra las membresías bajo el único h1 del panel', () => {
+    renderAt('/accountant/dashboard?tab=membresias');
+
+    expect(screen.getByText('Membresías dentro del panel')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Panel de Contaduría');
   });
 });

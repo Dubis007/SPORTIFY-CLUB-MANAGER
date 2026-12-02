@@ -93,7 +93,13 @@ function MembershipStatusForm({ membership, saving, error, onSubmit }: Membershi
   );
 }
 
-export default function MembershipsPage() {
+interface MembershipsPageProps {
+  /** Dentro de otro panel que ya tiene su h1 (el del contador), el título pasa a h2. */
+  embedded?: boolean;
+}
+
+export default function MembershipsPage({ embedded = false }: MembershipsPageProps = {}) {
+  const Heading = embedded ? 'h2' : 'h1';
   const captionId = useId();
   const { user: sessionUser } = useAuth();
   const isAdmin = !sessionUser || sessionUser.rol === UserRole.ADMIN;
@@ -242,9 +248,9 @@ export default function MembershipsPage() {
           <span className="text-[11px] font-bold uppercase tracking-widest text-blue-400">
             Suscripciones del Club
           </span>
-          <h1 className="text-2xl font-bold text-slate-100 mt-0.5 flex items-center gap-2">
+          <Heading className="text-2xl font-bold text-slate-100 mt-0.5 flex items-center gap-2">
             <CreditCard size={22} className="text-blue-400" /> Gestión de Membresías
-          </h1>
+          </Heading>
           <p className="text-slate-400 text-xs mt-1">
             Asigna planes activos y controla la vigencia de suscripciones de los deportistas.
           </p>

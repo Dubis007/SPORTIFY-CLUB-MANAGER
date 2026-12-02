@@ -658,7 +658,7 @@ export default function AccountantDashboard() {
       {/* VISTA 3: GESTIÓN DE MEMBRESÍAS */}
       {activeTab === 'membresias' && (
         <div>
-          <MembershipsPage />
+          <MembershipsPage embedded />
         </div>
       )}
 

@@ -180,3 +180,25 @@ describe('MembershipsPage: estado de la membresía', () => {
     expect(screen.getByLabelText('Deportista')).toBeInTheDocument();
   });
 });
+
+describe('MembershipsPage: título', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(membershipService.getAllMemberships).mockResolvedValue([]);
+    vi.mocked(membershipService.getPlans).mockResolvedValue([]);
+    vi.mocked(userService.getAllUsers).mockResolvedValue([]);
+  });
+
+  it('como página propia del administrador, su título es el h1', async () => {
+    render(<MembershipsPage />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Gestión de Membresías/ })).toBeInTheDocument();
+  });
+
+  it('dentro del panel del contador no agrega otro h1: su título es un h2', async () => {
+    render(<MembershipsPage embedded />);
+
+    expect(await screen.findByRole('heading', { level: 2, name: /Gestión de Membresías/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+});
