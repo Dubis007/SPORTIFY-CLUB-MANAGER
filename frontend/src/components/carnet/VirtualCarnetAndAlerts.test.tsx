@@ -86,7 +86,7 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
     expect(qr.data[4].slice(4, 11).every(Boolean)).toBe(true);
   });
 
-  it('muestra la página pública de verificación QR sin sesión con estado ACTIVO y elegibilidad comercial', async () => {
+  it('muestra la página pública de verificación QR sin sesión, en su región principal, con estado ACTIVO y elegibilidad comercial', async () => {
     vi.mocked(carnetService.verifyPublicQr).mockResolvedValue({
       nombreCompleto: 'Mario Patinador',
       rol: 'MIEMBRO',
@@ -111,6 +111,9 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
     expect(
       screen.getByText(/Apto para convenios, descuentos comerciales e ingreso deportivo/i)
     ).toBeInTheDocument();
+    const principal = screen.getByRole('main');
+    expect(principal).toContainElement(screen.getByRole('heading', { level: 1, name: 'SPORTIFY CLUB MANAGER' }));
+    expect(principal).toContainElement(screen.getByText('ESTADO: ACTIVO'));
   });
 
   it('muestra el contador y detalle del Panel Unificado de Alertas In-App (vencimientos, mora y cumpleaños)', async () => {

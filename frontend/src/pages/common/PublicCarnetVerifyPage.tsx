@@ -54,7 +54,7 @@ export default function PublicCarnetVerifyPage() {
       : null;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
         <div className="flex items-center justify-between border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -148,6 +148,6 @@ export default function PublicCarnetVerifyPage() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

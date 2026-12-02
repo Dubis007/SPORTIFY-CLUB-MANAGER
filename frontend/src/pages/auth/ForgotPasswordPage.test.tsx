@@ -16,6 +16,12 @@ describe('ForgotPasswordPage', () => {
     render(<ForgotPasswordPage />, { wrapper: MemoryRouter });
   });
 
+  it('el contenido está en la región principal de la página', () => {
+    const principal = screen.getByRole('main');
+    expect(principal).toContainElement(screen.getByRole('heading', { level: 1, name: 'Recuperación de Credenciales' }));
+    expect(principal).toContainElement(correo());
+  });
+
   it('el motivo queda enlazado al correo solo mientras es inválido', async () => {
     expect(correo()).not.toHaveAttribute('aria-describedby');
 

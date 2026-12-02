@@ -34,6 +34,15 @@ describe('LoginPage', () => {
     expect(logo).toHaveAttribute('height', '28');
   });
 
+  it('el contenido está en la región principal, para que el lector de pantalla salte directo a él', () => {
+    renderLogin();
+
+    const principal = screen.getByRole('main');
+    expect(principal).toContainElement(screen.getByRole('heading', { level: 1, name: 'SPORTIFY CLUB MANAGER' }));
+    expect(principal).toContainElement(screen.getByLabelText('Correo Institucional'));
+    expect(principal).toContainElement(screen.getByRole('button', { name: /Iniciar Sesión/i }));
+  });
+
   it('dice por qué se cerró la sesión', () => {
     sessionStorage.setItem('session_notice', 'Tu sesión expiró. Inicia sesión de nuevo.');
     renderLogin();

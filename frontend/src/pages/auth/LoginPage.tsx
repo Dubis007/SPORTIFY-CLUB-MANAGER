@@ -29,7 +29,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+    <main className="min-h-screen flex items-center justify-center bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
       {/* Iluminación ambiental Glassmorphism flotante */}
       <div className="pointer-events-none absolute -top-36 left-1/2 -translate-x-1/2 w-[720px] h-[380px] bg-blue-600/20 blur-[140px] rounded-full" />
       <div className="pointer-events-none absolute -bottom-32 right-1/4 w-[420px] h-[260px] bg-emerald-500/10 blur-[120px] rounded-full" />
@@ -164,6 +164,6 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
