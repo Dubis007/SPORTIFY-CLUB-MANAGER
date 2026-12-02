@@ -100,7 +100,21 @@ Si `estado != 'ACTIVA'`, rechazar inscripción.
   hasta lo que falte de ella. No es un ingreso nuevo: no crea otro pago.
 - El saldo es la suma de los movimientos de `movimientos_saldo_favor`: lo generado menos lo aplicado.
 
-La regla está en `Sportify.Domain/Rules/MembershipDebtRules.cs` y `Sportify.Application/Services/MemberCreditService.cs`.
+**Montos:**
+- Las cuotas, los abonos y el saldo a favor van en pesos enteros. El valor de una cuota (la liquidación de su mes o el
+  precio del plan) se redondea al peso, mitad hacia arriba: la liquidación de media mensualidad (`MITAD`) de un plan de
+  $50.001 da $25.000,50 y la cuota queda en $25.001.
+- Un pago va de $1.000 a $999.999.999 COP y sin centavos; con centavos la API responde 400. El de una competencia con
+  costo debe ser igual a ese costo, que puede llevar centavos.
+- El precio de un plan va de $1.000 a $999.999.999 COP, y el costo de una competencia, hasta el mismo tope. El
+  formulario de competencias exige al menos $1.000, pero la API todavía acepta valores menores (pregunta abierta,
+  Sección L.6 del plan).
+- La API lee los montos con punto para los centavos y sin separador de miles, también los que llegan en un formulario,
+  como el del comprobante; otro formato responde 400 con el motivo.
+
+La regla está en `Sportify.Domain/Rules/MembershipDebtRules.cs` y
+`Sportify.Application/Services/MemberCreditService.cs`; los topes de los montos, en
+`Sportify.Application/DTOs/MoneyLimits.cs`, y su formato, en `Sportify.Api/ModelBinding/InvariantDecimalModelBinder.cs`.
 
 ---
 
@@ -133,7 +147,13 @@ await _context.SaveChangesAsync();
 - `membresias` → campo `estado`
 - `competencias` → campo `activo`
 - `entrenamientos` → campo `activo`
-- `planes_membresia` → campo `activo`
+- `planes_membresia` → campo `activo`; un plan que ninguna membresía usa también se puede eliminar (RN-13)
+- `sedes` → campo `activo`; una sede sin historial también se puede eliminar (RN-12)
+
+**Excepciones pedidas el 1 de diciembre de 2026:** las sedes (RN-12) y los planes (RN-13) se desactivan como las demás
+entidades, pero además se pueden eliminar de la base cuando no tienen historial, para que la página no se llene de los
+que ya no se usan. Con historial solo se desactivan. ESCUELA y CLUB siempre quedan habilitadas y siempre queda al menos
+un plan activo.
 
 ---
 
