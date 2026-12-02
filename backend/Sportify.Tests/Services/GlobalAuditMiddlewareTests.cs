@@ -75,6 +75,25 @@ public class GlobalAuditMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_UsaDetallePersonalizadoCuandoElControladorLoDejaEnItems()
+    {
+        var (audit, saved) = BuildAudit();
+        var middleware = new GlobalAuditMiddleware(ctx =>
+        {
+            ctx.Items[GlobalAuditMiddleware.ActionItemKey] = "DEACTIVATE";
+            ctx.Items[GlobalAuditMiddleware.DetailItemKey] = "Desactivación de sede ESCUELA (#1): 3 deportista(s) trasladado(s) a CLUB (#2).";
+            ctx.Response.StatusCode = StatusCodes.Status200OK;
+            return Task.CompletedTask;
+        }, NullLogger<GlobalAuditMiddleware>.Instance);
+
+        await middleware.InvokeAsync(BuildContext("PATCH", "/api/locations/1/status"), audit.Object);
+
+        var log = Assert.Single(saved);
+        Assert.Equal("DEACTIVATE", log.Accion);
+        Assert.Contains("3 deportista(s) trasladado(s)", log.Detalle);
+    }
+
+    [Fact]
     public async Task InvokeAsync_LoginExitoso_GuardaQuienInicioSesion()
     {
         var (audit, saved) = BuildAudit();

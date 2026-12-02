@@ -1,9 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Moq;
+using Sportify.Api.Controllers;
+using Sportify.Api.Middlewares;
 using Sportify.Application.DTOs.Locations;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Rules;
 using Sportify.Infrastructure.Security;
 
 namespace Sportify.Tests.Services;
@@ -131,7 +136,7 @@ public class LocationServiceTests
         var service = new LocationService(mockRepo.Object);
 
         Assert.False(await service.DeleteAsync(99));
-        Assert.False(await service.SetStatusAsync(99, false));
+        Assert.Null(await service.SetStatusAsync(99, false));
         mockRepo.Verify(r => r.DeleteAsync(It.IsAny<Sede>()), Times.Never);
         mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Sede>()), Times.Never);
     }
@@ -146,39 +151,159 @@ public class LocationServiceTests
         mockRepo.Setup(r => r.GetByIdAsync(3)).ReturnsAsync(sede);
         var service = new LocationService(mockRepo.Object);
 
-        Assert.True(await service.SetStatusAsync(3, nuevo));
+        var result = await service.SetStatusAsync(3, nuevo);
 
+        Assert.NotNull(result);
+        Assert.Equal(nuevo, result!.Activo);
+        Assert.Equal(0, result.DeportistasTrasladados);
         Assert.Equal(nuevo, sede.Activo);
         Assert.Equal("Sede Sur", sede.Nombre);
         mockRepo.Verify(r => r.UpdateAsync(sede), Times.Once);
     }
 
     [Theory]
-    [InlineData(1, "ESCUELA")]
-    [InlineData(2, "CLUB")]
-    public async Task LasModalidadesOficiales_NoSeDesactivanNiSeEliminan(int id, string nombre)
+    [InlineData(1, "ESCUELA", 2, "CLUB")]
+    [InlineData(2, "CLUB", 1, "ESCUELA")]
+    public async Task LasModalidadesOficiales_NuncaSeEliminanPeroSeDesactivanTrasladandoALaOtra(
+        int origenId,
+        string origenNombre,
+        int destinoId,
+        string destinoNombre)
     {
-        var sede = new Sede { Id = id, Nombre = nombre, Activo = true };
+        var origen = new Sede { Id = origenId, Nombre = origenNombre, Activo = true };
+        var destino = new Sede { Id = destinoId, Nombre = destinoNombre, Activo = true };
         var mockRepo = new Mock<ILocationRepository>();
-        mockRepo.Setup(r => r.GetByIdAsync(id)).ReturnsAsync(sede);
-        mockRepo.Setup(r => r.CountUsageAsync(id)).ReturnsAsync((0, 0));
+        mockRepo.Setup(r => r.GetByIdAsync(origenId)).ReturnsAsync(origen);
+        mockRepo.Setup(r => r.GetByIdAsync(destinoId)).ReturnsAsync(destino);
+        mockRepo.Setup(r => r.CountUsageAsync(origenId)).ReturnsAsync((0, 0));
+        mockRepo.Setup(r => r.DeactivateAndTransferAthletesAsync(origen, destino))
+            .Callback<Sede, Sede>((o, _) => o.Activo = false)
+            .ReturnsAsync(6);
+
+        var service = new LocationService(mockRepo.Object);
+
+        var borrado = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(origenId));
+        Assert.Contains("no se puede eliminar", borrado.Message);
+        mockRepo.Verify(r => r.DeleteAsync(It.IsAny<Sede>()), Times.Never);
+
+        var resultado = await service.SetStatusAsync(origenId, false);
+
+        Assert.NotNull(resultado);
+        Assert.False(resultado!.Activo);
+        Assert.Equal(6, resultado.DeportistasTrasladados);
+        Assert.Equal(destinoId, resultado.SedeDestinoId);
+        Assert.Equal(destinoNombre, resultado.SedeDestinoNombre);
+        mockRepo.Verify(r => r.DeactivateAndTransferAthletesAsync(origen, destino), Times.Once);
+        Assert.True(new LocationDto { Id = origenId }.EsModalidadOficial);
+        Assert.False(new LocationDto { Id = 3 }.EsModalidadOficial);
+    }
+
+    [Theory]
+    [InlineData(1, "ESCUELA", 2, "CLUB")]
+    [InlineData(2, "CLUB", 1, "ESCUELA")]
+    public async Task SetStatusAsync_NoPermiteDesactivarAmbasSedesOficiales(
+        int origenId,
+        string origenNombre,
+        int destinoId,
+        string destinoNombre)
+    {
+        var origen = new Sede { Id = origenId, Nombre = origenNombre, Activo = true };
+        var destinoInactivo = new Sede { Id = destinoId, Nombre = destinoNombre, Activo = false };
+        var mockRepo = new Mock<ILocationRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(origenId)).ReturnsAsync(origen);
+        mockRepo.Setup(r => r.GetByIdAsync(destinoId)).ReturnsAsync(destinoInactivo);
         var service = new LocationService(mockRepo.Object);
         var dto = SedeValida();
         dto.Activo = false;
 
-        var borrado = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(id));
-        Assert.Contains("no se puede eliminar", borrado.Message);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SetStatusAsync(id, false));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(id, dto));
-        Assert.True(sede.Activo);
-        Assert.Equal(nombre, sede.Nombre);
-        mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Sede>()), Times.Never);
-        mockRepo.Verify(r => r.DeleteAsync(It.IsAny<Sede>()), Times.Never);
+        var exPatch = await Assert.ThrowsAsync<InvalidOperationException>(() => service.SetStatusAsync(origenId, false));
+        Assert.Contains("Siempre debe permanecer activa al menos una sede oficial", exPatch.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateAsync(origenId, dto));
+        Assert.True(origen.Activo);
+        mockRepo.Verify(r => r.DeactivateAndTransferAthletesAsync(It.IsAny<Sede>(), It.IsAny<Sede>()), Times.Never);
+    }
 
-        Assert.True(await service.SetStatusAsync(id, true));
-        dto.Activo = true;
-        var actualizada = await service.UpdateAsync(id, dto);
-        Assert.True(actualizada!.EsModalidadOficial);
-        Assert.False(new LocationDto { Id = 3 }.EsModalidadOficial);
+    [Fact]
+    public async Task SetStatusAsync_ReactivarSedeOficial_NoDevuelveDeportistasAutomaticamente()
+    {
+        var escuela = new Sede { Id = 1, Nombre = "ESCUELA", Activo = false };
+        var mockRepo = new Mock<ILocationRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(escuela);
+        var service = new LocationService(mockRepo.Object);
+
+        var resultado = await service.SetStatusAsync(1, true);
+
+        Assert.NotNull(resultado);
+        Assert.True(resultado!.Activo);
+        Assert.Equal(0, resultado.DeportistasTrasladados);
+        Assert.Null(resultado.SedeDestinoId);
+        Assert.True(escuela.Activo);
+        mockRepo.Verify(r => r.UpdateAsync(escuela), Times.Once);
+        mockRepo.Verify(r => r.DeactivateAndTransferAthletesAsync(It.IsAny<Sede>(), It.IsAny<Sede>()), Times.Never);
+    }
+
+    [Fact]
+    public void TransferAthleteToSede_RecalculaModalidadYCategoriaParaActivosEInactivos()
+    {
+        var hoy = new DateTime(2026, 12, 2, 10, 0, 0);
+        var sedeClub = new Sede { Id = 2, Nombre = "CLUB", Activo = true };
+        var sedeEscuela = new Sede { Id = 1, Nombre = "ESCUELA", Activo = true };
+
+        var activoEscuela = new Usuario
+        {
+            Id = 10,
+            Activo = true,
+            SedeId = 1,
+            Categoria = "AVANZADO",
+            CategoriaAsignadaManualmente = true,
+            FechaNacimiento = new DateTime(2014, 5, 10) // 12 años -> TRANSICION en CLUB
+        };
+        var inactivoClub = new Usuario
+        {
+            Id = 11,
+            Activo = false,
+            SedeId = 2,
+            Categoria = "JUVENIL",
+            CategoriaAsignadaManualmente = true,
+            FechaNacimiento = new DateTime(2010, 3, 1)
+        };
+
+        SportifyCategoryRules.TransferAthleteToSede(activoEscuela, sedeClub, hoy);
+        SportifyCategoryRules.TransferAthleteToSede(inactivoClub, sedeEscuela, hoy);
+
+        Assert.Equal(2, activoEscuela.SedeId);
+        Assert.Equal("TRANSICION", activoEscuela.Categoria);
+        Assert.False(activoEscuela.CategoriaAsignadaManualmente);
+
+        Assert.Equal(1, inactivoClub.SedeId);
+        Assert.Equal("PRINCIPIANTE", inactivoClub.Categoria);
+        Assert.False(inactivoClub.CategoriaAsignadaManualmente);
+    }
+
+    [Fact]
+    public async Task LocationsController_SetStatus_DevuelveConteoYRegistraDetalleEnBitacora()
+    {
+        var mockService = new Mock<ILocationService>();
+        mockService.Setup(s => s.SetStatusAsync(1, false)).ReturnsAsync(new LocationStatusResultDto
+        {
+            Id = 1,
+            Nombre = "ESCUELA",
+            Activo = false,
+            DeportistasTrasladados = 4,
+            SedeDestinoId = 2,
+            SedeDestinoNombre = "CLUB"
+        });
+        var httpContext = new DefaultHttpContext();
+        var controller = new LocationsController(mockService.Object)
+        {
+            ControllerContext = new ControllerContext { HttpContext = httpContext }
+        };
+
+        var actionResult = Assert.IsType<OkObjectResult>(await controller.SetStatus(1, false));
+        var payload = Assert.IsType<LocationStatusResultDto>(actionResult.Value);
+
+        Assert.Equal(4, payload.DeportistasTrasladados);
+        Assert.Equal("DEACTIVATE", httpContext.Items[GlobalAuditMiddleware.ActionItemKey]);
+        Assert.Contains("4 deportista(s) trasladado(s) a CLUB", httpContext.Items[GlobalAuditMiddleware.DetailItemKey]?.ToString());
     }
 }

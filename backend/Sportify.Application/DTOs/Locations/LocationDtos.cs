@@ -13,12 +13,29 @@ public class LocationDto
     public bool Activo { get; set; }
     public DateTime CreadoEn { get; set; }
     public int UsuariosActivos { get; set; }
+    /// <summary>Total de deportistas (rol MIEMBRO, activos e inactivos) asignados a la sede: los que se trasladarían al desactivar una sede oficial.</summary>
+    public int DeportistasVinculados { get; set; }
     public int Empleados { get; set; }
     /// <summary>Usuarios de cualquier rol o estado con la sede asignada: mientras haya alguno no se puede eliminar.</summary>
     public int UsuariosVinculados { get; set; }
     /// <summary>Entrenamientos de la sede, incluidos los borrados, que la base sigue guardando.</summary>
     public int EntrenamientosVinculados { get; set; }
     public bool EsModalidadOficial => SportifyCategoryRules.IsOfficialSede(Id);
+    /// <summary>Cantidad de deportistas trasladados si la actualización desactivó una sede oficial.</summary>
+    public int? DeportistasTrasladados { get; set; }
+    public int? SedeDestinoId { get; set; }
+    public string? SedeDestinoNombre { get; set; }
+}
+
+/// <summary>Resultado de activar o desactivar una sede, incluyendo el conteo de deportistas trasladados si era oficial.</summary>
+public class LocationStatusResultDto
+{
+    public int Id { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public bool Activo { get; set; }
+    public int DeportistasTrasladados { get; set; }
+    public int? SedeDestinoId { get; set; }
+    public string? SedeDestinoNombre { get; set; }
 }
 
 public class SaveLocationDto

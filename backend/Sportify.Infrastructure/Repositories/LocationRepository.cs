@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Sportify.Application.DTOs.Locations;
 using Sportify.Application.Interfaces;
 using Sportify.Domain.Entities;
+using Sportify.Domain.Rules;
+using Sportify.Domain.Time;
 using Sportify.Infrastructure.Persistence;
 
 namespace Sportify.Infrastructure.Repositories;
@@ -38,6 +40,11 @@ public class LocationRepository : ILocationRepository
             .GroupBy(u => u.SedeId)
             .Select(g => new { SedeId = g.Key, Total = g.Count() })
             .ToDictionaryAsync(x => x.SedeId!.Value, x => x.Total);
+        var deportistas = await _context.Usuarios.IgnoreQueryFilters()
+            .Where(u => u.SedeId != null && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
+            .GroupBy(u => u.SedeId)
+            .Select(g => new { SedeId = g.Key, Total = g.Count() })
+            .ToDictionaryAsync(x => x.SedeId!.Value, x => x.Total);
         var entrenamientos = await _context.Entrenamientos.IgnoreQueryFilters()
             .GroupBy(e => e.SedeId)
             .Select(g => new { SedeId = g.Key, Total = g.Count() })
@@ -46,6 +53,7 @@ public class LocationRepository : ILocationRepository
         foreach (var sede in sedes)
         {
             sede.UsuariosVinculados = usuarios.GetValueOrDefault(sede.Id);
+            sede.DeportistasVinculados = deportistas.GetValueOrDefault(sede.Id);
             sede.EntrenamientosVinculados = entrenamientos.GetValueOrDefault(sede.Id);
         }
 
@@ -68,6 +76,38 @@ public class LocationRepository : ILocationRepository
     {
         _context.Sedes.Update(sede);
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<int> DeactivateAndTransferAthletesAsync(Sede origen, Sede destino)
+    {
+        await using var tx = await _context.Database.BeginTransactionAsync();
+
+        var destinoActual = await _context.Sedes.FirstOrDefaultAsync(s => s.Id == destino.Id);
+        if (destinoActual is null || !destinoActual.Activo)
+        {
+            await tx.RollbackAsync();
+            throw new InvalidOperationException(
+                $"No se puede desactivar '{origen.Nombre}' porque la otra modalidad oficial está inactiva. " +
+                "Siempre debe permanecer activa al menos una sede oficial (ESCUELA o CLUB).");
+        }
+
+        var deportistas = await _context.Usuarios
+            .IgnoreQueryFilters()
+            .Where(u => u.SedeId == origen.Id && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
+            .ToListAsync();
+
+        var now = ColombiaClock.Now;
+        foreach (var deportista in deportistas)
+        {
+            SportifyCategoryRules.TransferAthleteToSede(deportista, destinoActual, now);
+        }
+
+        origen.Activo = false;
+        _context.Sedes.Update(origen);
+        await _context.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return deportistas.Count;
     }
 
     public async Task<(int Usuarios, int Entrenamientos)> CountUsageAsync(int id)

@@ -25,6 +25,9 @@ public sealed class GlobalAuditMiddleware
     /// <summary>Acción que la ruta sola no dice, como si un cambio de estado activó o desactivó la cuenta.</summary>
     public const string ActionItemKey = "Audit:Action";
 
+    /// <summary>Detalle personalizado de auditoría (por ejemplo, cuántos deportistas se trasladaron al desactivar una sede).</summary>
+    public const string DetailItemKey = "Audit:Detail";
+
     // Largos de las columnas de AuditLogs: un valor más largo haría fallar el INSERT y se perdería el registro
     private const int MaxUserLength = 200;
     private const int MaxPathLength = 300;
@@ -101,6 +104,12 @@ public sealed class GlobalAuditMiddleware
             if (context.Items.TryGetValue(ActionItemKey, out var explicitAction) && explicitAction is string actionName)
                 accion = actionName;
 
+            var detalle = context.Items.TryGetValue(DetailItemKey, out var explicitDetail)
+                          && explicitDetail is string customDetail
+                          && !string.IsNullOrWhiteSpace(customDetail)
+                ? customDetail
+                : $"{method} {path} ejecutado por rol {role} (HTTP {statusCode})";
+
             await auditLogService.RecordAsync(new CreateAuditLogDto
             {
                 UsuarioId = userId,
@@ -113,7 +122,7 @@ public sealed class GlobalAuditMiddleware
                 MetodoHttp = method,
                 Ruta = Truncate(path, MaxPathLength),
                 CodigoEstado = statusCode,
-                Detalle = Truncate($"{method} {path} ejecutado por rol {role} (HTTP {statusCode})", MaxDetailLength),
+                Detalle = Truncate(detalle, MaxDetailLength),
                 IpAddress = context.Connection.RemoteIpAddress?.ToString()
             });
         }

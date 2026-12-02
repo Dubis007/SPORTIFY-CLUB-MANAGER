@@ -34,25 +34,70 @@ public class LocationService : ILocationService
         var sede = await _repository.GetByIdAsync(id);
         if (sede == null) return null;
 
-        if (!dto.Activo)
-            EnsureCanBeDeactivated(sede);
+        var desactivaOficial = !dto.Activo && SportifyCategoryRules.IsOfficialSede(sede.Id);
+        Sede? destino = null;
+        if (desactivaOficial)
+            destino = await RequireOtherOfficialSedeActiveAsync(sede);
+
+        var estabaActiva = sede.Activo;
         Apply(sede, dto);
+
+        if (desactivaOficial && estabaActiva && destino is not null)
+        {
+            var trasladados = await _repository.DeactivateAndTransferAthletesAsync(sede, destino);
+            var resultado = MapToDto(sede);
+            resultado.DeportistasTrasladados = trasladados;
+            resultado.SedeDestinoId = destino.Id;
+            resultado.SedeDestinoNombre = destino.Nombre;
+            return resultado;
+        }
 
         await _repository.UpdateAsync(sede);
         return MapToDto(sede);
     }
 
-    public async Task<bool> SetStatusAsync(int id, bool activo)
+    public async Task<LocationStatusResultDto?> SetStatusAsync(int id, bool activo)
     {
         var sede = await _repository.GetByIdAsync(id);
-        if (sede == null) return false;
+        if (sede == null) return null;
 
-        if (!activo)
-            EnsureCanBeDeactivated(sede);
+        if (!activo && SportifyCategoryRules.IsOfficialSede(sede.Id))
+        {
+            var destino = await RequireOtherOfficialSedeActiveAsync(sede);
+            if (!sede.Activo)
+            {
+                return new LocationStatusResultDto
+                {
+                    Id = sede.Id,
+                    Nombre = sede.Nombre,
+                    Activo = false,
+                    DeportistasTrasladados = 0,
+                    SedeDestinoId = destino.Id,
+                    SedeDestinoNombre = destino.Nombre
+                };
+            }
+
+            var trasladados = await _repository.DeactivateAndTransferAthletesAsync(sede, destino);
+            return new LocationStatusResultDto
+            {
+                Id = sede.Id,
+                Nombre = sede.Nombre,
+                Activo = false,
+                DeportistasTrasladados = trasladados,
+                SedeDestinoId = destino.Id,
+                SedeDestinoNombre = destino.Nombre
+            };
+        }
+
         sede.Activo = activo;
-
         await _repository.UpdateAsync(sede);
-        return true;
+        return new LocationStatusResultDto
+        {
+            Id = sede.Id,
+            Nombre = sede.Nombre,
+            Activo = activo,
+            DeportistasTrasladados = 0
+        };
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -82,10 +127,19 @@ public class LocationService : ILocationService
         return true;
     }
 
-    private static void EnsureCanBeDeactivated(Sede sede)
+    private async Task<Sede> RequireOtherOfficialSedeActiveAsync(Sede sede)
     {
-        if (SportifyCategoryRules.IsOfficialSede(sede.Id))
-            throw new InvalidOperationException($"'{sede.Nombre}' es una modalidad oficial del club y siempre está habilitada.");
+        var destinoId = SportifyCategoryRules.GetOtherOfficialSedeId(sede.Id);
+        var destino = await _repository.GetByIdAsync(destinoId);
+        if (destino is null || !destino.Activo)
+        {
+            var nombreDestino = destino?.Nombre ?? (destinoId == SportifyCategoryRules.ClubSedeId ? "CLUB" : "ESCUELA");
+            throw new InvalidOperationException(
+                $"No se puede desactivar '{sede.Nombre}' porque '{nombreDestino}' está inactiva. " +
+                "Siempre debe permanecer activa al menos una sede oficial (ESCUELA o CLUB).");
+        }
+
+        return destino;
     }
 
     private static void Apply(Sede sede, SaveLocationDto dto)

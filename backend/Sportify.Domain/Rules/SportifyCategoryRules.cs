@@ -11,8 +11,29 @@ public static class SportifyCategoryRules
     public const int EscuelaSedeId = 1;
     public const int ClubSedeId = 2;
 
-    /// <summary>De ESCUELA y CLUB salen las categorías, la promoción y los carnets: siempre están activas.</summary>
+    /// <summary>De ESCUELA y CLUB salen las categorías, la promoción y los carnets: nunca se eliminan ni pueden quedar ambas inactivas.</summary>
     public static bool IsOfficialSede(int sedeId) => sedeId is EscuelaSedeId or ClubSedeId;
+
+    /// <summary>Devuelve el identificador de la otra sede oficial (ESCUELA ↔ CLUB).</summary>
+    public static int GetOtherOfficialSedeId(int sedeId) => sedeId switch
+    {
+        EscuelaSedeId => ClubSedeId,
+        ClubSedeId => EscuelaSedeId,
+        _ => throw new ArgumentException($"La sede Id={sedeId} no corresponde a una modalidad oficial (ESCUELA o CLUB).", nameof(sedeId))
+    };
+
+    /// <summary>
+    /// Traslada un deportista a otra sede recalculando modalidad y categoría con las mismas reglas del cambio manual de sede.
+    /// </summary>
+    public static void TransferAthleteToSede(Usuario athlete, Sede destino, DateTime nowColombia)
+    {
+        var modalidadDestino = ResolveModalityFromSede(destino.Id, destino.Nombre);
+        athlete.SedeId = destino.Id;
+        athlete.Sede = destino;
+        athlete.Categoria = ValidateAndResolveCategory(modalidadDestino, null, athlete.FechaNacimiento, nowColombia.Date);
+        athlete.CategoriaAsignadaManualmente = false;
+        athlete.ActualizadoEn = nowColombia;
+    }
 
     public const string ModalidadEscuela = "ESCUELA";
     public const string ModalidadClub = "CLUB";

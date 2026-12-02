@@ -38,18 +38,41 @@ public class LocationsController : ControllerBase
     {
         var result = await _locationService.UpdateAsync(id, dto);
         if (result == null) return this.NotFoundProblem("Sede no encontrada.");
+        if (!result.Activo && result.DeportistasTrasladados.HasValue && result.SedeDestinoId.HasValue)
+        {
+            HttpContext.Items[GlobalAuditMiddleware.ActionItemKey] = "DEACTIVATE";
+            HttpContext.Items[GlobalAuditMiddleware.DetailItemKey] =
+                $"Desactivación de sede {result.Nombre} (#{result.Id}): {result.DeportistasTrasladados.Value} deportista(s) trasladado(s) a {result.SedeDestinoNombre} (#{result.SedeDestinoId.Value}).";
+        }
         return Ok(result);
     }
 
-    /// <summary>Activa o desactiva una sede. ESCUELA y CLUB siempre están habilitadas.</summary>
+    /// <summary>
+    /// Activa o desactiva una sede. En ESCUELA y CLUB la desactivación traslada a todos sus deportistas a la otra sede
+    /// oficial activa; nunca pueden quedar ambas inactivas. Al reactivar no se devuelven automáticamente.
+    /// </summary>
     [HttpPatch("{id:int}/status")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(LocationStatusResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SetStatus(int id, [FromBody] bool activo)
     {
         HttpContext.Items[GlobalAuditMiddleware.ActionItemKey] = activo ? "ACTIVATE" : "DEACTIVATE";
-        if (!await _locationService.SetStatusAsync(id, activo)) return this.NotFoundProblem("Sede no encontrada.");
-        return NoContent();
+        var result = await _locationService.SetStatusAsync(id, activo);
+        if (result is null) return this.NotFoundProblem("Sede no encontrada.");
+
+        if (!activo && result.SedeDestinoId.HasValue)
+        {
+            HttpContext.Items[GlobalAuditMiddleware.DetailItemKey] =
+                $"Desactivación de sede {result.Nombre} (#{result.Id}): {result.DeportistasTrasladados} deportista(s) trasladado(s) a {result.SedeDestinoNombre} (#{result.SedeDestinoId.Value}).";
+        }
+        else if (activo && result.Id is 1 or 2)
+        {
+            HttpContext.Items[GlobalAuditMiddleware.DetailItemKey] =
+                $"Reactivación de sede {result.Nombre} (#{result.Id}). Los deportistas no se devuelven automáticamente.";
+        }
+
+        return Ok(result);
     }
 
     /// <summary>Elimina una sede sin usuarios ni entrenamientos. ESCUELA y CLUB no se eliminan.</summary>
