@@ -87,6 +87,8 @@ describe('EnterpriseErpLayout — Interfaces Independientes Centradas por Rol', 
 
     expect(screen.getByTestId('admin-nodes-health')).toBeInTheDocument();
     expect(screen.getByTestId('admin-session-telemetry')).toBeInTheDocument();
+    // La telemetría de la sesión queda dentro de la región de la barra lateral, como la navegación
+    expect(screen.getByRole('complementary')).toContainElement(screen.getByTestId('admin-session-telemetry'));
     expect(screen.getByText('Dashboard Ejecutivo')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 
@@ -244,9 +246,8 @@ describe('EnterpriseErpLayout — menú lateral en el teléfono', () => {
     );
 
   const menuButton = () => screen.getByRole('button', { name: 'Abrir menú de navegación', hidden: true });
-  /** El panel, también cuando está cerrado e inerte */
-  const drawer = () =>
-    screen.getByRole('navigation', { name: 'Navegación principal del módulo', hidden: true }).parentElement as HTMLElement;
+  /** El panel, también cuando está cerrado e inerte: el contenedor del <aside> con la marca, la navegación y la sesión */
+  const drawer = () => screen.getByRole('complementary', { hidden: true }).parentElement as HTMLElement;
   const isInert = (element: HTMLElement) => element.closest('[inert]') !== null;
   const openMenu = () => fireEvent.click(menuButton());
 
@@ -379,5 +380,17 @@ describe('EnterpriseErpLayout — menú lateral en el teléfono', () => {
 
     unmount();
     expect(screenWidth.listenerCount).toBe(0);
+  });
+
+  it('en escritorio la marca, la navegación y el estado de la sesión quedan dentro de una región de la página', () => {
+    screenWidth.resize(1440);
+    renderCoach();
+
+    // Sin rol el contenedor no es una región: la da el <aside> de adentro, para saltar a ella con el lector de pantalla
+    const lateral = screen.getByRole('complementary');
+    expect(drawer()).not.toHaveAttribute('role');
+    expect(lateral).toContainElement(screen.getByAltText('Logotipo institucional de Sportify Club'));
+    expect(lateral).toContainElement(screen.getByRole('navigation', { name: 'Navegación principal del módulo' }));
+    expect(lateral).toContainElement(screen.getByText('Sesión activa'));
   });
 });

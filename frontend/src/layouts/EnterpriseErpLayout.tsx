@@ -203,125 +203,129 @@ export default function EnterpriseErpLayout({
           drawerOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Cabecera Institucional del Sidebar */}
-        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800/90 bg-slate-950/40">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-inner shrink-0">
-              <img
-                src={sportifyLogo}
-                alt="Logotipo institucional de Sportify Club"
-                width={20}
-                height={20}
-                className="w-5 h-5"
-              />
-            </div>
-            <div className="min-w-0">
-              <span className="font-bold text-sm tracking-wider text-slate-100 block truncate">
-                SPORTIFY CLUB
-              </span>
-              <p className="text-[11px] text-slate-300 font-medium truncate">{roleTitle}</p>
-            </div>
-          </div>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            onClick={closeDrawer}
-            className="md:hidden text-slate-300 hover:text-slate-100 p-1 rounded-lg"
-            aria-label="Cerrar menú lateral"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Navegación independiente centrada en el rol */}
-        <nav
-          className="flex-1 overflow-y-auto py-5 px-3 space-y-6"
-          aria-label="Navegación principal del módulo"
-        >
-          {sections.map((section) => (
-            <div key={section}>
-              <p className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {section}
-              </p>
-              <div className="space-y-1">
-                {navItems
-                  .filter((item) => (item.section || 'MENÚ PRINCIPAL') === section)
-                  .map((item) => {
-                    const Icon = item.icon;
-                    const active = isNavItemActive(item.to);
-                    return (
-                      <Link
-                        key={item.to}
-                        to={item.to}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={drawerOpen ? closeDrawer : undefined}
-                        className={`group flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                          active
-                            ? 'bg-blue-600/15 text-blue-300 border-l-2 border-blue-500 shadow-sm'
-                            : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border-l-2 border-transparent'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <Icon
-                            size={18}
-                            aria-hidden="true"
-                            className={
-                              active
-                                ? 'text-blue-400 shrink-0'
-                                : 'text-slate-400 group-hover:text-slate-200 shrink-0 transition-colors'
-                            }
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </div>
-                        {item.badge && (
-                          <span className="ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-200 border border-slate-700">
-                            {item.badge}
-                          </span>
-                        )}
-                      </Link>
-                    );
-                  })}
+        {/* En escritorio el contenedor no tiene rol (no es un diálogo) y por eso no es una región: el <aside> deja la
+            marca, la navegación y el estado de la sesión dentro de una, para que el lector de pantalla salte a ellas. */}
+        <aside className="flex-1 min-h-0 flex flex-col">
+          {/* Cabecera Institucional del Sidebar */}
+          <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800/90 bg-slate-950/40">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-inner shrink-0">
+                <img
+                  src={sportifyLogo}
+                  alt="Logotipo institucional de Sportify Club"
+                  width={20}
+                  height={20}
+                  className="w-5 h-5"
+                />
+              </div>
+              <div className="min-w-0">
+                <span className="font-bold text-sm tracking-wider text-slate-100 block truncate">
+                  SPORTIFY CLUB
+                </span>
+                <p className="text-[11px] text-slate-300 font-medium truncate">{roleTitle}</p>
               </div>
             </div>
-          ))}
-        </nav>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={closeDrawer}
+              className="md:hidden text-slate-300 hover:text-slate-100 p-1 rounded-lg"
+              aria-label="Cerrar menú lateral"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
 
-        {/* Pie del Sidebar: Telemetría técnica solo para ADMIN; estado limpio para los demás roles */}
-        {isAdmin ? (
-          <div
-            data-testid="admin-session-telemetry"
-            className="p-3.5 m-3 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-2"
+          {/* Navegación independiente centrada en el rol */}
+          <nav
+            className="flex-1 overflow-y-auto py-5 px-3 space-y-6"
+            aria-label="Navegación principal del módulo"
           >
-            <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 text-slate-300 font-medium">
-                <Lock size={13} className="text-emerald-400" aria-hidden="true" /> Control de Sesión
+            {sections.map((section) => (
+              <div key={section}>
+                <p className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {section}
+                </p>
+                <div className="space-y-1">
+                  {navItems
+                    .filter((item) => (item.section || 'MENÚ PRINCIPAL') === section)
+                    .map((item) => {
+                      const Icon = item.icon;
+                      const active = isNavItemActive(item.to);
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={drawerOpen ? closeDrawer : undefined}
+                          className={`group flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                            active
+                              ? 'bg-blue-600/15 text-blue-300 border-l-2 border-blue-500 shadow-sm'
+                              : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border-l-2 border-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Icon
+                              size={18}
+                              aria-hidden="true"
+                              className={
+                                active
+                                  ? 'text-blue-400 shrink-0'
+                                  : 'text-slate-400 group-hover:text-slate-200 shrink-0 transition-colors'
+                              }
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </div>
+                          {item.badge && (
+                            <span className="ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-200 border border-slate-700">
+                              {item.badge}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                </div>
+              </div>
+            ))}
+          </nav>
+
+          {/* Pie del Sidebar: Telemetría técnica solo para ADMIN; estado limpio para los demás roles */}
+          {isAdmin ? (
+            <div
+              data-testid="admin-session-telemetry"
+              className="p-3.5 m-3 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-2"
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 text-slate-300 font-medium">
+                  <Lock size={13} className="text-emerald-400" aria-hidden="true" /> Control de Sesión
+                </span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                    health?.ms1Auth.online
+                      ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
+                      : 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
+                  }`}
+                >
+                  {health?.ms1Auth.online ? 'VERIFICADA' : 'ACTIVA'}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-300 flex items-center justify-between">
+                <span>Perfil: {roleAccentLabel}</span>
+                <span>Sesiones: {sessionAudit?.activeSessionCount ?? 1}/2</span>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3.5 m-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 text-slate-200 font-medium truncate">
+                <CheckCircle2 size={14} className="text-emerald-400 shrink-0" aria-hidden="true" />
+                Sesión activa
               </span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                  health?.ms1Auth.online
-                    ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
-                    : 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
-                }`}
-              >
-                {health?.ms1Auth.online ? 'VERIFICADA' : 'ACTIVA'}
+              <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-300 border border-blue-500/20 text-[10px] font-bold uppercase">
+                {roleAccentLabel}
               </span>
             </div>
-            <div className="text-[11px] text-slate-300 flex items-center justify-between">
-              <span>Perfil: {roleAccentLabel}</span>
-              <span>Sesiones: {sessionAudit?.activeSessionCount ?? 1}/2</span>
-            </div>
-          </div>
-        ) : (
-          <div className="p-3.5 m-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5 text-slate-200 font-medium truncate">
-              <CheckCircle2 size={14} className="text-emerald-400 shrink-0" aria-hidden="true" />
-              Sesión activa
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-300 border border-blue-500/20 text-[10px] font-bold uppercase">
-              {roleAccentLabel}
-            </span>
-          </div>
-        )}
+          )}
+        </aside>
       </div>
 
       {/* Contenedor derecho (Top Bar + Área Principal) */}
