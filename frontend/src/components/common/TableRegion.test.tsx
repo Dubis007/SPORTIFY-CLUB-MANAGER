@@ -31,4 +31,12 @@ describe('TableRegion — contenedor de tabla que se desplaza con el teclado', (
     region.focus();
     expect(region).toHaveFocus();
   });
+
+  it('es el bloque contenedor de lo que la tabla posiciona en absoluto, como las etiquetas sr-only de cada fila', () => {
+    render(<UsersTable />);
+
+    // Sin un ancestro posicionado esas etiquetas se ubican respecto a la página, el desplazamiento no las recorta y en
+    // el teléfono la estiran a lo ancho. jsdom no calcula el diseño: el recorrido 54 del navegador lo mide.
+    expect(screen.getByRole('region', { name: 'Usuarios del club' })).toHaveClass('relative');
+  });
 });
