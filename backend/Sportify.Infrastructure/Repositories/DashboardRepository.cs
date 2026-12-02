@@ -75,9 +75,24 @@ public class DashboardRepository : IDashboardRepository
             .ToListAsync();
     }
 
-    public Task<int> CountPaymentsByStatusAsync(EstadoPago estado)
+    public Task<int> CountPaymentsByStatusAsync(EstadoPago estado, DateTime? desde = null, DateTime? hastaExclusivo = null)
     {
-        return _context.Pagos.CountAsync(p => p.Estado == estado);
+        var query = _context.Pagos.AsNoTracking().Where(p => p.Estado == estado);
+        if (desde.HasValue)
+            query = query.Where(p => p.FechaPago >= desde.Value);
+        if (hastaExclusivo.HasValue)
+            query = query.Where(p => p.FechaPago < hastaExclusivo.Value);
+        return query.CountAsync();
+    }
+
+    public async Task<decimal> SumPaymentsByStatusAsync(EstadoPago estado, DateTime? desde = null, DateTime? hastaExclusivo = null)
+    {
+        var query = _context.Pagos.AsNoTracking().Where(p => p.Estado == estado);
+        if (desde.HasValue)
+            query = query.Where(p => p.FechaPago >= desde.Value);
+        if (hastaExclusivo.HasValue)
+            query = query.Where(p => p.FechaPago < hastaExclusivo.Value);
+        return await query.SumAsync(p => (decimal?)p.MontoCOP) ?? 0m;
     }
 
     public async Task<IReadOnlyList<Pago>> GetPendingPaymentsForReviewAsync()
@@ -112,9 +127,9 @@ public class DashboardRepository : IDashboardRepository
             .SumAsync(p => (decimal?)p.MontoCOP) ?? 0m;
     }
 
-    public async Task<decimal> SumAllApprovedPaymentsAsync()
+    public async Task<decimal> SumAllApprovedPaymentsAsync(DateTime? desde = null, DateTime? hastaExclusivo = null)
     {
-        return await ApprovedPaymentsInRange(_context)
+        return await ApprovedPaymentsInRange(_context, desde, hastaExclusivo)
             .SumAsync(p => (decimal?)p.MontoCOP) ?? 0m;
     }
 
@@ -133,15 +148,23 @@ public class DashboardRepository : IDashboardRepository
             c.FechaFin >= desde);
     }
 
-    public async Task<(int PresentCount, int TotalCount)> GetAttendanceTotalsAsync()
+    public async Task<(int PresentCount, int TotalCount)> GetAttendanceTotalsAsync(DateTime? desde = null, DateTime? hastaExclusivo = null)
     {
-        var total = await _context.Asistencias.CountAsync();
+        var query = _context.Asistencias
+            .AsNoTracking()
+            .Where(a => a.Entrenamiento.EliminadoEn == null);
+        if (desde.HasValue)
+            query = query.Where(a => a.Entrenamiento.FechaHora >= desde.Value);
+        if (hastaExclusivo.HasValue)
+            query = query.Where(a => a.Entrenamiento.FechaHora < hastaExclusivo.Value);
+
+        var total = await query.CountAsync();
         if (total == 0)
         {
             return (0, 0);
         }
 
-        var present = await _context.Asistencias.CountAsync(a => a.Presente);
+        var present = await query.CountAsync(a => a.Presente);
         return (present, total);
     }
 

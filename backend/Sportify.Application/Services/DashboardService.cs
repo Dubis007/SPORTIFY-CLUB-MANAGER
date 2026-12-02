@@ -251,20 +251,56 @@ public class DashboardService : IDashboardService
             porPagarPronto.OrderBy(p => p.DiasRestantes).ThenBy(p => p.NombreCompleto).ToList());
     }
 
-    public async Task<DashboardLiveMetricsDto> GetLiveMetricsAsync()
+    public async Task<DashboardLiveMetricsDto> GetLiveMetricsAsync(DateOnly? startDate = null, DateOnly? endDate = null)
     {
-        // Los entrenamientos y las competencias se guardan en hora de Colombia
-        var ahora = Sportify.Domain.Time.ColombiaClock.Now;
-        var membresiasAgrupadas = await _dashboardRepository.GetMembershipsGroupedByStatusAsync();
-        var ingresosTotales = await _dashboardRepository.SumAllApprovedPaymentsAsync();
-        var pagosPendientes = await _dashboardRepository.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE);
+        if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+        {
+            throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
+        }
+
+        // Los entrenamientos, pagos y competencias se guardan en hora de Colombia
+        var ahora = _clock.Now;
+        DateTime? desde = startDate?.ToDateTime(TimeOnly.MinValue);
+        DateTime? hastaExclusivo = endDate.HasValue && endDate.Value < DateOnly.MaxValue
+            ? endDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue)
+            : null;
+
+        var membresiasAgrupadas = await _dashboardRepository.GetMembershipsGroupedByStatusAsync() ?? [];
+        var ingresosTotales = await _dashboardRepository.SumAllApprovedPaymentsAsync(desde, hastaExclusivo);
+        var pagosPendientes = await _dashboardRepository.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE, desde, hastaExclusivo);
+        var montoPendiente = await _dashboardRepository.SumPaymentsByStatusAsync(EstadoPago.PENDIENTE, desde, hastaExclusivo);
+        var pagosRechazados = await _dashboardRepository.CountPaymentsByStatusAsync(EstadoPago.RECHAZADO, desde, hastaExclusivo);
         var entrenamientosProgramados = await _dashboardRepository.CountScheduledTrainingsAsync(ahora);
         var competenciasActivas = await _dashboardRepository.CountActiveCompetitionsAsync(ahora);
-        var (presentCount, totalCount) = await _dashboardRepository.GetAttendanceTotalsAsync();
+        var (presentCount, totalCount) = await _dashboardRepository.GetAttendanceTotalsAsync(desde, hastaExclusivo);
 
         var tasaAsistencia = totalCount > 0
             ? Math.Round((decimal)presentCount / totalCount * 100m, 1)
             : 0m;
+
+        var finMesReferencia = endDate.HasValue
+            ? new DateTime(endDate.Value.Year, endDate.Value.Month, 1, 0, 0, 0, DateTimeKind.Unspecified)
+            : new DateTime(ahora.Year, ahora.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var inicioMesSerie = startDate.HasValue
+            ? new DateTime(startDate.Value.Year, startDate.Value.Month, 1, 0, 0, 0, DateTimeKind.Unspecified)
+            : finMesReferencia.AddMonths(-(MesesSerieCorta - 1));
+        if (inicioMesSerie > finMesReferencia)
+            inicioMesSerie = finMesReferencia;
+
+        var mesesSerie = BuildMonthSequence(inicioMesSerie, finMesReferencia, maxMonths: 24);
+        var serieDesde = desde ?? mesesSerie[0];
+        var serieHasta = hastaExclusivo ?? finMesReferencia.AddMonths(1);
+        var ingresosMensualesRaw = await _dashboardRepository.GetMonthlyApprovedPaymentsSinceAsync(serieDesde, serieHasta) ?? [];
+        var ingresosPorAnioMes = ingresosMensualesRaw
+            .GroupBy(g => (g.Year, g.Month))
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.TotalCOP));
+
+        var serieMensual = mesesSerie.Select(m => new IngresoMensualDto
+        {
+            Anio = m.Year,
+            Mes = m.Month,
+            TotalCOP = ingresosPorAnioMes.GetValueOrDefault((m.Year, m.Month), 0m)
+        }).ToList();
 
         return new DashboardLiveMetricsDto
         {
@@ -273,9 +309,28 @@ public class DashboardService : IDashboardService
             MembresiasPendientes = membresiasAgrupadas.FirstOrDefault(g => g.Estado == EstadoMembresia.PENDIENTE).Count,
             IngresosTotalesAprobados = ingresosTotales,
             PagosPendientesRevision = pagosPendientes,
+            MontoPendienteRevision = montoPendiente,
+            PagosRechazados = pagosRechazados,
             EntrenamientosProgramados = entrenamientosProgramados,
             CompetenciasActivas = competenciasActivas,
-            TasaAsistenciaPromedio = tasaAsistencia
+            TasaAsistenciaPromedio = tasaAsistencia,
+            FechaInicioAplicada = startDate,
+            FechaFinAplicada = endDate,
+            IngresosPorMes = serieMensual
         };
+    }
+
+    private static List<DateTime> BuildMonthSequence(DateTime inicioMes, DateTime finMes, int maxMonths)
+    {
+        var totalMeses = ((finMes.Year - inicioMes.Year) * 12) + (finMes.Month - inicioMes.Month) + 1;
+        if (totalMeses > maxMonths)
+        {
+            inicioMes = finMes.AddMonths(-(maxMonths - 1));
+            totalMeses = maxMonths;
+        }
+
+        return Enumerable.Range(0, Math.Max(1, totalMeses))
+            .Select(i => inicioMes.AddMonths(i))
+            .ToList();
     }
 }

@@ -21,7 +21,7 @@ public class DashboardServiceTests
         mockRepo.Setup(r => r.CountActiveSportMembersAsync()).ReturnsAsync(0);
         mockRepo.Setup(r => r.GetActiveMembersMembershipsAsync()).ReturnsAsync([]);
         mockRepo.Setup(r => r.GetActiveMembersSettlementsAsync()).ReturnsAsync([]);
-        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE)).ReturnsAsync(0);
+        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE, It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(0);
         mockRepo.Setup(r => r.SumApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>())).ReturnsAsync(0m);
         mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>()))
             .ReturnsAsync(Array.Empty<(int Year, int Month, decimal TotalCOP)>());
@@ -71,7 +71,7 @@ public class DashboardServiceTests
             Membresia(9, now.Date.AddDays(10), EstadoMembresia.SUSPENDIDA)
         ]);
         mockRepo.Setup(r => r.GetActiveMembersSettlementsAsync()).ReturnsAsync([]);
-        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE)).ReturnsAsync(2);
+        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE, It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(2);
         mockRepo.Setup(r => r.SumApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>())).ReturnsAsync(360000m);
         mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>()))
             .ReturnsAsync(new List<(int Year, int Month, decimal TotalCOP)>
@@ -176,11 +176,11 @@ public class DashboardServiceTests
                 (EstadoMembresia.ACTIVA, 4),
                 (EstadoMembresia.PENDIENTE, 1)
             });
-        mockRepo.Setup(r => r.SumAllApprovedPaymentsAsync()).ReturnsAsync(480000m);
-        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE)).ReturnsAsync(1);
+        mockRepo.Setup(r => r.SumAllApprovedPaymentsAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(480000m);
+        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE, It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(1);
         mockRepo.Setup(r => r.CountScheduledTrainingsAsync(It.IsAny<DateTime>())).ReturnsAsync(5);
         mockRepo.Setup(r => r.CountActiveCompetitionsAsync(It.IsAny<DateTime>())).ReturnsAsync(2);
-        mockRepo.Setup(r => r.GetAttendanceTotalsAsync()).ReturnsAsync((0, 0));
+        mockRepo.Setup(r => r.GetAttendanceTotalsAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync((0, 0));
 
         var service = new DashboardService(mockRepo.Object);
         var metrics = await service.GetLiveMetricsAsync();
@@ -305,7 +305,7 @@ public class DashboardServiceTests
         mockRepo.Setup(r => r.CountActiveMembersWithoutAttendanceSinceAsync(It.IsAny<DateTime>())).ReturnsAsync(1);
         mockRepo.Setup(r => r.GetActiveMembersWithoutAttendanceSinceAsync(It.IsAny<DateTime>()))
             .ReturnsAsync([(miembroInasistente, ahora.AddDays(-25))]);
-        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE)).ReturnsAsync(1);
+        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE, It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(1);
         mockRepo.Setup(r => r.GetPendingPaymentsForReviewAsync()).ReturnsAsync([pagoPendiente]);
         mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>())).ReturnsAsync([]);
         mockRepo.Setup(r => r.GetMonthlyNewUsersSinceAsync(It.IsAny<DateTime>())).ReturnsAsync([]);
@@ -346,5 +346,48 @@ public class DashboardServiceTests
         Assert.Empty(soloMora.PagosPendientesRevision);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.GetAlertsDetailAsync("desconocido"));
+    }
+
+    [Fact]
+    public async Task GetLiveMetricsAsync_ConRangoDeFechas_FiltraYEntregaSerieMensualYMontoPendienteReales()
+    {
+        var clock = new Mock<IColombiaClock>();
+        clock.Setup(c => c.Now).Returns(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Unspecified));
+
+        DateTime? captDesde = null, captHasta = null;
+        var mockRepo = new Mock<IDashboardRepository>();
+        mockRepo.Setup(r => r.GetMembershipsGroupedByStatusAsync()).ReturnsAsync(
+        [
+            (EstadoMembresia.ACTIVA, 6),
+            (EstadoMembresia.VENCIDA, 2)
+        ]);
+        mockRepo.Setup(r => r.SumAllApprovedPaymentsAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>()))
+            .Callback<DateTime?, DateTime?>((d, h) => { captDesde = d; captHasta = h; })
+            .ReturnsAsync(420_000m);
+        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE, It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(2);
+        mockRepo.Setup(r => r.SumPaymentsByStatusAsync(EstadoPago.PENDIENTE, It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(150_000m);
+        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.RECHAZADO, It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync(1);
+        mockRepo.Setup(r => r.CountScheduledTrainingsAsync(It.IsAny<DateTime>())).ReturnsAsync(4);
+        mockRepo.Setup(r => r.CountActiveCompetitionsAsync(It.IsAny<DateTime>())).ReturnsAsync(1);
+        mockRepo.Setup(r => r.GetAttendanceTotalsAsync(It.IsAny<DateTime?>(), It.IsAny<DateTime?>())).ReturnsAsync((18, 20));
+        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>()))
+            .ReturnsAsync([(2026, 10, 120_000m), (2026, 12, 300_000m)]);
+
+        var service = new DashboardService(mockRepo.Object, clock.Object);
+        var metrics = await service.GetLiveMetricsAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 2));
+
+        Assert.Equal(new DateTime(2026, 10, 1), captDesde);
+        Assert.Equal(new DateTime(2026, 12, 3), captHasta);
+        Assert.Equal(420_000m, metrics.IngresosTotalesAprobados);
+        Assert.Equal(150_000m, metrics.MontoPendienteRevision);
+        Assert.Equal(1, metrics.PagosRechazados);
+        Assert.Equal(90.0m, metrics.TasaAsistenciaPromedio);
+        Assert.Equal(3, metrics.IngresosPorMes.Count);
+        Assert.Equal(120_000m, metrics.IngresosPorMes[0].TotalCOP);
+        Assert.Equal(0m, metrics.IngresosPorMes[1].TotalCOP);
+        Assert.Equal(300_000m, metrics.IngresosPorMes[2].TotalCOP);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.GetLiveMetricsAsync(new DateOnly(2026, 12, 10), new DateOnly(2026, 10, 1)));
     }
 }

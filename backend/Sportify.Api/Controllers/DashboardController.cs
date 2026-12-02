@@ -38,13 +38,19 @@ public class DashboardController : ControllerBase
         return Ok(detail);
     }
 
-    /// <summary>Incluye los ingresos del club: solo lo consultan administración y contabilidad (por el microservicio 2).</summary>
+    /// <summary>
+    /// Incluye los ingresos del club: solo lo consultan administración y contabilidad (por el microservicio 2).
+    /// Admite rango opcional startDate y endDate (YYYY-MM-DD, hora Colombia).
+    /// </summary>
     [HttpGet("metrics")]
     [Authorize(Roles = "ADMIN,CONTADOR")]
     [ProducesResponseType(typeof(DashboardLiveMetricsDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetLiveMetrics()
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetLiveMetrics(
+        [FromQuery] DateOnly? startDate = null,
+        [FromQuery] DateOnly? endDate = null)
     {
-        var metrics = await _dashboardService.GetLiveMetricsAsync();
+        var metrics = await _dashboardService.GetLiveMetricsAsync(startDate, endDate);
         return Ok(metrics);
     }
 }

@@ -6,5 +6,5 @@ public interface IDashboardService
 {
     Task<DashboardStatsDto> GetStatsAsync();
     Task<DashboardAlertsDetailDto> GetAlertsDetailAsync(string? tipo = null);
-    Task<DashboardLiveMetricsDto> GetLiveMetricsAsync();
+    Task<DashboardLiveMetricsDto> GetLiveMetricsAsync(DateOnly? startDate = null, DateOnly? endDate = null);
 }

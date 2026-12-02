@@ -145,7 +145,12 @@ public class DashboardLiveMetricsDto
     public int MembresiasPendientes { get; set; }
     public decimal IngresosTotalesAprobados { get; set; }
     public int PagosPendientesRevision { get; set; }
+    public decimal MontoPendienteRevision { get; set; }
+    public int PagosRechazados { get; set; }
     public int EntrenamientosProgramados { get; set; }
     public int CompetenciasActivas { get; set; }
     public decimal TasaAsistenciaPromedio { get; set; }
+    public DateOnly? FechaInicioAplicada { get; set; }
+    public DateOnly? FechaFinAplicada { get; set; }
+    public List<IngresoMensualDto> IngresosPorMes { get; set; } = [];
 }

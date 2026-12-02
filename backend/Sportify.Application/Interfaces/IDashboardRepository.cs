@@ -15,14 +15,16 @@ public interface IDashboardRepository
     Task<IReadOnlyList<Membresia>> GetActiveMembersMembershipsAsync();
     /// <summary>Liquidaciones mensuales de los deportistas activos.</summary>
     Task<IReadOnlyList<LiquidacionMensual>> GetActiveMembersSettlementsAsync();
-    Task<int> CountPaymentsByStatusAsync(EstadoPago estado);
+    Task<int> CountPaymentsByStatusAsync(EstadoPago estado, DateTime? desde = null, DateTime? hastaExclusivo = null);
+    /// <summary>Suma de pagos en el estado indicado dentro de la ventana de fechas opcional (hora Colombia).</summary>
+    Task<decimal> SumPaymentsByStatusAsync(EstadoPago estado, DateTime? desde = null, DateTime? hastaExclusivo = null);
     /// <summary>Pagos en estado PENDIENTE de conciliación con su titular y estado de comprobante.</summary>
     Task<IReadOnlyList<Pago>> GetPendingPaymentsForReviewAsync();
     Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde, DateTime? hastaExclusivo = null);
-    Task<decimal> SumAllApprovedPaymentsAsync();
+    Task<decimal> SumAllApprovedPaymentsAsync(DateTime? desde = null, DateTime? hastaExclusivo = null);
     Task<int> CountScheduledTrainingsAsync(DateTime desde);
     Task<int> CountActiveCompetitionsAsync(DateTime desde);
-    Task<(int PresentCount, int TotalCount)> GetAttendanceTotalsAsync();
+    Task<(int PresentCount, int TotalCount)> GetAttendanceTotalsAsync(DateTime? desde = null, DateTime? hastaExclusivo = null);
     Task<IReadOnlyList<(int Year, int Month, decimal TotalCOP)>> GetMonthlyApprovedPaymentsSinceAsync(
         DateTime desde,
         DateTime? hastaExclusivo = null);
