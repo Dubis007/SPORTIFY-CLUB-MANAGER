@@ -70,7 +70,7 @@ backend/
 frontend/                    aplicación React + Vite
 database/scripts/            scripts SQL de la base
 docs/                        instalación, permisos, reglas de negocio y diagrama ER
-scripts/                     auditoría de dependencias, respaldo de la base y tráfico de prueba
+scripts/                     auditoría de dependencias y respaldo de la base
 .github/workflows/           integración continua y publicación de versiones
 PLAN_IMPLEMENTACION_SPORTIFY.md   historia y estado del proyecto (Sección L: estado actual)
 ```
