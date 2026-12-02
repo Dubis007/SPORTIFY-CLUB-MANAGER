@@ -113,6 +113,7 @@ public class DashboardServiceTests
         var sql = DashboardRepository.ActiveMembersWithoutAttendanceSince(context, new DateTime(2026, 11, 4)).ToQueryString();
 
         Assert.Contains("FechaHora", sql);
+        Assert.Contains("EliminadoEn", sql);
         Assert.DoesNotContain("FechaRegistro", sql);
     }
 
@@ -248,5 +249,102 @@ public class DashboardServiceTests
         Assert.Contains("APROBADO", sql);
         Assert.Contains("EliminadoEn", sql);
         Assert.Contains("FechaPago", sql);
+    }
+
+    [Fact]
+    public async Task GetAlertsDetailAsync_CoincideUnoAUnoConConteosDelDashboardYFiltraPorTipo()
+    {
+        var clock = new Mock<IColombiaClock>();
+        // 10 de noviembre -> cuotas que terminaron el 31 de octubre se pagan hasta el 15 de noviembre (faltan 5 días <= 7)
+        var ahora = new DateTime(2026, 11, 10, 10, 0, 0, DateTimeKind.Unspecified);
+        clock.Setup(c => c.Now).Returns(ahora);
+
+        var miembroMora = new Usuario { Id = 10, Nombre = "Ana", Apellido = "Mora", Activo = true, AutorizadoEntrenarEnMora = true };
+        var miembroPorVencer = new Usuario { Id = 11, Nombre = "Luis", Apellido = "Pronto", Activo = true };
+        var miembroInasistente = new Usuario { Id = 12, Nombre = "Carlos", Apellido = "Ausente", Activo = true, SedeId = 2, Categoria = "MAYORES" };
+
+        var membresias = new List<Membresia>
+        {
+            new()
+            {
+                Id = 101,
+                UsuarioId = 10,
+                Usuario = miembroMora,
+                Estado = EstadoMembresia.ACTIVA,
+                FechaInicio = new DateTime(2026, 8, 1),
+                FechaFin = new DateTime(2026, 8, 31),
+                PlanMembresia = new PlanMembresia { Nombre = "Plan Club", PrecioCOP = 100_000m, DuracionDias = 30 }
+            },
+            new()
+            {
+                Id = 102,
+                UsuarioId = 11,
+                Usuario = miembroPorVencer,
+                Estado = EstadoMembresia.ACTIVA,
+                FechaInicio = new DateTime(2026, 10, 1),
+                FechaFin = new DateTime(2026, 10, 31),
+                PlanMembresia = new PlanMembresia { Nombre = "Plan Escuela", PrecioCOP = 80_000m, DuracionDias = 30 }
+            }
+        };
+
+        var pagoPendiente = new Pago
+        {
+            Id = 501,
+            UsuarioId = 11,
+            Usuario = miembroPorVencer,
+            TipoPago = TipoPago.MENSUALIDAD_TOTAL,
+            MontoCOP = 80_000m,
+            Estado = EstadoPago.PENDIENTE,
+            FechaPago = ahora.AddHours(-2),
+            Comprobante = new ComprobantePago { PagoId = 501, RutaArchivo = "receipts/p501.pdf" }
+        };
+
+        var mockRepo = new Mock<IDashboardRepository>();
+        mockRepo.Setup(r => r.GetActiveMembersMembershipsAsync()).ReturnsAsync(membresias);
+        mockRepo.Setup(r => r.GetActiveMembersSettlementsAsync()).ReturnsAsync([]);
+        mockRepo.Setup(r => r.CountActiveMembersWithoutAttendanceSinceAsync(It.IsAny<DateTime>())).ReturnsAsync(1);
+        mockRepo.Setup(r => r.GetActiveMembersWithoutAttendanceSinceAsync(It.IsAny<DateTime>()))
+            .ReturnsAsync([(miembroInasistente, ahora.AddDays(-25))]);
+        mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE)).ReturnsAsync(1);
+        mockRepo.Setup(r => r.GetPendingPaymentsForReviewAsync()).ReturnsAsync([pagoPendiente]);
+        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>())).ReturnsAsync([]);
+        mockRepo.Setup(r => r.GetMonthlyNewUsersSinceAsync(It.IsAny<DateTime>())).ReturnsAsync([]);
+        mockRepo.Setup(r => r.GetMembershipsGroupedByStatusAsync()).ReturnsAsync([]);
+
+        var service = new DashboardService(mockRepo.Object, clock.Object);
+        var stats = await service.GetStatsAsync();
+        var detail = await service.GetAlertsDetailAsync();
+
+        Assert.Equal(stats.AlertasAccionables.MiembrosSinAsistencia21Dias, detail.Resumen.MiembrosSinAsistencia21Dias);
+        Assert.Equal(stats.AlertasAccionables.MembresiasPorVencer7Dias, detail.Resumen.MembresiasPorVencer7Dias);
+        Assert.Equal(stats.AlertasAccionables.DeportistasEnMora, detail.Resumen.DeportistasEnMora);
+        Assert.Equal(stats.AlertasAccionables.PagosPendientesRevision, detail.Resumen.PagosPendientesRevision);
+
+        var ausente = Assert.Single(detail.SinAsistencia21Dias);
+        Assert.Equal(12, ausente.UsuarioId);
+        Assert.Equal(25, ausente.DiasSinAsistir);
+
+        var pronto = Assert.Single(detail.CuotasPorVencer7Dias);
+        Assert.Equal(102, pronto.MembresiaId);
+        Assert.Equal(80_000m, pronto.PorPagarCOP);
+        Assert.Equal(5, pronto.DiasRestantes);
+
+        var mora = Assert.Single(detail.DeportistasEnMora);
+        Assert.Equal(10, mora.UsuarioId);
+        Assert.True(mora.AutorizadoEntrenarEnMora);
+        Assert.True(mora.DeudaAcumuladaCOP >= 200_000m);
+
+        var pago = Assert.Single(detail.PagosPendientesRevision);
+        Assert.Equal(501, pago.PagoId);
+        Assert.True(pago.TieneComprobante);
+
+        var soloMora = await service.GetAlertsDetailAsync("en-mora");
+        Assert.Equal("en-mora", soloMora.TipoFiltro);
+        Assert.Single(soloMora.DeportistasEnMora);
+        Assert.Empty(soloMora.SinAsistencia21Dias);
+        Assert.Empty(soloMora.CuotasPorVencer7Dias);
+        Assert.Empty(soloMora.PagosPendientesRevision);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetAlertsDetailAsync("desconocido"));
     }
 }

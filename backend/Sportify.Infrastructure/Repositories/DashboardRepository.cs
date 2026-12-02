@@ -29,17 +29,39 @@ public class DashboardRepository : IDashboardRepository
     public Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime desde) =>
         ActiveMembersWithoutAttendanceSince(_context, desde).CountAsync();
 
-    /// <summary>Por la fecha del entrenamiento: una planilla vieja que se llena hoy no es una asistencia de hoy.</summary>
+    /// <summary>Por la fecha del entrenamiento no eliminado: una planilla vieja que se llena hoy no es una asistencia de hoy.</summary>
     public static IQueryable<Usuario> ActiveMembersWithoutAttendanceSince(SportifyDbContext context, DateTime desde) =>
         context.Usuarios.Where(u =>
             u.Activo &&
             u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO") &&
-            !u.Asistencias.Any(a => a.Presente && a.Entrenamiento.FechaHora >= desde));
+            !u.Asistencias.Any(a => a.Presente && a.Entrenamiento.EliminadoEn == null && a.Entrenamiento.FechaHora >= desde));
+
+    public async Task<IReadOnlyList<(Usuario Usuario, DateTime? UltimaAsistencia)>> GetActiveMembersWithoutAttendanceSinceAsync(DateTime desde)
+    {
+        var rows = await ActiveMembersWithoutAttendanceSince(_context, desde)
+            .AsNoTracking()
+            .Include(u => u.Sede)
+            .Select(u => new
+            {
+                Usuario = u,
+                UltimaAsistencia = u.Asistencias
+                    .Where(a => a.Presente && a.Entrenamiento.EliminadoEn == null)
+                    .OrderByDescending(a => a.Entrenamiento.FechaHora)
+                    .Select(a => (DateTime?)a.Entrenamiento.FechaHora)
+                    .FirstOrDefault()
+            })
+            .OrderBy(x => x.UltimaAsistencia)
+            .ThenBy(x => x.Usuario.Nombre)
+            .ToListAsync();
+
+        return rows.Select(r => (r.Usuario, r.UltimaAsistencia)).ToList();
+    }
 
     public async Task<IReadOnlyList<Membresia>> GetActiveMembersMembershipsAsync()
     {
         return await _context.Membresias
             .AsNoTracking()
+            .Include(m => m.Usuario)
             .Include(m => m.PlanMembresia)
             .Where(m => m.Usuario.Activo && m.Usuario.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
             .ToListAsync();
@@ -56,6 +78,18 @@ public class DashboardRepository : IDashboardRepository
     public Task<int> CountPaymentsByStatusAsync(EstadoPago estado)
     {
         return _context.Pagos.CountAsync(p => p.Estado == estado);
+    }
+
+    public async Task<IReadOnlyList<Pago>> GetPendingPaymentsForReviewAsync()
+    {
+        return await _context.Pagos
+            .AsNoTracking()
+            .Include(p => p.Usuario)
+            .Include(p => p.Comprobante)
+            .Where(p => p.Estado == EstadoPago.PENDIENTE)
+            .OrderByDescending(p => p.FechaPago)
+            .ThenByDescending(p => p.Id)
+            .ToListAsync();
     }
 
     /// <summary>Pagos APROBADO reales dentro de la ventana de fechas en hora de Colombia (sin borrados lógicos).</summary>

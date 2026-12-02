@@ -9,11 +9,15 @@ public interface IDashboardRepository
     Task<int> CountActiveSportMembersAsync();
     /// <summary>Deportistas activos que no asisten a un entrenamiento desde <paramref name="desde"/>, en hora de Colombia.</summary>
     Task<int> CountActiveMembersWithoutAttendanceSinceAsync(DateTime desde);
-    /// <summary>Membresías de los deportistas activos, con su plan.</summary>
+    /// <summary>Detalle de deportistas activos sin asistencia presente desde <paramref name="desde"/> y su última asistencia registrada.</summary>
+    Task<IReadOnlyList<(Usuario Usuario, DateTime? UltimaAsistencia)>> GetActiveMembersWithoutAttendanceSinceAsync(DateTime desde);
+    /// <summary>Membresías de los deportistas activos, con su titular y su plan.</summary>
     Task<IReadOnlyList<Membresia>> GetActiveMembersMembershipsAsync();
     /// <summary>Liquidaciones mensuales de los deportistas activos.</summary>
     Task<IReadOnlyList<LiquidacionMensual>> GetActiveMembersSettlementsAsync();
     Task<int> CountPaymentsByStatusAsync(EstadoPago estado);
+    /// <summary>Pagos en estado PENDIENTE de conciliación con su titular y estado de comprobante.</summary>
+    Task<IReadOnlyList<Pago>> GetPendingPaymentsForReviewAsync();
     Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde, DateTime? hastaExclusivo = null);
     Task<decimal> SumAllApprovedPaymentsAsync();
     Task<int> CountScheduledTrainingsAsync(DateTime desde);

@@ -82,6 +82,61 @@ public class DashboardAlertsDto
         PagosPendientesRevision;
 }
 
+/// <summary>Detalle accionable de las 4 alertas operativas del dashboard de administración.</summary>
+public class DashboardAlertsDetailDto
+{
+    public DateTime GeneradoEn { get; set; }
+    public string? TipoFiltro { get; set; }
+    public DashboardAlertsDto Resumen { get; set; } = new();
+    public List<InactiveAttendanceAlertItemDto> SinAsistencia21Dias { get; set; } = [];
+    public List<DueSoonAlertItemDto> CuotasPorVencer7Dias { get; set; } = [];
+    public List<OverdueMemberAlertItemDto> DeportistasEnMora { get; set; } = [];
+    public List<PendingPaymentAlertItemDto> PagosPendientesRevision { get; set; } = [];
+}
+
+public class InactiveAttendanceAlertItemDto
+{
+    public int UsuarioId { get; set; }
+    public string NombreCompleto { get; set; } = string.Empty;
+    public string NumeroDocumento { get; set; } = string.Empty;
+    public string Modalidad { get; set; } = string.Empty;
+    public string? Categoria { get; set; }
+    public DateTime? UltimaAsistencia { get; set; }
+    public int? DiasSinAsistir { get; set; }
+}
+
+public class DueSoonAlertItemDto
+{
+    public int UsuarioId { get; set; }
+    public string NombreCompleto { get; set; } = string.Empty;
+    public int MembresiaId { get; set; }
+    public string Plan { get; set; } = string.Empty;
+    public int CuotasPorPagar { get; set; }
+    public decimal PorPagarCOP { get; set; }
+    public DateTime FechaLimitePago { get; set; }
+    public int DiasRestantes { get; set; }
+}
+
+public class OverdueMemberAlertItemDto
+{
+    public int UsuarioId { get; set; }
+    public string NombreCompleto { get; set; } = string.Empty;
+    public int CuotasVencidas { get; set; }
+    public decimal DeudaAcumuladaCOP { get; set; }
+    public bool AutorizadoEntrenarEnMora { get; set; }
+}
+
+public class PendingPaymentAlertItemDto
+{
+    public int PagoId { get; set; }
+    public int UsuarioId { get; set; }
+    public string NombreUsuario { get; set; } = string.Empty;
+    public string TipoPago { get; set; } = string.Empty;
+    public decimal MontoCOP { get; set; }
+    public DateTime FechaPago { get; set; }
+    public bool TieneComprobante { get; set; }
+}
+
 /// <summary>Instantánea consolidada consumida por microservicio2 (:5102) en GET /api/dashboard/metrics.</summary>
 public class DashboardLiveMetricsDto
 {

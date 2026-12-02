@@ -100,31 +100,155 @@ public class DashboardService : IDashboardService
         };
     }
 
+    private static readonly string[] ValidAlertTypes =
+    [
+        "sin-asistencia",
+        "por-vencer",
+        "en-mora",
+        "pagos-pendientes"
+    ];
+
+    public async Task<DashboardAlertsDetailDto> GetAlertsDetailAsync(string? tipo = null)
+    {
+        string? normalizedTipo = null;
+        if (!string.IsNullOrWhiteSpace(tipo))
+        {
+            normalizedTipo = tipo.Trim().ToLowerInvariant();
+            if (!ValidAlertTypes.Contains(normalizedTipo))
+            {
+                throw new ArgumentException(
+                    $"Tipo de alerta '{tipo}' no válido. Valores permitidos: {string.Join(", ", ValidAlertTypes)}.",
+                    nameof(tipo));
+            }
+        }
+
+        var ahora = _clock.Now;
+        var inasistentes = await _dashboardRepository.GetActiveMembersWithoutAttendanceSinceAsync(
+            ahora.AddDays(-DiasAlertaInasistencia)) ?? [];
+        var membresias = await _dashboardRepository.GetActiveMembersMembershipsAsync() ?? [];
+        var liquidaciones = await _dashboardRepository.GetActiveMembersSettlementsAsync() ?? [];
+        var pagosPendientes = await _dashboardRepository.GetPendingPaymentsForReviewAsync() ?? [];
+
+        var (_, enMoraItems, porVencerItems) = EvaluateAccountAlerts(membresias, liquidaciones, ahora);
+
+        var sinAsistenciaItems = inasistentes.Select(entry =>
+        {
+            var u = entry.Usuario;
+            var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
+            var (numDoc, _) = SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(u.NumeroDocumento, u.Id);
+            return new InactiveAttendanceAlertItemDto
+            {
+                UsuarioId = u.Id,
+                NombreCompleto = $"{u.Nombre} {u.Apellido}".Trim(),
+                NumeroDocumento = numDoc,
+                Modalidad = modalidad,
+                Categoria = SportifyCategoryRules.ResolveMemberCategory(u),
+                UltimaAsistencia = entry.UltimaAsistencia,
+                DiasSinAsistir = entry.UltimaAsistencia.HasValue
+                    ? Math.Max(0, (int)(ahora.Date - entry.UltimaAsistencia.Value.Date).TotalDays)
+                    : null
+            };
+        }).ToList();
+
+        var pagosPendientesItems = pagosPendientes.Select(p => new PendingPaymentAlertItemDto
+        {
+            PagoId = p.Id,
+            UsuarioId = p.UsuarioId,
+            NombreUsuario = p.Usuario is not null ? $"{p.Usuario.Nombre} {p.Usuario.Apellido}".Trim() : string.Empty,
+            TipoPago = p.TipoPago.ToString(),
+            MontoCOP = p.MontoCOP,
+            FechaPago = p.FechaPago,
+            TieneComprobante = p.Comprobante != null
+        }).ToList();
+
+        return new DashboardAlertsDetailDto
+        {
+            GeneradoEn = ahora,
+            TipoFiltro = normalizedTipo,
+            Resumen = new DashboardAlertsDto
+            {
+                MiembrosSinAsistencia21Dias = sinAsistenciaItems.Count,
+                MembresiasPorVencer7Dias = porVencerItems.Count,
+                DeportistasEnMora = enMoraItems.Count,
+                PagosPendientesRevision = pagosPendientesItems.Count
+            },
+            SinAsistencia21Dias = normalizedTipo is null or "sin-asistencia" ? sinAsistenciaItems : [],
+            CuotasPorVencer7Dias = normalizedTipo is null or "por-vencer" ? porVencerItems : [],
+            DeportistasEnMora = normalizedTipo is null or "en-mora" ? enMoraItems : [],
+            PagosPendientesRevision = normalizedTipo is null or "pagos-pendientes" ? pagosPendientesItems : []
+        };
+    }
+
     /// <summary>
-    /// Con las mismas reglas del carnet y de la cartera. El estado guardado no sirve: una membresía en mora sigue ACTIVA
-    /// hasta que alguien la marca VENCIDA a mano.
+    /// Con las mismas reglas del carnet y de la cartera (<see cref="MembershipDebtRules"/>). El estado guardado no sirve:
+    /// una membresía en mora sigue ACTIVA hasta que alguien la marca VENCIDA a mano.
     /// </summary>
     private static (int AlDia, int EnMora, int PorPagarPronto) CountByAccountStatus(
         IReadOnlyList<Membresia> membresias, IReadOnlyList<LiquidacionMensual> liquidaciones, DateTime ahora)
     {
-        int alDia = 0, enMora = 0, porPagarPronto = 0;
+        var (alDia, enMora, porPagarPronto) = EvaluateAccountAlerts(membresias, liquidaciones, ahora);
+        return (alDia, enMora.Count, porPagarPronto.Count);
+    }
+
+    private static (int AlDia, List<OverdueMemberAlertItemDto> EnMora, List<DueSoonAlertItemDto> PorPagarPronto) EvaluateAccountAlerts(
+        IReadOnlyList<Membresia> membresias, IReadOnlyList<LiquidacionMensual> liquidaciones, DateTime ahora)
+    {
+        int alDia = 0;
+        var enMora = new List<OverdueMemberAlertItemDto>();
+        var porPagarPronto = new List<DueSoonAlertItemDto>();
         var liquidacionesPorTitular = liquidaciones.ToLookup(l => l.UsuarioId);
 
         foreach (var titular in membresias.GroupBy(m => m.UsuarioId))
         {
             var suyas = titular.ToList();
             var susLiquidaciones = liquidacionesPorTitular[titular.Key].ToList();
-            var cuentas = suyas.Select(m => MembershipDebtRules.Evaluate(m, suyas, [], susLiquidaciones, ahora)).ToList();
+            var evaluaciones = suyas
+                .Select(m => (Membresia: m, Deuda: MembershipDebtRules.Evaluate(m, suyas, [], susLiquidaciones, ahora)))
+                .ToList();
+
+            var usuario = suyas.Select(m => m.Usuario).FirstOrDefault(u => u is not null);
+            var nombreTitular = usuario is not null ? $"{usuario.Nombre} {usuario.Apellido}".Trim() : string.Empty;
 
             if (suyas.Any(m => MembershipDebtRules.IsInGoodStanding(m, suyas, susLiquidaciones, ahora)))
                 alDia++;
-            if (cuentas.Any(c => c.CuotasVencidas > 0))
-                enMora++;
-            porPagarPronto += cuentas.Count(c => c.CuotasPorPagar > 0 && c.CuotasVencidas == 0
-                && (c.FechaLimitePago.Date - ahora.Date).Days is >= 0 and <= DiasAlertaPorVencer);
+
+            var cuotasVencidasTotales = evaluaciones.Sum(e => e.Deuda.CuotasVencidas);
+            if (cuotasVencidasTotales > 0)
+            {
+                enMora.Add(new OverdueMemberAlertItemDto
+                {
+                    UsuarioId = titular.Key,
+                    NombreCompleto = nombreTitular,
+                    CuotasVencidas = cuotasVencidasTotales,
+                    DeudaAcumuladaCOP = evaluaciones.Sum(e => e.Deuda.DeudaCOP),
+                    AutorizadoEntrenarEnMora = usuario?.AutorizadoEntrenarEnMora ?? false
+                });
+            }
+
+            foreach (var item in evaluaciones)
+            {
+                var diasRestantes = (item.Deuda.FechaLimitePago.Date - ahora.Date).Days;
+                if (item.Deuda.CuotasPorPagar > 0 && item.Deuda.CuotasVencidas == 0 && diasRestantes is >= 0 and <= DiasAlertaPorVencer)
+                {
+                    porPagarPronto.Add(new DueSoonAlertItemDto
+                    {
+                        UsuarioId = titular.Key,
+                        NombreCompleto = nombreTitular,
+                        MembresiaId = item.Membresia.Id,
+                        Plan = item.Membresia.PlanMembresia?.Nombre ?? string.Empty,
+                        CuotasPorPagar = item.Deuda.CuotasPorPagar,
+                        PorPagarCOP = item.Deuda.PorPagarCOP,
+                        FechaLimitePago = item.Deuda.FechaLimitePago,
+                        DiasRestantes = diasRestantes
+                    });
+                }
+            }
         }
 
-        return (alDia, enMora, porPagarPronto);
+        return (
+            alDia,
+            enMora.OrderByDescending(m => m.DeudaAcumuladaCOP).ThenBy(m => m.NombreCompleto).ToList(),
+            porPagarPronto.OrderBy(p => p.DiasRestantes).ThenBy(p => p.NombreCompleto).ToList());
     }
 
     public async Task<DashboardLiveMetricsDto> GetLiveMetricsAsync()
