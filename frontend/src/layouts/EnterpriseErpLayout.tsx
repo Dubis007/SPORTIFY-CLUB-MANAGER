@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -39,6 +39,12 @@ interface EnterpriseErpLayoutProps {
   navItems: ErpNavItem[];
 }
 
+/** Desde md (768 px) el menú es la barra lateral fija; con menos ancho es un panel que se abre encima de la página. */
+const SIDEBAR_QUERY = '(min-width: 768px)';
+
+const sidebarQuery = (): MediaQueryList | null =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(SIDEBAR_QUERY) : null;
+
 export default function EnterpriseErpLayout({
   roleTitle,
   roleSubtitle,
@@ -54,6 +60,64 @@ export default function EnterpriseErpLayout({
   const [health, setHealth] = useState<MicroserviceHealthStatus | null>(null);
   const [sessionAudit, setSessionAudit] = useState<SessionAuditResponse | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Sin matchMedia (pruebas en jsdom) se queda la barra lateral de escritorio
+  const [isSidebar, setIsSidebar] = useState(() => sidebarQuery()?.matches ?? true);
+  const drawerOpen = mobileMenuOpen && !isSidebar;
+  const drawerId = useId();
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  const closeDrawer = useCallback(() => {
+    returnFocus.current = true;
+    setMobileMenuOpen(false);
+  }, []);
+
+  // El panel del teléfono es un diálogo modal hecho a mano (el mismo elemento es la barra lateral en escritorio):
+  // al abrir, el foco entra; al cerrar, vuelve al botón. Va después de pintar, cuando ya no hay nada inerte en medio.
+  useEffect(() => {
+    if (drawerOpen) {
+      closeButtonRef.current?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      menuButtonRef.current?.focus({ preventScroll: true });
+    }
+    returnFocus.current = false;
+  }, [drawerOpen]);
+
+  // Esc cierra el panel. Se escucha en el documento porque un elemento común no recibe el `cancel` de <dialog>.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // Un <dialog> abierto encima, como el aviso de fin de sesión, maneja su propio Esc
+      if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
+      closeDrawer();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen, closeDrawer]);
+
+  // Al pasar al ancho de escritorio (p. ej. girando una tableta) el panel abierto queda como barra lateral, sin nada
+  // inerte. Si el foco estaba en el botón de cerrar, que ahí se oculta, pasa al enlace de la página actual.
+  useEffect(() => {
+    const query = sidebarQuery();
+    if (!query) return;
+    const onChange = (event: MediaQueryListEvent) => {
+      setIsSidebar(event.matches);
+      if (!event.matches) return;
+      const drawer = drawerRef.current;
+      const wasOpen = drawer?.getAttribute('aria-modal') === 'true';
+      setMobileMenuOpen(false);
+      const focused = document.activeElement;
+      if (drawer && wasOpen && (!focused || focused === document.body || focused === closeButtonRef.current)) {
+        const link = drawer.querySelector<HTMLElement>('a[aria-current="page"]') ?? drawer.querySelector<HTMLElement>('a');
+        link?.focus({ preventScroll: true });
+      }
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -110,25 +174,33 @@ export default function EnterpriseErpLayout({
       {/* Enlace de salto al contenido principal para teclado y lectores de pantalla (WCAG 2.4.1) */}
       <a
         href="#main-content"
+        inert={drawerOpen}
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-blue-600 focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
       >
         Saltar al contenido principal
       </a>
 
-      {/* Backdrop móvil para cerrar menú cómodamente */}
-      {mobileMenuOpen && (
-        <button
-          type="button"
-          aria-label="Cerrar fondo de menú"
-          onClick={() => setMobileMenuOpen(false)}
+      {/* Fondo del panel del teléfono: tocarlo lo cierra. No es un botón: con el teclado se cierra con Esc o con la X. */}
+      {drawerOpen && (
+        <div
+          aria-hidden="true"
+          data-testid="mobile-menu-backdrop"
+          onClick={closeDrawer}
           className="fixed inset-0 z-30 bg-slate-950/70 backdrop-blur-xs md:hidden"
         />
       )}
 
-      {/* Sidebar Fijo Izquierdo */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 border-r border-slate-800/90 flex flex-col transition-transform duration-200 md:translate-x-0 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+      {/* Barra lateral en escritorio. En el teléfono es un diálogo modal: cerrado queda inerte (fuera del Tab y de los
+          lectores de pantalla) y abierto deja inerte el resto de la página. */}
+      <div
+        ref={drawerRef}
+        id={drawerId}
+        role={isSidebar ? undefined : 'dialog'}
+        aria-modal={drawerOpen ? true : undefined}
+        aria-label={isSidebar ? undefined : 'Menú de navegación'}
+        inert={!isSidebar && !drawerOpen}
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 border-r border-slate-800/90 flex flex-col transition-transform duration-200 motion-reduce:transition-none md:translate-x-0 ${
+          drawerOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Cabecera Institucional del Sidebar */}
@@ -151,8 +223,9 @@ export default function EnterpriseErpLayout({
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={closeDrawer}
             className="md:hidden text-slate-300 hover:text-slate-100 p-1 rounded-lg"
             aria-label="Cerrar menú lateral"
           >
@@ -181,7 +254,7 @@ export default function EnterpriseErpLayout({
                         key={item.to}
                         to={item.to}
                         aria-current={active ? 'page' : undefined}
-                        onClick={() => setMobileMenuOpen(false)}
+                        onClick={drawerOpen ? closeDrawer : undefined}
                         className={`group flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                           active
                             ? 'bg-blue-600/15 text-blue-300 border-l-2 border-blue-500 shadow-sm'
@@ -249,16 +322,19 @@ export default function EnterpriseErpLayout({
             </span>
           </div>
         )}
-      </aside>
+      </div>
 
       {/* Contenedor derecho (Top Bar + Área Principal) */}
-      <div className="flex-1 flex flex-col md:pl-64 min-w-0">
+      <div inert={drawerOpen} className="flex-1 flex flex-col md:pl-64 min-w-0">
         {/* Barra Superior Limpia y Centrada en el Usuario */}
         <header className="sticky top-0 z-20 h-16 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/90 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setMobileMenuOpen(true)}
+              aria-expanded={drawerOpen}
+              aria-controls={drawerId}
               className="md:hidden p-2 rounded-lg text-slate-300 hover:text-slate-100 hover:bg-slate-800"
               aria-label="Abrir menú de navegación"
             >
