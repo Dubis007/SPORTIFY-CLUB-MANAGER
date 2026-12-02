@@ -49,6 +49,8 @@ public class MoneyLimitsTests
         Assert.Single(Errors(new SaveMembershipPlanDto { Nombre = "Plan", PrecioCOP = 1_000_000_000m, DuracionDias = 30 }));
         Assert.Empty(Errors(new SaveMembershipPlanDto { Nombre = "Plan", PrecioCOP = 120_000m, DuracionDias = 30 }));
         Assert.Single(Errors(new SaveCompetitionDto { Nombre = "Copa", Ubicacion = "Pista", CostoInscripcionCOP = 1_000_000_000m }));
-        Assert.Empty(Errors(new SaveCompetitionDto { Nombre = "Copa", Ubicacion = "Pista", CostoInscripcionCOP = 0m }));
+        Assert.Contains(MoneyLimits.CompetitionCostMessage, Errors(new SaveCompetitionDto { Nombre = "Copa", Ubicacion = "Pista", CostoInscripcionCOP = 0m }));
+        Assert.Contains(MoneyLimits.CompetitionCostMessage, Errors(new SaveCompetitionDto { Nombre = "Copa", Ubicacion = "Pista", CostoInscripcionCOP = 999m }));
+        Assert.Empty(Errors(new SaveCompetitionDto { Nombre = "Copa", Ubicacion = "Pista", CostoInscripcionCOP = 1_000m }));
     }
 }

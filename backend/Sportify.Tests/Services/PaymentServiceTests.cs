@@ -467,4 +467,22 @@ public class PaymentServiceTests
         Assert.Contains("999999", ex.Message);
         _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
     }
+
+    [Theory]
+    [InlineData(TipoPago.MENSUALIDAD_TOTAL, 0)]
+    [InlineData(TipoPago.ABONO_PARCIAL, 500)]
+    [InlineData(TipoPago.OTRO, 999)]
+    public async Task CreateYManual_MontoMenorAMilCOP_SeRechazaEnServicio(TipoPago tipo, decimal monto)
+    {
+        _repositoryMock.Setup(r => r.UserExistsAsync(4)).ReturnsAsync(true);
+
+        var exMiembro = await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(usuarioId: 4,
+            new CreatePaymentDto { TipoPago = tipo, DescripcionConcepto = "Concepto", MontoCOP = monto }));
+        var exManual = await Assert.ThrowsAsync<ArgumentException>(() => _service.ManualRegisterAsync(aprobadorId: 2,
+            new ManualPaymentDto { UsuarioId = 4, TipoPago = tipo, DescripcionConcepto = "Concepto", MontoCOP = monto }));
+
+        Assert.Contains("$1.000", exMiembro.Message);
+        Assert.Contains("$1.000", exManual.Message);
+        _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<Pago>()), Times.Never);
+    }
 }

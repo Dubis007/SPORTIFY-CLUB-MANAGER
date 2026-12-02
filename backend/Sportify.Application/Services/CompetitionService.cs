@@ -1,3 +1,4 @@
+using Sportify.Application.DTOs;
 using Sportify.Application.DTOs.Competitions;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Security;
@@ -24,8 +25,7 @@ public class CompetitionService : ICompetitionService
 
     public async Task<CompetitionDto> CreateAsync(SaveCompetitionDto dto)
     {
-        if (dto.CostoInscripcionCOP < 0)
-            throw new ArgumentException("El costo de inscripción a la competencia no puede ser negativo.");
+        ValidateCost(dto.CostoInscripcionCOP);
         ClubDateRules.EnsureSchedule(dto.FechaInicio, dto.FechaFin);
 
         var entity = new Competencia
@@ -35,7 +35,7 @@ public class CompetitionService : ICompetitionService
             FechaInicio = dto.FechaInicio,
             FechaFin = dto.FechaFin,
             Ubicacion = XssSanitizer.ValidateAndSanitize(dto.Ubicacion, nameof(dto.Ubicacion)),
-            CostoInscripcionCOP = dto.CostoInscripcionCOP > 0 ? dto.CostoInscripcionCOP : 50_000m,
+            CostoInscripcionCOP = dto.CostoInscripcionCOP,
             CreadoEn = ColombiaClock.Now
         };
 
@@ -48,8 +48,7 @@ public class CompetitionService : ICompetitionService
         var existing = await _repository.GetByIdAsync(id);
         if (existing == null || existing.EliminadoEn != null) return null;
 
-        if (dto.CostoInscripcionCOP < 0)
-            throw new ArgumentException("El costo de inscripción a la competencia no puede ser negativo.");
+        ValidateCost(dto.CostoInscripcionCOP);
         ClubDateRules.EnsureSchedule(dto.FechaInicio, dto.FechaFin);
 
         existing.Nombre = XssSanitizer.ValidateAndSanitize(dto.Nombre, nameof(dto.Nombre));
@@ -57,11 +56,16 @@ public class CompetitionService : ICompetitionService
         existing.FechaInicio = dto.FechaInicio;
         existing.FechaFin = dto.FechaFin;
         existing.Ubicacion = XssSanitizer.ValidateAndSanitize(dto.Ubicacion, nameof(dto.Ubicacion));
-        if (dto.CostoInscripcionCOP > 0)
-            existing.CostoInscripcionCOP = dto.CostoInscripcionCOP;
+        existing.CostoInscripcionCOP = dto.CostoInscripcionCOP;
 
         await _repository.UpdateAsync(existing);
         return MapToDto(existing);
+    }
+
+    private static void ValidateCost(decimal costoInscripcionCOP)
+    {
+        if (costoInscripcionCOP < (decimal)MoneyLimits.MinPaymentCOP || costoInscripcionCOP > (decimal)MoneyLimits.MaxCOP)
+            throw new ArgumentException(MoneyLimits.CompetitionCostMessage, nameof(SaveCompetitionDto.CostoInscripcionCOP));
     }
 
     public async Task<bool> DeleteAsync(int id)

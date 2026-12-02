@@ -30,6 +30,6 @@ public class SaveCompetitionDto
     [MaxLength(200, ErrorMessage = "El lugar no puede superar los 200 caracteres")]
     public string Ubicacion { get; set; } = string.Empty;
 
-    [Range(0, MoneyLimits.MaxCOP, ErrorMessage = "El costo de inscripción debe estar entre $0 y $999.999.999 COP")]
+    [Range(MoneyLimits.MinPaymentCOP, MoneyLimits.MaxCOP, ErrorMessage = MoneyLimits.CompetitionCostMessage)]
     public decimal CostoInscripcionCOP { get; set; } = 50_000m;
 }

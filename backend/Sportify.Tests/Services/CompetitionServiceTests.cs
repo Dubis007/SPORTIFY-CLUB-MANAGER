@@ -86,6 +86,45 @@ public class CompetitionServiceTests
         Assert.False(Valido(notasLargas));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(500)]
+    [InlineData(999)]
+    public async Task CompetenciaConCostoMenorAMilCOP_SeRechazaEnCrearYEditar(decimal costoInvalido)
+    {
+        var mockRepo = new Mock<ICompetitionRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(7)).ReturnsAsync(new Competencia { Id = 7, Nombre = "Copa", CostoInscripcionCOP = 50_000m });
+        var service = new CompetitionService(mockRepo.Object);
+        var dto = Competencia(new DateTime(2026, 11, 15, 10, 0, 0), new DateTime(2026, 11, 15, 14, 0, 0));
+        dto.CostoInscripcionCOP = costoInvalido;
+
+        var alCrear = await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(dto));
+        var alEditar = await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateAsync(7, dto));
+
+        Assert.Contains("$1.000", alCrear.Message);
+        Assert.Contains("$1.000", alEditar.Message);
+        mockRepo.Verify(r => r.AddAsync(It.IsAny<Competencia>()), Times.Never);
+        mockRepo.Verify(r => r.UpdateAsync(It.IsAny<Competencia>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CompetenciaConCostoMinimoMilCOP_SeAceptaEnCrearYEditar()
+    {
+        var existente = new Competencia { Id = 7, Nombre = "Copa", CostoInscripcionCOP = 50_000m };
+        var mockRepo = new Mock<ICompetitionRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(7)).ReturnsAsync(existente);
+        var service = new CompetitionService(mockRepo.Object);
+        var dto = Competencia(new DateTime(2026, 11, 15, 10, 0, 0), new DateTime(2026, 11, 15, 14, 0, 0));
+        dto.CostoInscripcionCOP = 1_000m;
+
+        var creada = await service.CreateAsync(dto);
+        var editada = await service.UpdateAsync(7, dto);
+
+        Assert.Equal(1_000m, creada.CostoInscripcionCOP);
+        Assert.Equal(1_000m, editada!.CostoInscripcionCOP);
+    }
+
     [Fact]
     public async Task DeleteAsync_ActiveCompetition_SetsEliminadoEnTimestamp()
     {

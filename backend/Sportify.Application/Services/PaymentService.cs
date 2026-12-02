@@ -1,3 +1,4 @@
+using Sportify.Application.DTOs;
 using Sportify.Application.DTOs.Common;
 using Sportify.Application.DTOs.Payments;
 using Sportify.Application.Exceptions;
@@ -76,8 +77,8 @@ public class PaymentService : IPaymentService
         string? descripcionConcepto,
         decimal montoCOP)
     {
-        if (montoCOP <= 0)
-            throw new ArgumentException("El monto del pago debe ser mayor a cero.", nameof(montoCOP));
+        if (montoCOP < (decimal)MoneyLimits.MinPaymentCOP || montoCOP > (decimal)MoneyLimits.MaxCOP)
+            throw new ArgumentException(MoneyLimits.PaymentMessage, nameof(montoCOP));
 
         // Las cuotas, los abonos y el saldo a favor están en pesos enteros, y la colilla y los reportes no muestran
         // centavos. El monto de una competencia lo define su costo oficial
