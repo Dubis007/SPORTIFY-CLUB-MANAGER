@@ -14,12 +14,14 @@ public interface IDashboardRepository
     /// <summary>Liquidaciones mensuales de los deportistas activos.</summary>
     Task<IReadOnlyList<LiquidacionMensual>> GetActiveMembersSettlementsAsync();
     Task<int> CountPaymentsByStatusAsync(EstadoPago estado);
-    Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde);
+    Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde, DateTime? hastaExclusivo = null);
     Task<decimal> SumAllApprovedPaymentsAsync();
     Task<int> CountScheduledTrainingsAsync(DateTime desde);
     Task<int> CountActiveCompetitionsAsync(DateTime desde);
     Task<(int PresentCount, int TotalCount)> GetAttendanceTotalsAsync();
-    Task<IReadOnlyList<(int Year, int Month, decimal TotalCOP)>> GetMonthlyApprovedPaymentsSinceAsync(DateTime desde);
+    Task<IReadOnlyList<(int Year, int Month, decimal TotalCOP)>> GetMonthlyApprovedPaymentsSinceAsync(
+        DateTime desde,
+        DateTime? hastaExclusivo = null);
     Task<IReadOnlyList<(int Year, int Month, int Count)>> GetMonthlyNewUsersSinceAsync(DateTime desde);
     Task<IReadOnlyList<(EstadoMembresia Estado, int Count)>> GetMembershipsGroupedByStatusAsync();
 }

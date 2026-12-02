@@ -22,8 +22,8 @@ public class DashboardServiceTests
         mockRepo.Setup(r => r.GetActiveMembersMembershipsAsync()).ReturnsAsync([]);
         mockRepo.Setup(r => r.GetActiveMembersSettlementsAsync()).ReturnsAsync([]);
         mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE)).ReturnsAsync(0);
-        mockRepo.Setup(r => r.SumApprovedPaymentsSinceAsync(It.IsAny<DateTime>())).ReturnsAsync(0m);
-        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>()))
+        mockRepo.Setup(r => r.SumApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>())).ReturnsAsync(0m);
+        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>()))
             .ReturnsAsync(Array.Empty<(int Year, int Month, decimal TotalCOP)>());
         mockRepo.Setup(r => r.GetMonthlyNewUsersSinceAsync(It.IsAny<DateTime>()))
             .ReturnsAsync(Array.Empty<(int Year, int Month, int Count)>());
@@ -72,8 +72,8 @@ public class DashboardServiceTests
         ]);
         mockRepo.Setup(r => r.GetActiveMembersSettlementsAsync()).ReturnsAsync([]);
         mockRepo.Setup(r => r.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE)).ReturnsAsync(2);
-        mockRepo.Setup(r => r.SumApprovedPaymentsSinceAsync(It.IsAny<DateTime>())).ReturnsAsync(360000m);
-        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>()))
+        mockRepo.Setup(r => r.SumApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>())).ReturnsAsync(360000m);
+        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>()))
             .ReturnsAsync(new List<(int Year, int Month, decimal TotalCOP)>
             {
                 (prevMonth.Year, prevMonth.Month, 240000m),
@@ -122,7 +122,7 @@ public class DashboardServiceTests
         var hoy = ColombiaClock.Today;
         var limite = MembershipDebtRules.UpcomingPaymentDeadline(hoy);
         var mockRepo = new Mock<IDashboardRepository>();
-        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>())).ReturnsAsync([]);
+        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>())).ReturnsAsync([]);
         mockRepo.Setup(r => r.GetMonthlyNewUsersSinceAsync(It.IsAny<DateTime>())).ReturnsAsync([]);
         mockRepo.Setup(r => r.GetMembershipsGroupedByStatusAsync()).ReturnsAsync([]);
         mockRepo.Setup(r => r.GetActiveMembersSettlementsAsync()).ReturnsAsync([]);
@@ -189,5 +189,64 @@ public class DashboardServiceTests
         Assert.Equal(1, metrics.MembresiasPendientes);
         Assert.Equal(480000m, metrics.IngresosTotalesAprobados);
         Assert.Equal(0m, metrics.TasaAsistenciaPromedio);
+    }
+
+    [Fact]
+    public async Task GetStatsAsync_IngresosPorMes_CompletaLos12MesesEnHoraColombiaYAcopla6MY12M()
+    {
+        var clock = new Mock<IColombiaClock>();
+        // 1 de marzo de 2026 en Colombia -> ventana 12M va de abril 2025 a marzo 2026
+        clock.Setup(c => c.Now).Returns(new DateTime(2026, 3, 1, 22, 30, 0, DateTimeKind.Unspecified));
+
+        DateTime? desdeSerie = null, hastaSerie = null;
+        DateTime? desdeMes = null, hastaMes = null;
+        var mockRepo = new Mock<IDashboardRepository>();
+        mockRepo.Setup(r => r.GetActiveMembersMembershipsAsync()).ReturnsAsync([]);
+        mockRepo.Setup(r => r.GetActiveMembersSettlementsAsync()).ReturnsAsync([]);
+        mockRepo.Setup(r => r.GetMonthlyNewUsersSinceAsync(It.IsAny<DateTime>())).ReturnsAsync([]);
+        mockRepo.Setup(r => r.GetMembershipsGroupedByStatusAsync()).ReturnsAsync([]);
+        mockRepo.Setup(r => r.SumApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>()))
+            .Callback<DateTime, DateTime?>((d, h) => { desdeMes = d; hastaMes = h; })
+            .ReturnsAsync(250_000m);
+        mockRepo.Setup(r => r.GetMonthlyApprovedPaymentsSinceAsync(It.IsAny<DateTime>(), It.IsAny<DateTime?>()))
+            .Callback<DateTime, DateTime?>((d, h) => { desdeSerie = d; hastaSerie = h; })
+            .ReturnsAsync(
+            [
+                (2025, 4, 100_000m),
+                (2025, 12, 180_000m),
+                (2026, 3, 250_000m)
+            ]);
+
+        var stats = await new DashboardService(mockRepo.Object, clock.Object).GetStatsAsync();
+
+        Assert.Equal(new DateTime(2025, 4, 1), desdeSerie);
+        Assert.Equal(new DateTime(2026, 4, 1), hastaSerie);
+        Assert.Equal(new DateTime(2026, 3, 1), desdeMes);
+        Assert.Equal(new DateTime(2026, 4, 1), hastaMes);
+        Assert.Equal(12, stats.IngresosUltimos12Meses.Count);
+        Assert.Equal(6, stats.IngresosPorMes.Count);
+        Assert.Equal((2025, 4, 100_000m), (stats.IngresosUltimos12Meses[0].Anio, stats.IngresosUltimos12Meses[0].Mes, stats.IngresosUltimos12Meses[0].TotalCOP));
+        Assert.Equal((2025, 5, 0m), (stats.IngresosUltimos12Meses[1].Anio, stats.IngresosUltimos12Meses[1].Mes, stats.IngresosUltimos12Meses[1].TotalCOP));
+        Assert.Equal((2025, 10, 0m), (stats.IngresosPorMes[0].Anio, stats.IngresosPorMes[0].Mes, stats.IngresosPorMes[0].TotalCOP));
+        Assert.Equal((2025, 12, 180_000m), (stats.IngresosPorMes[2].Anio, stats.IngresosPorMes[2].Mes, stats.IngresosPorMes[2].TotalCOP));
+        Assert.Equal((2026, 3, 250_000m), (stats.IngresosPorMes[^1].Anio, stats.IngresosPorMes[^1].Mes, stats.IngresosPorMes[^1].TotalCOP));
+        Assert.Equal(530_000m, stats.IngresosAnualesCOP);
+        Assert.Equal(250_000m, stats.IngresosMesCOP);
+    }
+
+    [Fact]
+    public void ApprovedPaymentsInRange_SoloIncluyePagosAprobadosDentroDelRangoYSinEliminados()
+    {
+        using var context = new SportifyDbContext(
+            new DbContextOptionsBuilder<SportifyDbContext>().UseMySQL("Server=localhost;Database=sin_conexion").Options);
+
+        var sql = DashboardRepository.ApprovedPaymentsInRange(
+            context,
+            new DateTime(2025, 4, 1),
+            new DateTime(2026, 4, 1)).ToQueryString();
+
+        Assert.Contains("APROBADO", sql);
+        Assert.Contains("EliminadoEn", sql);
+        Assert.Contains("FechaPago", sql);
     }
 }

@@ -58,18 +58,30 @@ public class DashboardRepository : IDashboardRepository
         return _context.Pagos.CountAsync(p => p.Estado == estado);
     }
 
-    public Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde)
+    /// <summary>Pagos APROBADO reales dentro de la ventana de fechas en hora de Colombia (sin borrados lógicos).</summary>
+    public static IQueryable<Pago> ApprovedPaymentsInRange(
+        SportifyDbContext context,
+        DateTime? desde = null,
+        DateTime? hastaExclusivo = null)
     {
-        return _context.Pagos
-            .Where(p => p.Estado == EstadoPago.APROBADO && p.FechaPago >= desde)
-            .SumAsync(p => p.MontoCOP);
+        var query = context.Pagos.AsNoTracking().Where(p => p.Estado == EstadoPago.APROBADO);
+        if (desde.HasValue)
+            query = query.Where(p => p.FechaPago >= desde.Value);
+        if (hastaExclusivo.HasValue)
+            query = query.Where(p => p.FechaPago < hastaExclusivo.Value);
+        return query;
     }
 
-    public Task<decimal> SumAllApprovedPaymentsAsync()
+    public async Task<decimal> SumApprovedPaymentsSinceAsync(DateTime desde, DateTime? hastaExclusivo = null)
     {
-        return _context.Pagos
-            .Where(p => p.Estado == EstadoPago.APROBADO)
-            .SumAsync(p => p.MontoCOP);
+        return await ApprovedPaymentsInRange(_context, desde, hastaExclusivo)
+            .SumAsync(p => (decimal?)p.MontoCOP) ?? 0m;
+    }
+
+    public async Task<decimal> SumAllApprovedPaymentsAsync()
+    {
+        return await ApprovedPaymentsInRange(_context)
+            .SumAsync(p => (decimal?)p.MontoCOP) ?? 0m;
     }
 
     public Task<int> CountScheduledTrainingsAsync(DateTime desde)
@@ -99,12 +111,15 @@ public class DashboardRepository : IDashboardRepository
         return (present, total);
     }
 
-    public async Task<IReadOnlyList<(int Year, int Month, decimal TotalCOP)>> GetMonthlyApprovedPaymentsSinceAsync(DateTime desde)
+    public async Task<IReadOnlyList<(int Year, int Month, decimal TotalCOP)>> GetMonthlyApprovedPaymentsSinceAsync(
+        DateTime desde,
+        DateTime? hastaExclusivo = null)
     {
-        var rows = await _context.Pagos
-            .Where(p => p.Estado == EstadoPago.APROBADO && p.FechaPago >= desde)
+        var rows = await ApprovedPaymentsInRange(_context, desde, hastaExclusivo)
             .GroupBy(p => new { p.FechaPago.Year, p.FechaPago.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Total = g.Sum(p => p.MontoCOP) })
+            .OrderBy(g => g.Year)
+            .ThenBy(g => g.Month)
             .ToListAsync();
 
         return rows.Select(r => (r.Year, r.Month, r.Total)).ToList();

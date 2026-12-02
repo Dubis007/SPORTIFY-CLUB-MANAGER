@@ -14,24 +14,27 @@ public class DashboardService : IDashboardService
     private const int DiasAlertaPorVencer = 7;
 
     private readonly IDashboardRepository _dashboardRepository;
+    private readonly IColombiaClock _clock;
 
-    public DashboardService(IDashboardRepository dashboardRepository)
+    public DashboardService(IDashboardRepository dashboardRepository, IColombiaClock? clock = null)
     {
         _dashboardRepository = dashboardRepository;
+        _clock = clock ?? new SystemColombiaClock();
     }
 
     public async Task<DashboardStatsDto> GetStatsAsync()
     {
-        var ahora = Sportify.Domain.Time.ColombiaClock.Now;
+        var ahora = _clock.Now;
         var inicioMes = new DateTime(ahora.Year, ahora.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var finMesSiguiente = inicioMes.AddMonths(1);
         var inicioSerie6 = inicioMes.AddMonths(-(MesesSerieCorta - 1));
         var inicioSerie12 = inicioMes.AddMonths(-(MesesSerieAnual - 1));
 
         var usuariosActivos = await _dashboardRepository.CountActiveUsersAsync();
         var totalMiembrosDeportivos = await _dashboardRepository.CountActiveSportMembersAsync();
         var pagosPendientes = await _dashboardRepository.CountPaymentsByStatusAsync(EstadoPago.PENDIENTE);
-        var ingresosMes = await _dashboardRepository.SumApprovedPaymentsSinceAsync(inicioMes);
-        var ingresosAgrupados12 = await _dashboardRepository.GetMonthlyApprovedPaymentsSinceAsync(inicioSerie12);
+        var ingresosMes = await _dashboardRepository.SumApprovedPaymentsSinceAsync(inicioMes, finMesSiguiente);
+        var ingresosAgrupados12 = await _dashboardRepository.GetMonthlyApprovedPaymentsSinceAsync(inicioSerie12, finMesSiguiente);
         var usuariosAgrupados6 = await _dashboardRepository.GetMonthlyNewUsersSinceAsync(inicioSerie6);
         var membresiasAgrupadas = await _dashboardRepository.GetMembershipsGroupedByStatusAsync();
 
@@ -45,11 +48,15 @@ public class DashboardService : IDashboardService
         var meses12 = Enumerable.Range(0, MesesSerieAnual).Select(i => inicioSerie12.AddMonths(i)).ToList();
         var meses6 = Enumerable.Range(0, MesesSerieCorta).Select(i => inicioSerie6.AddMonths(i)).ToList();
 
+        var ingresosPorAnioMes = ingresosAgrupados12
+            .GroupBy(g => (g.Year, g.Month))
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.TotalCOP));
+
         var serieIngresos12 = meses12.Select(m => new IngresoMensualDto
         {
             Anio = m.Year,
             Mes = m.Month,
-            TotalCOP = ingresosAgrupados12.FirstOrDefault(g => g.Year == m.Year && g.Month == m.Month).TotalCOP
+            TotalCOP = ingresosPorAnioMes.GetValueOrDefault((m.Year, m.Month), 0m)
         }).ToList();
 
         var serieIngresos6 = serieIngresos12.TakeLast(MesesSerieCorta).ToList();
