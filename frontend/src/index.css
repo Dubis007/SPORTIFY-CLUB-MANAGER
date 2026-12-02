@@ -434,3 +434,27 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   }
 }
 
+/* Teléfonos: con su ancho fijo (320 px) el panel no cabía a la izquierda de la campana y el navegador lo
+   empujaba hasta pegarlo al borde izquierdo. Aquí ocupa el ancho de la pantalla bajo la campana, con
+   un margen a cada lado. */
+@media (max-width: 30rem) {
+  @supports (position-area: block-end) {
+    .alerts-popover,
+    .theme-popover {
+      width: auto;
+      margin: 0.5rem 0.75rem 0;
+      position-area: block-end span-all;
+      justify-self: stretch;
+      position-try-fallbacks: flip-block;
+    }
+  }
+
+  @supports not (position-area: block-end) {
+    .alerts-popover,
+    .theme-popover {
+      width: auto;
+      inset: 4.5rem 0.75rem auto 0.75rem;
+    }
+  }
+}
+
