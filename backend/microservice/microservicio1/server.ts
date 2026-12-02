@@ -5,125 +5,175 @@ import {
   auditAndSanitizeSession,
   getAuthServiceTelemetry,
 } from './microservicio.js';
+import {
+  applyCorsHeaders,
+  BadRequestError,
+  extractBearerToken,
+  ForbiddenError,
+  parseUrl,
+  PayloadTooLargeError,
+  readJsonBody,
+  resolveAllowedOrigins,
+  resolveMaxBodyBytes,
+  sendJson,
+  UnauthorizedError,
+} from './httpSecurity.js';
 
-function setCorsHeaders(res: http.ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Client-Role');
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-}
+function requireSignedSession(
+  token: string | undefined,
+  requiredRoles?: Array<'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO'>
+) {
+  if (!token) {
+    throw new UnauthorizedError('Se requiere una sesión autenticada (Bearer token).');
+  }
 
-function sendJson(res: http.ServerResponse, statusCode: number, payload: unknown) {
-  setCorsHeaders(res);
-  res.writeHead(statusCode);
-  res.end(JSON.stringify(payload));
-}
-
-/** Petición que no se puede interpretar: responde 400, no 500 */
-class BadRequestError extends Error {}
-
-async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = [];
+  let verification;
   try {
-    for await (const chunk of req) chunks.push(chunk as Buffer);
-  } catch {
-    throw new BadRequestError('La petición llegó incompleta');
+    verification = verifyJwtToken({
+      token,
+      requiredRoles,
+      validateSignature: true,
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      throw new UnauthorizedError('El token JWT proporcionado no tiene un formato válido.');
+    }
+    throw error;
   }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  if (!raw) return {};
 
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    throw new BadRequestError('JSON malformado en el cuerpo de la petición');
+  if (!verification.signatureVerified || verification.expired || !verification.claims) {
+    throw new UnauthorizedError(verification.reason || 'Token de sesión inválido o expirado.');
   }
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new BadRequestError('El cuerpo de la petición debe ser un objeto JSON');
-  }
-  return body as Record<string, unknown>;
-}
 
-/** Una dirección como "//" no se puede interpretar: sin capturarla, la promesa rechazada detendría el proceso */
-function parseUrl(req: http.IncomingMessage): URL {
-  try {
-    return new URL(req.url || '/', 'http://localhost');
-  } catch {
-    throw new BadRequestError('La dirección de la petición no es válida');
+  if (!verification.roleAuthorized) {
+    throw new ForbiddenError(verification.reason || 'Rol no autorizado para acceder a este recurso.');
   }
+
+  return verification.claims;
 }
 
 async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  setCorsHeaders(res);
+  const allowedOrigins = resolveAllowedOrigins();
+  const maxBodyBytes = resolveMaxBodyBytes('MS1_MAX_BODY_BYTES');
+  const originAllowed = applyCorsHeaders(req, res, allowedOrigins);
 
   if (req.method === 'OPTIONS') {
+    if (!originAllowed) {
+      sendJson(req, res, 403, { error: 'Origen no permitido por la política CORS.' }, allowedOrigins);
+      return;
+    }
     res.writeHead(204);
     res.end();
+    return;
+  }
+
+  if (!originAllowed) {
+    sendJson(req, res, 403, { error: 'Origen no permitido por la política CORS.' }, allowedOrigins);
     return;
   }
 
   try {
     const { pathname } = parseUrl(req);
 
-    // 1. Endpoint GET /health
+    // 1. Endpoint GET /health (público para CI y despliegue)
     if (req.method === 'GET' && pathname === '/health') {
-      sendJson(res, 200, getAuthServiceTelemetry());
+      sendJson(req, res, 200, getAuthServiceTelemetry(), allowedOrigins);
       return;
     }
 
-    // 2. Endpoint POST /auth/verify
+    // 2. Endpoint POST /auth/verify (siempre valida firma HMAC-SHA256)
     if (req.method === 'POST' && pathname === '/auth/verify') {
-      const body = await readJsonBody(req);
-      const authHeader = req.headers.authorization;
-      if (!body.token && authHeader?.startsWith('Bearer ')) {
-        body.token = authHeader.slice(7).trim();
+      const body = await readJsonBody(req, maxBodyBytes);
+      const bearer = extractBearerToken(req);
+      if (!body.token && bearer) {
+        body.token = bearer;
       }
       const verification = verifyJwtToken(body);
-      sendJson(res, verification.valid ? 200 : 401, verification);
+      sendJson(req, res, verification.valid ? 200 : 401, verification, allowedOrigins);
       return;
     }
 
-    // 3. Endpoint POST /auth/audit-session y GET /auth/audit-session
+    // 3. Endpoint GET/POST /auth/audit-session (exige sesión firmada)
     if (pathname === '/auth/audit-session') {
       if (req.method === 'GET') {
-        sendJson(res, 200, getAuthServiceTelemetry());
+        requireSignedSession(extractBearerToken(req), ['ADMIN']);
+        sendJson(req, res, 200, getAuthServiceTelemetry(), allowedOrigins);
         return;
       }
       if (req.method === 'POST') {
-        const body = await readJsonBody(req);
-        const authHeader = req.headers.authorization;
-        if (!body.token && authHeader?.startsWith('Bearer ')) {
-          body.token = authHeader.slice(7).trim();
+        const body = await readJsonBody(req, maxBodyBytes);
+        const bearer = extractBearerToken(req);
+        const rawToken =
+          bearer ?? (typeof body.token === 'string' && body.token.trim().length > 0 ? body.token.trim() : undefined);
+        const claims = requireSignedSession(rawToken);
+        if (!body.token && rawToken) {
+          body.token = rawToken;
         }
+        if (
+          typeof body.userId === 'string' &&
+          body.userId.length > 0 &&
+          claims.role !== 'ADMIN' &&
+          body.userId !== claims.sub
+        ) {
+          throw new ForbiddenError('Solo puedes auditar tus propias sesiones activas.');
+        }
+
         const auditResult = await auditAndSanitizeSession(body);
-        sendJson(res, 200, auditResult);
+        sendJson(req, res, 200, auditResult, allowedOrigins);
         return;
       }
     }
 
-    sendJson(res, 404, {
-      error: 'Ruta no encontrada en microservicio1 (Auth & Session Control)',
-      availableEndpoints: ['GET /health', 'POST /auth/verify', 'POST /auth/audit-session'],
-    });
+    sendJson(
+      req,
+      res,
+      404,
+      {
+        error: 'Ruta no encontrada en microservicio1 (Auth & Session Control)',
+        availableEndpoints: ['GET /health', 'POST /auth/verify', 'POST /auth/audit-session'],
+      },
+      allowedOrigins
+    );
   } catch (error) {
     if (error instanceof ZodError) {
-      sendJson(res, 400, {
-        error: 'Error de validación Zod en microservicio1',
-        issues: error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        })),
-      });
+      sendJson(
+        req,
+        res,
+        400,
+        {
+          error: 'Error de validación Zod en microservicio1',
+          issues: error.issues.map((issue) => ({
+            path: issue.path.join('.'),
+            message: issue.message,
+          })),
+        },
+        allowedOrigins
+      );
       return;
     }
 
     if (error instanceof BadRequestError) {
-      sendJson(res, 400, { error: error.message });
+      sendJson(req, res, 400, { error: error.message }, allowedOrigins);
+      return;
+    }
+
+    if (error instanceof UnauthorizedError) {
+      sendJson(req, res, 401, { error: error.message }, allowedOrigins);
+      return;
+    }
+
+    if (error instanceof ForbiddenError) {
+      sendJson(req, res, 403, { error: error.message }, allowedOrigins);
+      return;
+    }
+
+    if (error instanceof PayloadTooLargeError) {
+      sendJson(req, res, 413, { error: error.message }, allowedOrigins);
       return;
     }
 
     console.error('[MS1-AUTH] Error no controlado', error);
-    sendJson(res, 500, { error: 'Error interno en microservicio1' });
+    sendJson(req, res, 500, { error: 'Error interno en microservicio1' }, allowedOrigins);
   }
 }
 

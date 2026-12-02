@@ -34,7 +34,12 @@ export const TokenVerifyRequestSchema = z.object({
   requiredRoles: z
     .array(z.enum(['ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO']))
     .optional(),
-  validateSignature: z.boolean().default(true),
+  // La verificación criptográfica de la firma es obligatoria: nunca se permite deshabilitarla
+  validateSignature: z
+    .literal(true, {
+      error: 'La verificación de firma HMAC-SHA256 es obligatoria y no puede deshabilitarse',
+    })
+    .default(true),
 });
 
 /**

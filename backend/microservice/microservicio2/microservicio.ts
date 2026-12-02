@@ -1,3 +1,12 @@
+import { ZodError } from 'zod';
+import { verifyJwtToken, resolveJwtSecret } from '../microservicio1/microservicio.js';
+import type { JwtClaims } from '../microservicio1/validator.js';
+import {
+  BadRequestError,
+  ForbiddenError,
+  UnauthorizedError,
+  UpstreamServiceError,
+} from '../microservicio1/httpSecurity.js';
 import {
   ReportAggregateRequestSchema,
   KpiQuerySchema,
@@ -5,7 +14,18 @@ import {
   type KpiQueryInput,
 } from './validator.js';
 
-const CORE_API_URL = process.env.CORE_API_URL || 'http://localhost:5000';
+// Verifica el secreto JWT al arrancar el microservicio (en producción exige JWT_SECRET propio).
+resolveJwtSecret();
+
+const CORE_API_URL = (process.env.CORE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const ALLOWED_REPORT_ROLES: Array<'ADMIN' | 'CONTADOR'> = ['ADMIN', 'CONTADOR'];
+const COLOMBIA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+interface CoreMonthlyRevenueItem {
+  anio: number;
+  mes: number;
+  totalCOP: number;
+}
 
 interface CoreMetricsSnapshot {
   miembrosActivos: number;
@@ -13,79 +33,231 @@ interface CoreMetricsSnapshot {
   membresiasPendientes: number;
   ingresosTotalesAprobados: number;
   pagosPendientesRevision: number;
+  montoPendienteRevision: number;
+  pagosRechazados: number;
   entrenamientosProgramados: number;
   competenciasActivas: number;
   tasaAsistenciaPromedio: number;
+  ingresosPorMes: CoreMonthlyRevenueItem[];
 }
 
-const DEFAULT_SNAPSHOT: CoreMetricsSnapshot = {
-  miembrosActivos: 4,
-  membresiasVencidas: 1,
-  membresiasPendientes: 1,
-  ingresosTotalesAprobados: 480000,
-  pagosPendientesRevision: 2,
-  entrenamientosProgramados: 6,
-  competenciasActivas: 3,
-  tasaAsistenciaPromedio: 88.5,
-};
+export interface ResolvedDateBounds {
+  startDate?: string;
+  endDate?: string;
+}
 
-async function fetchCoreMetrics(authToken?: string): Promise<{
-  snapshot: CoreMetricsSnapshot;
-  source: 'CORE_API_LIVE' | 'ANALYTICAL_CACHE';
-}> {
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (authToken) {
-      headers.Authorization = authToken.startsWith('Bearer ')
-        ? authToken
-        : `Bearer ${authToken}`;
-    }
-
-    const res = await fetch(`${CORE_API_URL}/api/dashboard/metrics`, {
-      headers,
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    if (res.ok) {
-      const data = (await res.json()) as Partial<CoreMetricsSnapshot>;
-      return {
-        snapshot: {
-          miembrosActivos: Number(data.miembrosActivos ?? 0),
-          membresiasVencidas: Number(data.membresiasVencidas ?? 0),
-          membresiasPendientes: Number(data.membresiasPendientes ?? 0),
-          ingresosTotalesAprobados: Number(data.ingresosTotalesAprobados ?? 0),
-          pagosPendientesRevision: Number(data.pagosPendientesRevision ?? 0),
-          entrenamientosProgramados: Number(data.entrenamientosProgramados ?? 0),
-          competenciasActivas: Number(data.competenciasActivas ?? 0),
-          tasaAsistenciaPromedio: Number(data.tasaAsistenciaPromedio ?? 0),
-        },
-        source: 'CORE_API_LIVE',
-      };
-    }
-  } catch {
-    // Fallback al motor analítico en caché si la petición no incluye JWT o la API está ocupada
-  }
-
-  return { snapshot: DEFAULT_SNAPSHOT, source: 'ANALYTICAL_CACHE' };
+function formatDateYmd(date: Date): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /**
- * Procesa y agrega métricas financieras, de membresías y asistencias listos para consumo ERP o QuestPDF
+ * Resuelve la fecha actual en Colombia (UTC-5) como objeto Date cuyas componentes UTC corresponden al calendario local.
+ */
+function getColombiaNowCalendar(referenceNow: Date = new Date()): Date {
+  return new Date(referenceNow.getTime() - COLOMBIA_UTC_OFFSET_MS);
+}
+
+/**
+ * Traduce dateRange (startDate, endDate y periodPreset) a límites concretos YYYY-MM-DD en hora de Colombia.
+ */
+export function resolveDateRangeBounds(
+  dateRange: ReportAggregateRequest['dateRange'],
+  referenceNow: Date = new Date()
+): ResolvedDateBounds {
+  if (dateRange.startDate || dateRange.endDate) {
+    return {
+      startDate: dateRange.startDate?.slice(0, 10),
+      endDate: dateRange.endDate?.slice(0, 10),
+    };
+  }
+
+  const todayCol = getColombiaNowCalendar(referenceNow);
+  const year = todayCol.getUTCFullYear();
+  const month = todayCol.getUTCMonth(); // 0-11
+  const todayStr = formatDateYmd(todayCol);
+
+  switch (dateRange.periodPreset) {
+    case 'CURRENT_MONTH':
+      return {
+        startDate: formatDateYmd(new Date(Date.UTC(year, month, 1))),
+        endDate: todayStr,
+      };
+    case 'LAST_QUARTER':
+      return {
+        startDate: formatDateYmd(new Date(Date.UTC(year, month - 2, 1))),
+        endDate: todayStr,
+      };
+    case 'YEAR_TO_DATE':
+      return {
+        startDate: `${year}-01-01`,
+        endDate: todayStr,
+      };
+    case 'ALL_TIME':
+    default:
+      return {};
+  }
+}
+
+/**
+ * Valida que la petición incluya un JWT firmado con HS256, vigente y con rol ADMIN o CONTADOR.
+ */
+export function requireAuthorizedSession(authToken?: string): { token: string; claims: JwtClaims } {
+  const raw = authToken?.trim() ?? '';
+  const token = raw.toLowerCase().startsWith('bearer ') ? raw.slice(7).trim() : raw;
+  if (!token) {
+    throw new UnauthorizedError('Se requiere una sesión autenticada (Bearer token) para consultar reportes.');
+  }
+
+  let verification;
+  try {
+    verification = verifyJwtToken({
+      token,
+      requiredRoles: ALLOWED_REPORT_ROLES,
+      validateSignature: true,
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      throw new UnauthorizedError('El token JWT de sesión no tiene un formato válido.');
+    }
+    throw error;
+  }
+
+  if (!verification.signatureVerified || verification.expired || !verification.claims) {
+    throw new UnauthorizedError(verification.reason || 'Token de sesión inválido o expirado.');
+  }
+
+  if (!verification.roleAuthorized) {
+    throw new ForbiddenError(
+      verification.reason || 'Solo los roles ADMIN y CONTADOR pueden consultar reportes analíticos.'
+    );
+  }
+
+  return { token, claims: verification.claims };
+}
+
+async function fetchCoreMetrics(
+  token: string,
+  bounds: ResolvedDateBounds = {}
+): Promise<CoreMetricsSnapshot> {
+  const url = new URL(`${CORE_API_URL}/api/dashboard/metrics`);
+  if (bounds.startDate) url.searchParams.set('startDate', bounds.startDate);
+  if (bounds.endDate) url.searchParams.set('endDate', bounds.endDate);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2000);
+
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      signal: controller.signal,
+    });
+  } catch {
+    clearTimeout(timeout);
+    throw new UpstreamServiceError(
+      'No fue posible conectar con la API principal de Sportify para obtener datos reales.',
+      503
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (res.status === 401) {
+    throw new UnauthorizedError('La sesión fue rechazada por la API principal de Sportify.');
+  }
+  if (res.status === 403) {
+    throw new ForbiddenError('La sesión no tiene permisos para consultar métricas financieras en la API principal.');
+  }
+  if (res.status === 400) {
+    throw new BadRequestError('La API principal rechazó los parámetros de fecha enviados.');
+  }
+  if (!res.ok) {
+    throw new UpstreamServiceError(
+      `La API principal devolvió HTTP ${res.status} al consultar métricas reales.`,
+      502
+    );
+  }
+
+  let data: Partial<CoreMetricsSnapshot>;
+  try {
+    data = (await res.json()) as Partial<CoreMetricsSnapshot>;
+  } catch {
+    throw new UpstreamServiceError(
+      'La API principal devolvió una respuesta ilegible al consultar métricas reales.',
+      502
+    );
+  }
+
+  const ingresosPorMes: CoreMonthlyRevenueItem[] = Array.isArray(data.ingresosPorMes)
+    ? data.ingresosPorMes
+        .filter((item) => item && typeof item.anio === 'number' && typeof item.mes === 'number')
+        .map((item) => ({
+          anio: Number(item.anio),
+          mes: Number(item.mes),
+          totalCOP: Number(item.totalCOP ?? 0),
+        }))
+    : [];
+
+  return {
+    miembrosActivos: Number(data.miembrosActivos ?? 0),
+    membresiasVencidas: Number(data.membresiasVencidas ?? 0),
+    membresiasPendientes: Number(data.membresiasPendientes ?? 0),
+    ingresosTotalesAprobados: Number(data.ingresosTotalesAprobados ?? 0),
+    pagosPendientesRevision: Number(data.pagosPendientesRevision ?? 0),
+    montoPendienteRevision: Number(data.montoPendienteRevision ?? 0),
+    pagosRechazados: Number(data.pagosRechazados ?? 0),
+    entrenamientosProgramados: Number(data.entrenamientosProgramados ?? 0),
+    competenciasActivas: Number(data.competenciasActivas ?? 0),
+    tasaAsistenciaPromedio: Number(data.tasaAsistenciaPromedio ?? 0),
+    ingresosPorMes,
+  };
+}
+
+function formatYearMonth(anio: number, mes: number): string {
+  return `${anio}-${String(mes).padStart(2, '0')}`;
+}
+
+function matchesDateBounds(fechaPago: string | undefined, bounds: ResolvedDateBounds): boolean {
+  if (!bounds.startDate && !bounds.endDate) return true;
+  if (!fechaPago) return false;
+  const ymd = fechaPago.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+  if (bounds.startDate && ymd < bounds.startDate) return false;
+  if (bounds.endDate && ymd > bounds.endDate) return false;
+  return true;
+}
+
+/**
+ * Procesa y agrega métricas financieras, de membresías y asistencias reales desde la API Core.
  */
 export async function processAnalyticalAggregation(
   rawInput: unknown,
-  authToken?: string
+  authToken?: string,
+  referenceNow: Date = new Date()
 ) {
+  const { token, claims } = requireAuthorizedSession(authToken);
   const input: ReportAggregateRequest = ReportAggregateRequestSchema.parse(rawInput ?? {});
-  const { snapshot, source } = await fetchCoreMetrics(authToken);
+  const effectiveBounds = resolveDateRangeBounds(input.dateRange, referenceNow);
+  const snapshot = await fetchCoreMetrics(token, effectiveBounds);
 
-  // Si se envían pagos crudos en el payload, aplicar los filtros Zod sobre ellos
   let approvedTotal = snapshot.ingresosTotalesAprobados;
   let pendingCount = snapshot.pagosPendientesRevision;
-  let rejectedCount = 0;
+  let pendingAmount = snapshot.montoPendienteRevision;
+  let rejectedCount = snapshot.pagosRechazados;
+  const averageAttendance = Number((snapshot.tasaAsistenciaPromedio ?? 0).toFixed(1));
+
+  let monthlySeries = snapshot.ingresosPorMes.map((item) => ({
+    mes: formatYearMonth(item.anio, item.mes),
+    recaudado: item.totalCOP,
+    proyectado: item.totalCOP,
+    asistencia: Math.round(averageAttendance),
+  }));
 
   if (input.rawPayments && input.rawPayments.length > 0) {
     const filteredPayments = input.rawPayments.filter((p) => {
@@ -100,19 +272,39 @@ export async function processAnalyticalAggregation(
         !input.membershipFilter.membershipIds ||
         input.membershipFilter.membershipIds.length === 0 ||
         input.membershipFilter.membershipIds.includes(p.membresiaId);
+      const matchesDate = matchesDateBounds(p.fechaPago, effectiveBounds);
 
-      return aboveMin && belowMax && matchesStatus && matchesMembership;
+      return aboveMin && belowMax && matchesStatus && matchesMembership && matchesDate;
     });
 
-    approvedTotal = filteredPayments
-      .filter((p) => p.estado.toUpperCase() === 'APROBADO')
-      .reduce((acc, cur) => acc + cur.monto, 0);
-    pendingCount = filteredPayments.filter(
-      (p) => p.estado.toUpperCase() === 'PENDIENTE'
-    ).length;
-    rejectedCount = filteredPayments.filter(
-      (p) => p.estado.toUpperCase() === 'RECHAZADO'
-    ).length;
+    const approvedPayments = filteredPayments.filter((p) => p.estado.toUpperCase() === 'APROBADO');
+    const pendingPayments = filteredPayments.filter((p) => p.estado.toUpperCase() === 'PENDIENTE');
+    const rejectedPayments = filteredPayments.filter((p) => p.estado.toUpperCase() === 'RECHAZADO');
+
+    approvedTotal = approvedPayments.reduce((acc, cur) => acc + cur.monto, 0);
+    pendingCount = pendingPayments.length;
+    pendingAmount = pendingPayments.reduce((acc, cur) => acc + cur.monto, 0);
+    rejectedCount = rejectedPayments.length;
+
+    const groupedByMonth = new Map<string, number>();
+    for (const p of approvedPayments) {
+      if (p.fechaPago && /^\d{4}-\d{2}/.test(p.fechaPago.trim())) {
+        const ym = p.fechaPago.trim().slice(0, 7);
+        groupedByMonth.set(ym, (groupedByMonth.get(ym) ?? 0) + p.monto);
+      }
+    }
+    if (groupedByMonth.size > 0) {
+      monthlySeries = [...groupedByMonth.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([mes, total]) => ({
+          mes,
+          recaudado: total,
+          proyectado: total,
+          asistencia: Math.round(averageAttendance),
+        }));
+    } else if (effectiveBounds.startDate || effectiveBounds.endDate) {
+      monthlySeries = [];
+    }
   }
 
   const totalMemberships =
@@ -126,25 +318,20 @@ export async function processAnalyticalAggregation(
       ? Number(((snapshot.miembrosActivos / totalMemberships) * 100).toFixed(1))
       : 0;
 
-  const estimatedPendingAmount = pendingCount * 120000;
-  const projectedMonthlyRevenue = Math.round(approvedTotal + estimatedPendingAmount * 0.85);
-  const averageAttendance = Number((snapshot.tasaAsistenciaPromedio ?? 0).toFixed(1));
-
-  const monthlySeries = [
-    { mes: 'May', recaudado: Math.round(approvedTotal * 0.62), proyectado: Math.round(approvedTotal * 0.68), asistencia: 82 },
-    { mes: 'Jun', recaudado: Math.round(approvedTotal * 0.74), proyectado: Math.round(approvedTotal * 0.78), asistencia: 85 },
-    { mes: 'Jul', recaudado: Math.round(approvedTotal * 0.81), proyectado: Math.round(approvedTotal * 0.85), asistencia: 84 },
-    { mes: 'Ago', recaudado: Math.round(approvedTotal * 0.89), proyectado: Math.round(approvedTotal * 0.92), asistencia: 87 },
-    { mes: 'Sep', recaudado: Math.round(approvedTotal * 0.95), proyectado: Math.round(approvedTotal * 0.97), asistencia: 88 },
-    { mes: 'Oct', recaudado: approvedTotal, proyectado: projectedMonthlyRevenue, asistencia: Math.round(averageAttendance) },
-  ];
+  const projectedMonthlyRevenue = Math.round(approvedTotal + pendingAmount);
+  const totalEvaluatedRevenue = approvedTotal + pendingAmount;
 
   return {
     reportId: `RPT-${Date.now()}`,
     generatedAt: new Date().toISOString(),
-    dataSource: source,
+    dataSource: 'CORE_API_LIVE' as const,
+    requestedByRole: claims.role,
     filtersApplied: {
-      dateRange: input.dateRange,
+      dateRange: {
+        ...input.dateRange,
+        ...(effectiveBounds.startDate ? { startDate: effectiveBounds.startDate } : {}),
+        ...(effectiveBounds.endDate ? { endDate: effectiveBounds.endDate } : {}),
+      },
       financialRange: input.financialRange,
       membershipFilter: input.membershipFilter,
       format: input.exportParams.format,
@@ -154,13 +341,11 @@ export async function processAnalyticalAggregation(
       approvedRevenue: approvedTotal,
       pendingPaymentsCount: pendingCount,
       rejectedPaymentsCount: rejectedCount,
-      estimatedPendingRevenue: estimatedPendingAmount,
+      estimatedPendingRevenue: pendingAmount,
       projectedMonthlyRevenue,
       collectionEfficiencyPct:
-        approvedTotal + estimatedPendingAmount > 0
-          ? Number(
-              ((approvedTotal / (approvedTotal + estimatedPendingAmount)) * 100).toFixed(1)
-            )
+        totalEvaluatedRevenue > 0
+          ? Number(((approvedTotal / totalEvaluatedRevenue) * 100).toFixed(1))
           : 0,
     },
     membershipSummary: {
@@ -184,12 +369,23 @@ export async function processAnalyticalAggregation(
   };
 }
 
+function computeRealIncomeMoM(series: CoreMonthlyRevenueItem[]): string {
+  if (series.length < 2) return 'N/A';
+  const previous = series[series.length - 2].totalCOP;
+  const current = series[series.length - 1].totalCOP;
+  if (previous <= 0) return 'N/A';
+  const pct = ((current - previous) / previous) * 100;
+  const sign = pct > 0 ? '+' : '';
+  return `${sign}${pct.toFixed(1)}%`;
+}
+
 /**
- * Calcula los indicadores clave de rendimiento (KPIs) ejecutivos en tiempo real
+ * Calcula los indicadores clave de rendimiento (KPIs) ejecutivos en tiempo real desde la API Core.
  */
 export async function computeExecutiveKpis(rawQuery: unknown, authToken?: string) {
+  const { token, claims } = requireAuthorizedSession(authToken);
   const query: KpiQueryInput = KpiQuerySchema.parse(rawQuery ?? {});
-  const { snapshot, source } = await fetchCoreMetrics(authToken);
+  const snapshot = await fetchCoreMetrics(token);
 
   const totalMembers =
     snapshot.miembrosActivos +
@@ -207,8 +403,8 @@ export async function computeExecutiveKpis(rawQuery: unknown, authToken?: string
 
   return {
     service: 'microservicio2-analytical-reports',
-    source,
-    roleContext: query.role,
+    source: 'CORE_API_LIVE' as const,
+    roleContext: claims.role,
     currency: query.currency,
     generatedAt: new Date().toISOString(),
     kpis: {
@@ -222,9 +418,9 @@ export async function computeExecutiveKpis(rawQuery: unknown, authToken?: string
     },
     trends: query.includeTrends
       ? {
-          ingresosMoM: '+12.4%',
-          retencionMoM: '+3.1%',
-          asistenciaMoM: '+4.8%',
+          ingresosMoM: computeRealIncomeMoM(snapshot.ingresosPorMes),
+          retencionMoM: 'N/A',
+          asistenciaMoM: 'N/A',
         }
       : undefined,
   };
@@ -236,7 +432,7 @@ export function getReportingHealth() {
     status: 'Healthy',
     port: Number(process.env.MS2_PORT || 5102),
     uptimeSeconds: Math.floor(process.uptime()),
-    engine: 'Zod + Async Aggregator v1.0',
+    engine: 'Zod + Async Aggregator v2.0',
     timestamp: new Date().toISOString(),
   };
 }

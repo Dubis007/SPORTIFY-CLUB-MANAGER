@@ -5,60 +5,37 @@ import {
   computeExecutiveKpis,
   getReportingHealth,
 } from './microservicio.js';
-
-function setCorsHeaders(res: http.ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Client-Role');
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-}
-
-function sendJson(res: http.ServerResponse, statusCode: number, payload: unknown) {
-  setCorsHeaders(res);
-  res.writeHead(statusCode);
-  res.end(JSON.stringify(payload));
-}
-
-/** Petición que no se puede interpretar: responde 400, no 500 */
-class BadRequestError extends Error {}
-
-async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = [];
-  try {
-    for await (const chunk of req) chunks.push(chunk as Buffer);
-  } catch {
-    throw new BadRequestError('La petición llegó incompleta');
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim();
-  if (!raw) return {};
-
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    throw new BadRequestError('JSON malformado en el cuerpo de la petición');
-  }
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new BadRequestError('El cuerpo de la petición debe ser un objeto JSON');
-  }
-  return body as Record<string, unknown>;
-}
-
-/** Una dirección como "//" no se puede interpretar: sin capturarla, la promesa rechazada detendría el proceso */
-function parseUrl(req: http.IncomingMessage): URL {
-  try {
-    return new URL(req.url || '/', 'http://localhost');
-  } catch {
-    throw new BadRequestError('La dirección de la petición no es válida');
-  }
-}
+import {
+  applyCorsHeaders,
+  BadRequestError,
+  ForbiddenError,
+  parseUrl,
+  PayloadTooLargeError,
+  readJsonBody,
+  resolveAllowedOrigins,
+  resolveMaxBodyBytes,
+  sendJson,
+  UnauthorizedError,
+  UpstreamServiceError,
+} from '../microservicio1/httpSecurity.js';
 
 async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  setCorsHeaders(res);
+  const allowedOrigins = resolveAllowedOrigins();
+  const maxBodyBytes = resolveMaxBodyBytes('MS2_MAX_BODY_BYTES');
+  const originAllowed = applyCorsHeaders(req, res, allowedOrigins);
 
   if (req.method === 'OPTIONS') {
+    if (!originAllowed) {
+      sendJson(req, res, 403, { error: 'Origen no permitido por la política CORS.' }, allowedOrigins);
+      return;
+    }
     res.writeHead(204);
     res.end();
+    return;
+  }
+
+  if (!originAllowed) {
+    sendJson(req, res, 403, { error: 'Origen no permitido por la política CORS.' }, allowedOrigins);
     return;
   }
 
@@ -68,18 +45,18 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const url = parseUrl(req);
     const pathname = url.pathname;
 
-    // 1. Endpoint GET /health
+    // 1. Endpoint GET /health (público para CI y despliegue)
     if (req.method === 'GET' && pathname === '/health') {
-      sendJson(res, 200, getReportingHealth());
+      sendJson(req, res, 200, getReportingHealth(), allowedOrigins);
       return;
     }
 
-    // 2. Endpoint POST/GET /reports/aggregate
+    // 2. Endpoint POST/GET /reports/aggregate (exige sesión firmada ADMIN/CONTADOR)
     if (pathname === '/reports/aggregate') {
       if (req.method === 'POST') {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, maxBodyBytes);
         const report = await processAnalyticalAggregation(body, authHeader);
-        sendJson(res, 200, report);
+        sendJson(req, res, 200, report, allowedOrigins);
         return;
       }
       if (req.method === 'GET') {
@@ -100,12 +77,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
           },
         };
         const report = await processAnalyticalAggregation(queryPayload, authHeader);
-        sendJson(res, 200, report);
+        sendJson(req, res, 200, report, allowedOrigins);
         return;
       }
     }
 
-    // 3. Endpoint GET/POST /reports/kpis
+    // 3. Endpoint GET/POST /reports/kpis (exige sesión firmada ADMIN/CONTADOR)
     if (pathname === '/reports/kpis') {
       if (req.method === 'GET') {
         const queryObj = {
@@ -114,40 +91,72 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
           includeTrends: url.searchParams.get('includeTrends') || 'true',
         };
         const kpis = await computeExecutiveKpis(queryObj, authHeader);
-        sendJson(res, 200, kpis);
+        sendJson(req, res, 200, kpis, allowedOrigins);
         return;
       }
       if (req.method === 'POST') {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, maxBodyBytes);
         const kpis = await computeExecutiveKpis(body, authHeader);
-        sendJson(res, 200, kpis);
+        sendJson(req, res, 200, kpis, allowedOrigins);
         return;
       }
     }
 
-    sendJson(res, 404, {
-      error: 'Ruta no encontrada en microservicio2 (Analytical Reporting Processor)',
-      availableEndpoints: ['GET /health', 'POST /reports/aggregate', 'GET /reports/kpis'],
-    });
+    sendJson(
+      req,
+      res,
+      404,
+      {
+        error: 'Ruta no encontrada en microservicio2 (Analytical Reporting Processor)',
+        availableEndpoints: ['GET /health', 'POST /reports/aggregate', 'GET /reports/kpis'],
+      },
+      allowedOrigins
+    );
   } catch (error) {
     if (error instanceof ZodError) {
-      sendJson(res, 400, {
-        error: 'Error de validación Zod en microservicio2',
-        issues: error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        })),
-      });
+      sendJson(
+        req,
+        res,
+        400,
+        {
+          error: 'Error de validación Zod en microservicio2',
+          issues: error.issues.map((issue) => ({
+            path: issue.path.join('.'),
+            message: issue.message,
+          })),
+        },
+        allowedOrigins
+      );
       return;
     }
 
     if (error instanceof BadRequestError) {
-      sendJson(res, 400, { error: error.message });
+      sendJson(req, res, 400, { error: error.message }, allowedOrigins);
+      return;
+    }
+
+    if (error instanceof UnauthorizedError) {
+      sendJson(req, res, 401, { error: error.message }, allowedOrigins);
+      return;
+    }
+
+    if (error instanceof ForbiddenError) {
+      sendJson(req, res, 403, { error: error.message }, allowedOrigins);
+      return;
+    }
+
+    if (error instanceof PayloadTooLargeError) {
+      sendJson(req, res, 413, { error: error.message }, allowedOrigins);
+      return;
+    }
+
+    if (error instanceof UpstreamServiceError) {
+      sendJson(req, res, error.statusCode, { error: error.message }, allowedOrigins);
       return;
     }
 
     console.error('[MS2-REPORTS] Error no controlado', error);
-    sendJson(res, 500, { error: 'Error interno en microservicio2' });
+    sendJson(req, res, 500, { error: 'Error interno en microservicio2' }, allowedOrigins);
   }
 }
 

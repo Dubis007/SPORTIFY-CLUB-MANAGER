@@ -157,12 +157,22 @@ export function verifyJwtToken(rawInput: unknown): TokenVerificationResult {
   const signingInput = `${headerSeg}.${payloadSeg}`;
   const expectedSig = computeHmacSha256Base64Url(signingInput, JWT_SECRET);
 
+  // Verificar algoritmo HS256 en cabecera y firma HMAC-SHA256 en tiempo constante (nunca se omite la firma)
+  let headerAlgValid = false;
+  try {
+    const decodedHeader = JSON.parse(base64UrlDecode(headerSeg)) as Record<string, unknown>;
+    headerAlgValid = decodedHeader.alg === 'HS256';
+  } catch {
+    headerAlgValid = false;
+  }
+
   // timingSafeEqual lanza un error si los largos difieren: una firma recortada es una firma inválida
   const received = Buffer.from(signatureSeg, 'utf8');
   const expected = Buffer.from(expectedSig, 'utf8');
-  const signatureVerified = parsedInput.validateSignature
-    ? received.length === expected.length && crypto.timingSafeEqual(received, expected)
-    : true;
+  const signatureVerified =
+    headerAlgValid &&
+    received.length === expected.length &&
+    crypto.timingSafeEqual(received, expected);
 
   let decodedPayload: Record<string, unknown>;
   try {

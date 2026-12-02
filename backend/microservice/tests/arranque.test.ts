@@ -62,15 +62,20 @@ describe('Arranque de los microservicios', () => {
     });
   }
 
-  it('microservicio1 no arranca en producción sin un secreto propio', async () => {
-    const { result, stop } = start('microservicio1', { MS1_PORT: String(await freePort()) });
-    try {
-      const { started, code, output } = await result;
-      assert.equal(started, false);
-      assert.notEqual(code, 0);
-      assert.match(output, /Falta JWT_SECRET/);
-    } finally {
-      stop();
-    }
-  });
+  for (const [service, variable] of [
+    ['microservicio1', 'MS1_PORT'],
+    ['microservicio2', 'MS2_PORT'],
+  ]) {
+    it(`${service} no arranca en producción sin un secreto propio`, async () => {
+      const { result, stop } = start(service, { [variable]: String(await freePort()) });
+      try {
+        const { started, code, output } = await result;
+        assert.equal(started, false);
+        assert.notEqual(code, 0);
+        assert.match(output, /Falta JWT_SECRET/);
+      } finally {
+        stop();
+      }
+    });
+  }
 });

@@ -33,6 +33,18 @@ function sign(claims: Record<string, unknown>, { secret = SECRET, alg = 'HS256' 
   return `${signingInput}.${crypto.createHmac('sha256', secret).update(signingInput).digest('base64url')}`;
 }
 
+function authHeaderFor(sub: string, role: 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO', exp = inAnHour()) {
+  const token = sign(
+    apiClaims({
+      sub,
+      'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier': sub,
+      [ROLE_CLAIM]: role,
+      exp,
+    })
+  );
+  return { Authorization: `Bearer ${token}` };
+}
+
 describe('Microservicio 1 — Rutas HTTP', () => {
   const originalFetch = globalThis.fetch;
   let server: TestServer;
@@ -57,7 +69,7 @@ describe('Microservicio 1 — Rutas HTTP', () => {
   const audit = (json: Record<string, unknown>, headers?: Record<string, string>) =>
     server.call('POST', '/auth/audit-session', { json, headers });
 
-  it('informa su estado en JSON', async () => {
+  it('informa su estado en JSON sin exigir sesión', async () => {
     const res = await server.call('GET', '/health');
 
     assert.equal(res.status, 200);
@@ -66,12 +78,22 @@ describe('Microservicio 1 — Rutas HTTP', () => {
     assert.equal(res.body.status, 'Healthy');
   });
 
-  it('responde la consulta previa del navegador', async () => {
-    const res = await server.call('OPTIONS', '/auth/verify');
+  it('limita CORS al origen del frontend y bloquea orígenes ajenos', async () => {
+    const permitido = await server.call('OPTIONS', '/auth/verify', {
+      headers: { Origin: 'http://localhost:5173' },
+    });
+    const ajeno = await server.call('OPTIONS', '/auth/verify', {
+      headers: { Origin: 'https://sitio-ajeno.example' },
+    });
 
-    assert.equal(res.status, 204);
-    assert.match(String(res.headers['access-control-allow-methods']), /POST/);
-    assert.match(String(res.headers['access-control-allow-headers']), /Authorization/);
+    assert.equal(permitido.status, 204);
+    assert.equal(permitido.headers['access-control-allow-origin'], 'http://localhost:5173');
+    assert.notEqual(permitido.headers['access-control-allow-origin'], '*');
+    assert.match(String(permitido.headers['access-control-allow-methods']), /POST/);
+    assert.match(String(permitido.headers['access-control-allow-headers']), /Authorization/);
+
+    assert.equal(ajeno.status, 403);
+    assert.equal(ajeno.headers['access-control-allow-origin'], undefined);
   });
 
   it('acepta el token que emite la API, en el cuerpo o en la cabecera', async () => {
@@ -88,6 +110,14 @@ describe('Microservicio 1 — Rutas HTTP', () => {
       assert.equal(res.body.claims.role, 'MIEMBRO');
       assert.ok(res.body.ttlSeconds > 3500 && res.body.ttlSeconds <= 3600);
     }
+  });
+
+  it('rechaza con 400 intentar desactivar validateSignature', async () => {
+    const token = sign(apiClaims());
+    const res = await verify({ token, validateSignature: false });
+
+    assert.equal(res.status, 400);
+    assert.equal(res.body.issues[0].path, 'validateSignature');
   });
 
   it('responde 401 con el motivo si el token venció, no es de la API o el rol no alcanza', async () => {
@@ -133,6 +163,14 @@ describe('Microservicio 1 — Rutas HTTP', () => {
     const rol = await verify({ token: sign(apiClaims()), requiredRoles: ['SUPERUSUARIO'] });
     assert.equal(rol.status, 400);
     assert.match(rol.body.issues[0].path, /requiredRoles/);
+  });
+
+  it('responde 413 si el cuerpo supera el límite máximo permitido', async () => {
+    const enorme = JSON.stringify({ token: 'a'.repeat(70_000) });
+    const res = await server.call('POST', '/auth/verify', { raw: enorme });
+
+    assert.equal(res.status, 413);
+    assert.match(res.body.error, /límite máximo/);
   });
 
   it('responde 400 si el cuerpo no es un objeto JSON', async () => {
@@ -189,9 +227,30 @@ describe('Microservicio 1 — Rutas HTTP', () => {
     assert.equal(errores.mock.callCount(), 1);
   });
 
+  it('exige sesión firmada en /auth/audit-session y restringe la telemetría global a ADMIN', async () => {
+    const sinSesionGet = await server.call('GET', '/auth/audit-session');
+    const miembroGet = await server.call('GET', '/auth/audit-session', {
+      headers: authHeaderFor('4', 'MIEMBRO'),
+    });
+    const adminGet = await server.call('GET', '/auth/audit-session', {
+      headers: authHeaderFor('1', 'ADMIN'),
+    });
+    const sinSesionPost = await audit({ userId: '4', email: 'miembro@sportify.com', role: 'MIEMBRO' });
+    const otroUsuarioPost = await audit(
+      { userId: '99', email: 'otro@sportify.com', role: 'MIEMBRO' },
+      authHeaderFor('4', 'MIEMBRO')
+    );
+
+    assert.equal(sinSesionGet.status, 401);
+    assert.equal(miembroGet.status, 403);
+    assert.equal(adminGet.status, 200);
+    assert.equal(sinSesionPost.status, 401);
+    assert.equal(otroUsuarioPost.status, 403);
+  });
+
   it('registra la sesión una sola vez y toma el vencimiento del token', async () => {
     const exp = inAnHour();
-    const headers = { Authorization: `Bearer ${sign(apiClaims({ exp }))}` };
+    const headers = authHeaderFor('http-4', 'MIEMBRO', exp);
     const datos = { userId: 'http-4', email: 'miembro@sportify.com', role: 'MIEMBRO', sessionId: 'sess_http_1' };
 
     const primera = await audit(datos, headers);
@@ -203,37 +262,31 @@ describe('Microservicio 1 — Rutas HTTP', () => {
     assert.equal(otraVez.body.activeSessionCount, 1);
     assert.equal(otraVez.body.revokedSessionsCount, 0);
 
-    const telemetria = await server.call('GET', '/auth/audit-session');
+    const telemetria = await server.call('GET', '/auth/audit-session', {
+      headers: authHeaderFor('1', 'ADMIN'),
+    });
     assert.ok(telemetria.body.rolesDistribution.MIEMBRO >= 1);
   });
 
   it('deja las sesiones más recientes cuando se pasa del límite, salvo que se pida no cerrarlas', async () => {
+    const headers = authHeaderFor('http-limite', 'ENTRENADOR');
     const datos = { userId: 'http-limite', email: 'coach@sportify.com', role: 'ENTRENADOR', maxConcurrentSessions: 1 };
     const unMomento = () => new Promise((resolve) => setTimeout(resolve, 10));
-    await audit({ ...datos, sessionId: 'sess_a' });
+    await audit({ ...datos, sessionId: 'sess_a' }, headers);
     await unMomento();
 
-    const sinCerrar = await audit({ ...datos, sessionId: 'sess_b', revokeStaleSessions: false });
+    const sinCerrar = await audit({ ...datos, sessionId: 'sess_b', revokeStaleSessions: false }, headers);
     assert.equal(sinCerrar.body.activeSessionCount, 2);
     await unMomento();
 
-    const cerrando = await audit({ ...datos, sessionId: 'sess_c' });
+    const cerrando = await audit({ ...datos, sessionId: 'sess_c' }, headers);
     assert.equal(cerrando.body.activeSessionCount, 1);
     assert.deepEqual(cerrando.body.revokedSessionIds.sort(), ['sess_a', 'sess_b']);
     assert.equal(cerrando.body.activeSessions[0].sessionId, 'sess_c');
   });
 
-  it('retira las sesiones vencidas', async () => {
-    const datos = { userId: 'http-vencida', email: 'coach@sportify.com', role: 'ENTRENADOR' };
-    await audit({ ...datos, sessionId: 'sess_vieja', token: sign(apiClaims({ exp: inAnHour() - 3660 })) });
-
-    const res = await audit({ ...datos, sessionId: 'sess_nueva' });
-
-    assert.equal(res.body.activeSessionCount, 1);
-    assert.deepEqual(res.body.revokedSessionIds, ['sess_vieja']);
-  });
-
-  it('valida los datos de la sesión', async () => {
+  it('valida los datos de la sesión cuando llega con sesión firmada', async () => {
+    const headers = authHeaderFor('1', 'ADMIN');
     const datos = { userId: '9', email: 'coach@sportify.com', role: 'ENTRENADOR', sessionId: 'sess_datos' };
     const casos: Array<[string, Record<string, unknown>]> = [
       ['userId', { ...datos, userId: '' }],
@@ -241,10 +294,9 @@ describe('Microservicio 1 — Rutas HTTP', () => {
       ['role', { ...datos, role: 'OTRO' }],
       ['maxConcurrentSessions', { ...datos, maxConcurrentSessions: 0 }],
       ['userAgent', { ...datos, userAgent: 'x'.repeat(513) }],
-      ['token', { ...datos, token: 'no-es-un-jwt-valido-para-nada' }],
     ];
     for (const [campo, caso] of casos) {
-      const res = await audit(caso);
+      const res = await audit(caso, headers);
       assert.equal(res.status, 400, campo);
       assert.equal(res.body.issues[0].path, campo);
     }
@@ -255,12 +307,15 @@ describe('Microservicio 1 — Rutas HTTP', () => {
       throw new Error('sin conexión');
     }) as typeof fetch;
 
-    const res = await audit({
-      userId: 'http-sin-api',
-      email: 'coach@sportify.com',
-      role: 'ENTRENADOR',
-      sessionId: 'sess_sin_api',
-    });
+    const res = await audit(
+      {
+        userId: 'http-sin-api',
+        email: 'coach@sportify.com',
+        role: 'ENTRENADOR',
+        sessionId: 'sess_sin_api',
+      },
+      authHeaderFor('http-sin-api', 'ENTRENADOR')
+    );
 
     assert.equal(res.status, 200);
     assert.equal(res.body.coreApiReachable, false);

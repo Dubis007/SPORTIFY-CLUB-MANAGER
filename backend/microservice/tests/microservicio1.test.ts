@@ -186,12 +186,22 @@ describe('Microservicio 1 — Validación JWT y Control de Sesiones Concurrentes
     assert.equal(resolveJwtSecret({ JWT_SECRET: `  ${dev}  ` }), dev);
   });
 
-  it('valida esquemas Zod de credenciales y estructura JWT', () => {
+  it('valida esquemas Zod de credenciales, estructura JWT y bloquea validateSignature=false', () => {
     assert.throws(() =>
       CredentialsSchema.parse({ email: 'correo-invalido', password: '123' })
     );
     assert.throws(() =>
       TokenVerifyRequestSchema.parse({ token: 'segmento-sin-formato-jwt' })
+    );
+    const token = signTestJwt({
+      sub: '4',
+      email: 'miembro@sportify.com',
+      role: 'MIEMBRO',
+      exp: Math.floor(Date.now() / 1000) + 1800,
+    });
+    assert.throws(
+      () => TokenVerifyRequestSchema.parse({ token, validateSignature: false }),
+      /obligatoria/
     );
   });
 });
