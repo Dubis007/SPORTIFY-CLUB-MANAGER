@@ -6,6 +6,7 @@ import MemberDashboard from './MemberDashboard';
 import { memberService } from '../../services/members/memberService';
 import { paymentService } from '../../services/api/paymentService';
 import { getColombiaTodayIsoDate } from '../../utils/colombiaTime';
+import { mockScrollRegionOverflow } from '../../test/scrollRegionOverflow';
 import type { OverdueMembershipDetail, OverduePortfolioItem } from '../../models';
 
 vi.mock('react-hot-toast', () => ({
@@ -457,6 +458,40 @@ describe('MemberDashboard — membresías y pagos del deportista', () => {
       const item = (await screen.findByText(titulo)).closest('li');
       expect(item).not.toBeNull();
       expect(item?.parentElement?.tagName).toBe('UL');
+    }
+  });
+
+  it('las competencias y los próximos entrenamientos que no caben en su tarjeta se recorren con el teclado', async () => {
+    // Con cinco sesiones la lista pasa del alto de su tarjeta y sus filas no tienen nada que reciba el foco: sin esto,
+    // quien usa solo el teclado no llega a la última (WCAG 2.1.1; axe scrollable-region-focusable en el recorrido 54)
+    const overflow = mockScrollRegionOverflow(480);
+    try {
+      vi.mocked(memberService.getActivities).mockResolvedValue({
+        upcomingTrainings: [1, 2, 3, 4, 5].map((n) => ({ titulo: `Serie ${n}`, fechaHora: `2026-12-0${n + 2}T17:00:00` })),
+        attendances: [],
+        competitions: [
+          {
+            inscripcionId: 3,
+            competenciaId: 2,
+            nombre: 'Torneo Relámpago',
+            fechaInicio: '2026-11-16T09:00:00',
+            ubicacion: 'Sede Principal Norte',
+            estadoInscripcion: 'CONFIRMADA',
+          },
+        ],
+      });
+      renderAt('actividades');
+
+      for (const [titulo, fila] of [
+        ['Mis Competencias Inscritas', 'Torneo Relámpago'],
+        ['Próximos Entrenamientos', 'Serie 5'],
+      ] as const) {
+        const region = await screen.findByRole('region', { name: titulo });
+        expect(region).toHaveAttribute('tabindex', '0');
+        expect(within(region).getByText(fila).closest('li')?.parentElement?.tagName).toBe('UL');
+      }
+    } finally {
+      overflow.restore();
     }
   });
 

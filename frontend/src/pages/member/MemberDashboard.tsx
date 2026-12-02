@@ -27,6 +27,7 @@ import { useMemberViewModel } from '../../viewmodels/useMemberViewModel';
 import { useRunOnce } from '../../viewmodels/useRunOnce';
 import FieldError from '../../components/common/FieldError';
 import FormError from '../../components/common/FormError';
+import ScrollRegion from '../../components/common/ScrollRegion';
 import { escapeSafeText } from '../../utils/xssSanitizer';
 import { formatCOP } from '../../utils/currency';
 import { describePayment } from '../../utils/paymentLabels';
@@ -466,7 +467,7 @@ export default function MemberDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden flex flex-col">
               <div className="p-4 border-b border-slate-800 bg-slate-950/50">
-                <h2 className="font-bold text-slate-100 text-sm flex items-center gap-2">
+                <h2 id="member-competitions-title" className="font-bold text-slate-100 text-sm flex items-center gap-2">
                   <Medal size={17} className="text-blue-400" /> Mis Competencias Inscritas
                 </h2>
               </div>
@@ -475,29 +476,31 @@ export default function MemberDashboard() {
                   No estás inscrito en competencias.
                 </p>
               ) : (
-                <ul className="divide-y divide-slate-800 flex-1 overflow-y-auto max-h-80">
-                  {myCompetitions.map((c: any, i: number) => (
-                    <li key={i} className="p-4 hover:bg-slate-800/40">
-                      <div className="flex justify-between items-start mb-1.5">
-                        <h3 className="font-bold text-slate-100 text-sm">{c.nombre}</h3>
-                        {getStatusBadge(c.estadoInscripcion)}
-                      </div>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                        <Calendar size={12} className="text-blue-400" />{' '}
-                        {new Date(c.fechaInicio).toLocaleDateString('es-CO')}
-                      </p>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1">
-                        <Target size={12} className="text-emerald-400" /> {c.ubicacion}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
+                <ScrollRegion labelledBy="member-competitions-title" className="flex-1 max-h-80">
+                  <ul className="divide-y divide-slate-800">
+                    {myCompetitions.map((c: any, i: number) => (
+                      <li key={i} className="p-4 hover:bg-slate-800/40">
+                        <div className="flex justify-between items-start mb-1.5">
+                          <h3 className="font-bold text-slate-100 text-sm">{c.nombre}</h3>
+                          {getStatusBadge(c.estadoInscripcion)}
+                        </div>
+                        <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                          <Calendar size={12} className="text-blue-400" />{' '}
+                          {new Date(c.fechaInicio).toLocaleDateString('es-CO')}
+                        </p>
+                        <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1">
+                          <Target size={12} className="text-emerald-400" /> {c.ubicacion}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </ScrollRegion>
               )}
             </div>
 
             <div className="bg-slate-900/90 rounded-2xl border border-slate-800 overflow-hidden flex flex-col">
               <div className="p-4 border-b border-slate-800 bg-slate-950/50">
-                <h2 className="font-bold text-slate-100 text-sm flex items-center gap-2">
+                <h2 id="member-upcoming-trainings-title" className="font-bold text-slate-100 text-sm flex items-center gap-2">
                   <Clock size={17} className="text-emerald-400" /> Próximos Entrenamientos
                 </h2>
               </div>
@@ -506,21 +509,23 @@ export default function MemberDashboard() {
                   No hay entrenamientos programados próximos.
                 </p>
               ) : (
-                <ul className="divide-y divide-slate-800 flex-1 overflow-y-auto max-h-80">
-                  {activitiesData.upcomingTrainings?.slice(0, 5).map((t: any, i: number) => (
-                    <li key={i} className="p-4 hover:bg-slate-800/40">
-                      <h3 className="font-bold text-slate-100 text-sm mb-1">{t.titulo}</h3>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                        <Calendar size={12} className="text-blue-400" />
-                        {new Date(t.fechaHora).toLocaleDateString('es-CO')} ·{' '}
-                        {new Date(t.fechaHora).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
+                <ScrollRegion labelledBy="member-upcoming-trainings-title" className="flex-1 max-h-80">
+                  <ul className="divide-y divide-slate-800">
+                    {activitiesData.upcomingTrainings?.slice(0, 5).map((t: any, i: number) => (
+                      <li key={i} className="p-4 hover:bg-slate-800/40">
+                        <h3 className="font-bold text-slate-100 text-sm mb-1">{t.titulo}</h3>
+                        <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                          <Calendar size={12} className="text-blue-400" />
+                          {new Date(t.fechaHora).toLocaleDateString('es-CO')} ·{' '}
+                          {new Date(t.fechaHora).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </ScrollRegion>
               )}
             </div>
           </div>

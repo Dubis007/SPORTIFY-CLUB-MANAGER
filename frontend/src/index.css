@@ -30,9 +30,11 @@
     outline-offset: 2px !important;
   }
 
-  /* Tablas con desplazamiento (TableRegion): el recuadro recibe el foco con Tab para desplazarlo con las flechas.
-     El anillo va por dentro porque el contenedor de cada tabla recorta lo que sobresale (overflow-hidden). */
-  .table-region:focus-visible {
+  /* Tablas con desplazamiento (TableRegion) y listas de solo texto que no caben (ScrollRegion): el recuadro recibe el
+     foco con Tab para desplazarlo con las flechas. El anillo va por dentro porque la tarjeta que los contiene recorta
+     lo que sobresale (overflow-hidden). */
+  .table-region:focus-visible,
+  .scroll-region:focus-visible {
     outline: 2px solid rgb(96 165 250);
     outline-offset: -2px;
   }
@@ -389,7 +391,8 @@ html[data-theme="light"] input:focus-visible,
 html[data-theme="light"] select:focus-visible,
 html[data-theme="light"] textarea:focus-visible,
 html[data-theme="light"] label:has(:focus-visible),
-html[data-theme="light"] .table-region:focus-visible {
+html[data-theme="light"] .table-region:focus-visible,
+html[data-theme="light"] .scroll-region:focus-visible {
   outline-color: #1d4ed8 !important;
 }
 
