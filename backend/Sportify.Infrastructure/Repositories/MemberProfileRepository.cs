@@ -50,13 +50,14 @@ public class MemberProfileRepository : IMemberProfileRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Entrenamiento>> GetUpcomingTrainingsAsync(DateTime fromDate)
-    {
-        return await _context.Entrenamientos
-            .Where(e => e.FechaHora >= fromDate && e.EliminadoEn == null)
-            .OrderBy(e => e.FechaHora)
-            .ToListAsync();
-    }
+    /// <summary>Una sesión sigue siendo próxima hasta que termina (FechaFin >= ahora en hora de Colombia).</summary>
+    public static IQueryable<Entrenamiento> UpcomingTrainingsQuery(SportifyDbContext context, DateTime fromDate) =>
+        context.Entrenamientos
+            .Where(e => e.FechaFin >= fromDate && e.EliminadoEn == null)
+            .OrderBy(e => e.FechaHora);
+
+    public async Task<IEnumerable<Entrenamiento>> GetUpcomingTrainingsAsync(DateTime fromDate) =>
+        await UpcomingTrainingsQuery(_context, fromDate).ToListAsync();
 
     public async Task<IEnumerable<Asistencia>> GetAttendancesByUserIdAsync(int userId)
     {

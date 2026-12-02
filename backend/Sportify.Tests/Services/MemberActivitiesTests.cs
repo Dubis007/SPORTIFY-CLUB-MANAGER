@@ -1,7 +1,10 @@
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Sportify.Application.Interfaces;
 using Sportify.Application.Services;
 using Sportify.Domain.Entities;
+using Sportify.Infrastructure.Persistence;
+using Sportify.Infrastructure.Repositories;
 
 namespace Sportify.Tests.Services;
 
@@ -40,5 +43,17 @@ public class MemberActivitiesTests
         var actividades = await new MemberProfileService(repo.Object, Mock.Of<IUserRepository>()).GetActivitiesAsync(8);
 
         Assert.Equal(esperados, string.Join(",", actividades.UpcomingTrainings.Select(t => t.Titulo)));
+    }
+
+    [Fact]
+    public void UpcomingTrainingsQuery_FiltraPorFechaFinParaMantenerSesionesEnCurso()
+    {
+        using var context = new SportifyDbContext(
+            new DbContextOptionsBuilder<SportifyDbContext>().UseMySQL("Server=localhost;Database=sin_conexion").Options);
+
+        var sql = MemberProfileRepository.UpcomingTrainingsQuery(context, new DateTime(2026, 12, 2, 16, 30, 0)).ToQueryString();
+
+        Assert.Contains("FechaFin", sql);
+        Assert.DoesNotContain("`FechaHora` >=", sql);
     }
 }

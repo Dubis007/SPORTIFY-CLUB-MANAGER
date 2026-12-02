@@ -10,7 +10,8 @@ public interface ITrainingService
         string? requesterRole = null,
         int? year = null,
         int? month = null,
-        string? categoria = null);
+        string? categoria = null,
+        bool onlyUpcoming = false);
 
     Task<TrainingFormOptionsDto> GetFormOptionsAsync(int? actingCoachId = null);
     Task<TrainingDto> CreateAsync(SaveTrainingDto dto, int? actingCoachId = null);

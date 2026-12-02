@@ -564,4 +564,51 @@ public class TrainingServiceTests
         Assert.Equal(15, camiloSummary.TotalAsistenciasEfectivas);
         Assert.Equal(15, camiloSummary.Sesiones.Count);
     }
+
+    [Fact]
+    public async Task GetAllAsync_OnlyUpcoming_ConservaSesionesEnCursoHastaSuFechaFin()
+    {
+        var ahora = Sportify.Domain.Time.ColombiaClock.Now;
+        var mockRepo = new Mock<ITrainingRepository>();
+        mockRepo.Setup(r => r.GetAllActiveAsync()).ReturnsAsync(new List<Entrenamiento>
+        {
+            new()
+            {
+                Id = 1,
+                EntrenadorId = 3,
+                Titulo = "Ya terminada",
+                FechaHora = ahora.AddHours(-3),
+                FechaFin = ahora.AddMinutes(-1)
+            },
+            new()
+            {
+                Id = 2,
+                EntrenadorId = 3,
+                Titulo = "En curso",
+                FechaHora = ahora.AddMinutes(-30),
+                FechaFin = ahora.AddMinutes(30)
+            },
+            new()
+            {
+                Id = 3,
+                EntrenadorId = 3,
+                Titulo = "Futura",
+                FechaHora = ahora.AddHours(2),
+                FechaFin = ahora.AddHours(4)
+            },
+            new()
+            {
+                Id = 4,
+                EntrenadorId = 9,
+                Titulo = "De otro entrenador",
+                FechaHora = ahora.AddHours(1),
+                FechaFin = ahora.AddHours(2)
+            }
+        });
+
+        var service = new TrainingService(mockRepo.Object);
+        var proximos = (await service.GetAllAsync(requesterUserId: 3, requesterRole: "ENTRENADOR", onlyUpcoming: true)).ToList();
+
+        Assert.Equal(new[] { "En curso", "Futura" }, proximos.Select(t => t.Titulo).ToArray());
+    }
 }

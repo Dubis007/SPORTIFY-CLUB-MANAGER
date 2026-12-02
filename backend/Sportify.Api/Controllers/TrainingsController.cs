@@ -41,16 +41,18 @@ public class TrainingsController : ControllerBase
 
     /// <summary>
     /// Lista sesiones de entrenamiento filtradas según el rol (ADMIN ve todo el mes, ENTRENADOR las suyas, MIEMBRO las de su categoría).
+    /// Con onlyUpcoming=true devuelve solo sesiones cuya FechaFin no ha pasado (incluyendo sesiones en curso).
     /// </summary>
     [HttpGet]
     [Authorize(Roles = "ADMIN,Admin,ENTRENADOR,MIEMBRO")]
     public async Task<IActionResult> GetAll(
         [FromQuery] int? year = null,
         [FromQuery] int? month = null,
-        [FromQuery] string? categoria = null)
+        [FromQuery] string? categoria = null,
+        [FromQuery] bool onlyUpcoming = false)
     {
         var (userId, role) = GetRequesterContext();
-        var trainings = await _trainingService.GetAllAsync(userId, role, year, month, categoria);
+        var trainings = await _trainingService.GetAllAsync(userId, role, year, month, categoria, onlyUpcoming);
         return Ok(trainings);
     }
 

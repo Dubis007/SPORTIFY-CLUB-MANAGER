@@ -29,7 +29,8 @@ public class TrainingService : ITrainingService
         string? requesterRole = null,
         int? year = null,
         int? month = null,
-        string? categoria = null)
+        string? categoria = null,
+        bool onlyUpcoming = false)
     {
         var trainings = await _repository.GetAllActiveAsync();
         var role = (requesterRole ?? string.Empty).Trim().ToUpperInvariant();
@@ -69,6 +70,17 @@ public class TrainingService : ITrainingService
                     !string.IsNullOrWhiteSpace(e.Categoria) &&
                     requestedCats.Contains(e.Categoria.ToUpperInvariant())).ToList();
             }
+        }
+
+        if (onlyUpcoming)
+        {
+            // Una sesión sigue en «Mis Próximos Entrenamientos» hasta que termina (FechaFin >= ahora en Colombia).
+            var ahoraColombia = ColombiaClock.Now;
+            return trainings
+                .Where(e => e.FechaFin >= ahoraColombia)
+                .OrderBy(e => e.FechaHora)
+                .Select(e => MapToDto(e))
+                .ToList();
         }
 
         return trainings.OrderByDescending(e => e.FechaHora).Select(e => MapToDto(e)).ToList();
