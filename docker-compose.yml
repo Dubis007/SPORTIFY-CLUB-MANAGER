@@ -1,6 +1,6 @@
 # Sportify Club Manager: entorno completo (BD + API + microservicios + frontend)
 # Uso: copiar .env.example a .env y ejecutar `docker compose up -d --build`
-# Guía paso a paso para WSL 2 / Ubuntu: docs/ciclo-vida/07_docker_wsl_ubuntu.md
+# Pasos, puertos y secretos: sección "Docker" del README.md
 services:
   db:
     image: mysql:8.4
