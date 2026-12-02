@@ -36,21 +36,24 @@ public class AlertsService : IAlertsService
             EnVentanaAlertaTemprana8Al15 = ColombiaClock.IsWithinEarlyPaymentAlertWindow(today)
         };
 
-        // 1. Verificar si el propio usuario tiene documento provisional pendiente de actualización
-        var currentUser = await _userService.GetByIdAsync(requesterUserId);
-        if (currentUser is not null && currentUser.RequiereActualizarDocumento)
+        // 1. Verificar documento provisional pendiente solo para MIEMBRO y ENTRENADOR (nunca ADMIN ni CONTADOR)
+        if (role is "MIEMBRO" or "ENTRENADOR")
         {
-            panel.RequiereActualizarDocumentoPropio = true;
-            panel.ToastsInmediatos.Add(new AlertNotificationItemDto
+            var currentUser = await _userService.GetByIdAsync(requesterUserId);
+            if (currentUser is not null && currentUser.RequiereActualizarDocumento)
             {
-                Tipo = "ACTUALIZAR_DOCUMENTO_PROVISIONAL",
-                Severidad = "WARNING",
-                UsuarioId = currentUser.Id,
-                NombreUsuario = $"{currentUser.Nombre} {currentUser.Apellido}".Trim(),
-                Titulo = "Actualización de Documento Obligatoria",
-                Mensaje = $"Tu cuenta registra un documento provisional ({currentUser.NumeroDocumento}). Por favor actualízalo a tu CC o TI definitiva.",
-                EsToastDirecto = true
-            });
+                panel.RequiereActualizarDocumentoPropio = true;
+                panel.ToastsInmediatos.Add(new AlertNotificationItemDto
+                {
+                    Tipo = "ACTUALIZAR_DOCUMENTO_PROVISIONAL",
+                    Severidad = "WARNING",
+                    UsuarioId = currentUser.Id,
+                    NombreUsuario = $"{currentUser.Nombre} {currentUser.Apellido}".Trim(),
+                    Titulo = "Actualización de Documento Obligatoria",
+                    Mensaje = $"Tu cuenta registra un documento provisional ({currentUser.NumeroDocumento}). Por favor actualízalo a tu CC o TI definitiva.",
+                    EsToastDirecto = true
+                });
+            }
         }
 
         // 2. Cumpleaños: Toast directo el día del cumpleaños + aviso en calendario 1 semana (7 días) antes

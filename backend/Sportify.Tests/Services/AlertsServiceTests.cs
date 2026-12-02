@@ -114,4 +114,42 @@ public class AlertsServiceTests
 
         Assert.Equal(alertas, panel.AlertasVencimiento1Semana.Count);
     }
+
+    [Theory]
+    [InlineData("MIEMBRO", true, true)]
+    [InlineData("ENTRENADOR", true, true)]
+    [InlineData("MIEMBRO", false, false)]
+    [InlineData("ENTRENADOR", false, false)]
+    [InlineData("ADMIN", true, false)]
+    [InlineData("CONTADOR", true, false)]
+    public async Task GetAlertsPanelAsync_DocumentoProvisional_SoloGeneraAlertaYToastParaMiembroYEntrenador(
+        string rol,
+        bool documentoProvisional,
+        bool debeGenerarAlerta)
+    {
+        var refDate = new DateTime(2026, 11, 10, 9, 0, 0);
+        var userMock = new Mock<IUserService>();
+        userMock.Setup(u => u.GetByIdAsync(10)).ReturnsAsync(new UserDto
+        {
+            Id = 10,
+            Nombre = "Usuario",
+            Apellido = rol,
+            NumeroDocumento = documentoProvisional ? "PROV-000010" : "1012345678",
+            RequiereActualizarDocumento = documentoProvisional
+        });
+        userMock.Setup(u => u.GetUpcomingBirthdaysAsync(7, refDate.Date))
+            .ReturnsAsync(new List<UpcomingBirthdayDto>());
+
+        var paymentMock = new Mock<IPaymentService>();
+        paymentMock.Setup(p => p.GetOverduePortfolioAsync(It.IsAny<int?>()))
+            .ReturnsAsync(new List<OverduePortfolioItemDto>());
+
+        var panel = await new AlertsService(userMock.Object, paymentMock.Object)
+            .GetAlertsPanelAsync(10, rol, refDate);
+
+        Assert.Equal(debeGenerarAlerta, panel.RequiereActualizarDocumentoPropio);
+        Assert.Equal(
+            debeGenerarAlerta ? 1 : 0,
+            panel.ToastsInmediatos.Count(t => t.Tipo == "ACTUALIZAR_DOCUMENTO_PROVISIONAL"));
+    }
 }
