@@ -86,8 +86,6 @@ jobs:
             - `ghcr.io/${{ steps.meta.outputs.owner }}/sportify-api:${{ steps.meta.outputs.version }}`
             - `ghcr.io/${{ steps.meta.outputs.owner }}/sportify-web:${{ steps.meta.outputs.version }}`
 
-            Detalle de cambios en [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md).
-
   deploy:
     name: Desplegar en Render
     runs-on: ubuntu-latest
