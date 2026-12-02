@@ -1279,7 +1279,7 @@ Respuestas del responsable:
 | 17 | Docker | Las imágenes todavía no se construyen | Sin cambios |
 | 18 | CI | Agregar las pruebas de los microservicios | `9cc77b19`, `8a7f346c` |
 
-Esta sección es el estado vigente. El código corresponde a `1bba1bf2` y las dependencias del frontend, a `8cdc7c6d`. Las reglas de negocio (RN-04 y RN-06) se actualizaron en `417fce5f`, y esta sección se registra en el commit siguiente.
+Esta sección es el estado vigente. El código corresponde a `1bba1bf2` y las dependencias del frontend, a `8cdc7c6d`. Las reglas de negocio (RN-04 y RN-06) se actualizaron en `417fce5f`; esta sección se registró en `e7ccc4a7` y se completó en el commit siguiente.
 
 ### L.1 Commits (70)
 
@@ -1373,7 +1373,7 @@ Esta sección es el estado vigente. El código corresponde a `1bba1bf2` y las de
 | `1bba1bf2` | En las actividades del deportista, las competencias y los próximos entrenamientos se desplazan cuando no caben y sus filas son solo texto: con el teclado no había cómo recorrerlas (axe `scrollable-region-focusable`). Mientras no caben son una región con el nombre de su título que recibe el foco (`ScrollRegion`). | Pruebas unitarias; `54`, `56` |
 | `8cdc7c6d` | `npm audit` del frontend en 0: `react-router` y `react-router-dom` pasan a 7.18.7 (dos avisos altos) y `cross-spawn`, a 7.1.2 (uno crítico, solo de desarrollo). Solo cambia `package-lock.json`; la aplicación de desarrollo lo usa después de `npm ci` en `frontend`. | Suites del frontend; `npm audit`; `01` |
 
-**Documentación (2):** `417fce5f` suma a RN-04 cómo se manejan los montos y a RN-06 las sedes y los planes que se eliminan sin historial (`docs/requisitos/reglas_negocio.md`). Esta sección se registra en el commit siguiente. Ninguno de los dos cambia la aplicación.
+**Documentación (3):** `417fce5f` suma a RN-04 cómo se manejan los montos y a RN-06 las sedes y los planes que se eliminan sin historial (`docs/requisitos/reglas_negocio.md`). `e7ccc4a7` registra esta sección, y el commit siguiente le suma el borrado de membresías (L.5 y L.6). Ninguno cambia la aplicación.
 
 ### L.2 Reglas vigentes que cambiaron en el ciclo
 
@@ -1507,6 +1507,7 @@ Además, sobre `1bba1bf2`:
    - La API entrega hasta 100 elementos por página (`PaginationParams.MaxPageSize`), igual en la bitácora y las evaluaciones. Las listas de pagos de la pantalla piden 10 o 20.
    - Ante un monto mal escrito, el mensaje de la API pone de ejemplo «50000.50» (`InvariantDecimalModelBinder`), aunque mensualidades y abonos no aceptan centavos. El precio de un plan y el costo de una competencia sí los aceptan por la API; los formularios no.
    - El formulario de competencias exige un costo de al menos $1.000, pero la API acepta desde $0 (`CompetitionDtos`). Con un costo de $1 a $999 la inscripción no se puede pagar, porque un pago empieza en $1.000; con costo $0, la API no compara el monto y acepta cualquier pago válido.
+   - Cuando el administrador elimina una membresía, se borran con ella sus pagos, con los comprobantes del disco, sus liquidaciones y sus movimientos de saldo a favor; solo queda el registro en la bitácora (`MembershipRepository.HardDeleteAsync`). Se rechaza si el saldo a favor que generó ya se usó en otra membresía. Viene del bloque 7 (`537eb69a`). El 1 de diciembre no se cambió: el mínimo pedido era de planes, sin tocar el dinero.
 2. **Planes.**
    - Un cambio de precio o de duración también se aplica a las cuotas sin pagar de las membresías que usan el plan, incluso a las de periodos pasados (HU-ADMIN-03 CA-03). El formulario lo advierte cuando el plan está en uso.
    - `GET /api/plans` responde sin sesión e incluye los planes desactivados. `GET /api/memberships/plans`, también sin sesión, solo da los activos. Cuántas membresías usan cada plan solo se le envía al administrador.
@@ -1544,7 +1545,7 @@ Además, sobre `1bba1bf2`:
 
 ### L.6 Pendientes
 
-1. **Publicación.** Hay 11 commits locales sobre `origin` (`0d20d4e6`), contando los 2 de documentación, sin cargar: por la respuesta 16, nada se carga hasta tener todo listo.
+1. **Publicación.** Hay 12 commits locales sobre `origin` (`0d20d4e6`), contando los 3 de documentación, sin cargar: por la respuesta 16, nada se carga hasta tener todo listo.
 2. **Dependencias del frontend.** Para que la aplicación de desarrollo use el lockfile de `8cdc7c6d`, hay que detener `npm run dev` y ejecutar `npm ci` en `frontend`: sus `node_modules` siguen con `react-router` 7.18.4.
 3. **Antes del próximo despliegue en Render:** `JwtSettings__Secret` y `EncryptionSettings__MasterKey` (H.4).
 4. **Docker:** las imágenes todavía no se construyen (respuesta 17).
@@ -1554,6 +1555,7 @@ Además, sobre `1bba1bf2`:
    - si `ConfirmDialogModal` y los demás diálogos `div` pasan a `<dialog>`;
    - si la API también rechaza la aprobación de un pago sin comprobante, y si 100 elementos por página está bien;
    - si la API también exige un costo de al menos $1.000 en las competencias, como el formulario;
+   - si eliminar una membresía con pagos debe seguir borrándolos, o si con pagos solo se cancela, como una sede con historial solo se desactiva;
    - si un cambio de precio o de duración de un plan debe cambiar las cuotas sin pagar de sus membresías;
    - si `GET /api/plans`, con los planes desactivados, y `GET /api/memberships/plans` siguen respondiendo sin sesión;
    - si una sesión sigue en «Mis Próximos Entrenamientos» del entrenador hasta que termine;
@@ -1581,8 +1583,8 @@ No hay llaves reales: las de `prod-check` se generan al azar en cada ejecución 
 
 ### L.8 Estado operativo vigente
 
-- **Rama:** `Requerimientos_en_Automatico`, con 11 commits sobre `origin` (`0d20d4e6`) sin cargar.
-- **Código:** `1bba1bf2`; dependencias del frontend, `8cdc7c6d`; reglas de negocio, `417fce5f`. Este documento se registra en el commit siguiente.
+- **Rama:** `Requerimientos_en_Automatico`, con 12 commits sobre `origin` (`0d20d4e6`) sin cargar.
+- **Código:** `1bba1bf2`; dependencias del frontend, `8cdc7c6d`; reglas de negocio, `417fce5f`. Este documento se registró en `e7ccc4a7` y se completó en el commit siguiente.
 - **Pruebas:** 1.091 en verde: 674 del backend, 373 del frontend y 44 de los microservicios. Tipos y lint sin errores y build correcto. Sin dependencias vulnerables: NuGet y `npm audit` de los microservicios en 0, y el del frontend también desde `8cdc7c6d`.
 - **Navegador:** la corrida final pasa completa con sus repeticiones, sin infracciones de WCAG 2.2 A/AA en las 156 revisiones de axe de `54`. La batería anterior pasa con las expectativas al día, con contraste 0 en oscuro y 0 en claro, y la de seguridad no confirma vulnerabilidades. `tema-check` 9/9 y `prod-check` sin fallas.
 - **Bases de datos:** `sportify_db` sin tocar. `sportify_e2e` se borró al terminar.
