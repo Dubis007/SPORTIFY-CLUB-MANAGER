@@ -1095,7 +1095,7 @@ Decisiones tomadas al preguntar:
 - **Tablas:** el recuadro con desplazamiento se enfoca con Tab y se desplaza con las flechas.
 - **QR:** se conserva la regeneración de `63ed5dc6` (J.2, fila 1). En este ciclo se documenta y se prueba en navegador.
 
-Esta sección es el estado vigente. El código corresponde a `aec35648`; este documento se registra en el commit siguiente.
+Fue el estado vigente hasta el 2026-11-24; lo hecho después y el estado actual están en la Sección L. El código corresponde a `aec35648`; este documento se registra en el commit siguiente.
 
 ### K.1 Commits (6)
 
@@ -1232,7 +1232,7 @@ Fuera del repositorio, en `PROYECTO\Evidencias_Prueba_Navegador_2026-11-24\`. Su
 
 Los JWT se reemplazaron por `[JWT eliminado]` y las secuencias hexadecimales largas se abreviaron. Las capturas de `37` llevan el QR tapado. Los QR que se ven en otras capturas son de `sportify_e2e`, la base de prueba que se eliminó al terminar, y no verifican en ninguna otra base.
 
-### K.8 Estado operativo vigente
+### K.8 Estado operativo al 2026-11-24, noche (histórico; el vigente está en L.8)
 
 - **Rama:** `Requerimientos_en_Automatico`, con 60 commits sobre `origin` (`6cc85689`) y sin `git push`.
 - **Código:** `aec35648`. Este documento se registra en el commit siguiente.
@@ -1242,3 +1242,350 @@ Los JWT se reemplazaron por `[JWT eliminado]` y las secuencias hexadecimales lar
 - **Árbol de trabajo:** limpio después de este commit. Los 2 stashes de GitHub Desktop siguen sin tocar.
 - **Skill:** `modern-web-guidance` 1.0.2.
 - **Evidencias:** `PROYECTO\Evidencias_Prueba_Navegador_2026-11-24\`.
+
+---
+
+## L. Las 18 respuestas, la prueba con 14 cuentas, sedes y planes que se pueden depurar, y la corrida final (24 de noviembre al 2 de diciembre de 2026)
+
+Pedido del responsable del producto:
+1. **Responder las 18 decisiones** que dejó abiertas la Sección K. Lo que no se contestó queda igual y se pregunta al final.
+2. **Probar con 10 miembros, 2 entrenadores, 1 contador y 1 administrador**: casos, carnets, competencias, todo. Contar cómo fue.
+3. Corregir con la skill de Modern Web Guidance, un commit por corrección y sin secretos en los commits.
+4. **1 de diciembre:**
+   - Sedes: agregar, activar, desactivar y eliminar, «por si se quiere limpiar el espacio luego de varias sedes».
+   - Planes de membresía: editar, activar, desactivar y eliminar, «para no saturar la página», dejando mínimo uno. El mínimo es de planes: las membresías asignadas y el dinero no se tocan.
+   - Seguir con las pruebas **sin tomar capturas**: revisar el funcionamiento, las rutas, las pruebas y las correcciones pendientes.
+
+Respuestas del responsable:
+
+| # | Pregunta | Respuesta | Commit |
+| :-: | :-- | :-- | :-- |
+| 1 | Dos abonos aprobados a la vez (K.5.1) | Corregir antes de desplegar, bloqueando la membresía mientras se aprueba | `6ff49926` |
+| 2 | Reactivar una membresía cancelada (K.5.2) | Bloquear la reactivación | `ba51dd30` |
+| 3 | El primer pago de una membresía `PENDIENTE` cubría dos periodos (K.5.3) | Se paga mes vencido: el de enero se paga en febrero. Si a mitad de mes un deportista se accidenta y no puede continuar, se cobran los días entrenados de ese mes | `e9e5536c`, `f5086a59` |
+| 4 | Decimales del formulario multipart (K.5.4) | Corregirlos | `9929640b`, `d4b4be12` |
+| 5 | Sesión en `localStorage` | Si ya funciona, mantenerla | Sin cambios |
+| 6 | CSRF opcional | Exigirlo | `c92b2794` |
+| 7 | Vigencia anunciada de 8 horas con un token de 60 minutos | 60 minutos y que la sesión se renueve | `f8fbbb3f` |
+| 8 | Tope de un abono | Secciones aparte: los aprobados descuentan y los pendientes quedan pendientes. El dinero que sobre queda como saldo a favor | `85ba3996` |
+| 9 | Sobrante de una mensualidad | Saldo a favor | `85ba3996` |
+| 10 | Mes liquidado en $0 | No cuenta | Sin cambios |
+| 11 | Redondeo | Pesos, mitad hacia arriba | Sin cambios |
+| 12 | Pagar la deuda de una membresía cancelada | No la reactiva | Sin cambios |
+| 13 | QR de 64 caracteres | Se regeneran todos, para que la información esté siempre actualizada | `8d3c998b` |
+| 14 | Tema de las cuentas nuevas | Según el sistema | Sin cambios |
+| 15 | Cuentas que ya existían en oscuro, y paleta clara sin JavaScript | Todas según el sistema, como prefiera cada usuario | `2b4fa276` |
+| 16 | Cuándo hacer `git push` | No se carga nada hasta tener todo listo | Sin cambios |
+| 17 | Docker | Las imágenes todavía no se construyen | Sin cambios |
+| 18 | CI | Agregar las pruebas de los microservicios | `9cc77b19`, `8a7f346c` |
+
+Esta sección es el estado vigente. El código corresponde a `1bba1bf2` y las dependencias del frontend, a `8cdc7c6d`. Las reglas de negocio (RN-04 y RN-06) se actualizaron en `417fce5f`, y esta sección se registra en el commit siguiente.
+
+### L.1 Commits (70)
+
+**Las 18 respuestas (13):**
+
+| Commit | Cambio |
+| :-- | :-- |
+| `6ff49926` | `IMemberAccountLock` bloquea con `SELECT … FOR UPDATE` la fila del titular y las de sus membresías mientras se aprueba, rechaza o registra un pago, se autoriza la mora o se cambia una membresía. Los repositorios guardan solo las columnas que cambiaron. |
+| `ba51dd30` | Una membresía cancelada no vuelve a ACTIVA (400). Cancelar pide confirmación y el estado se guarda con un botón. |
+| `e9e5536c` | Cobro por mes vencido (L.2). Cada pago cubre exactamente un periodo. |
+| `f5086a59` | Comprobantes, agenda e inscripciones usan la hora de Colombia. |
+| `85ba3996` | Saldo a favor (`MovimientosSaldoFavor`). Solo los abonos aprobados descuentan. |
+| `9929640b` | Los montos del formulario se leen igual que los del JSON, con punto para los centavos; otro formato responde 400. |
+| `d4b4be12` | Pagos y planes aceptan de $1.000 a $999.999.999; el costo de una competencia, hasta ese tope. |
+| `c92b2794` | El token anti-CSRF es obligatorio en toda petición con sesión que no sea de lectura (403 `CSRF_TOKEN_INVALID`) y solo le sirve a su usuario. |
+| `f8fbbb3f` | `POST /api/auth/renew`: sesión de 60 minutos que se renueva mientras se use, con aviso en un `<dialog>` y 12 horas como máximo. |
+| `8d3c998b` | Otro código QR cuando cambian los datos del carnet (`Usuarios.CarnetQrHuella`). |
+| `2b4fa276` | Todas las cuentas siguen el tema del sistema; quien eligió el claro lo conserva. |
+| `9cc77b19` | Los microservicios responden 400 o 401 a peticiones inválidas en lugar de caerse. Pruebas: 44 (antes 11). |
+| `8a7f346c` | El CI y la liberación corren los tipos y las pruebas de los microservicios. |
+
+**Correcciones que salieron de la prueba con 14 cuentas (38):**
+
+| Commit | Asunto |
+| :-- | :-- |
+| `b2d00acf` | fix(usuarios): no aceptar el mismo documento en dos cuentas |
+| `5036c6d0` | fix(usuarios): validar la fecha de nacimiento |
+| `c6082ab0` | fix(usuarios): rechazar un rol que no existe y un correo demasiado largo |
+| `efbc2f4f` | fix(usuarios): no dejar el club sin un administrador activo |
+| `bb6aa3c8` | fix(usuarios): calcular la categoría de CLUB con la edad y no dársela al personal |
+| `9e58ff0e` | fix(cuentas): exigir entre 8 y 72 caracteres al cambiar la contraseña |
+| `7a47eaa8` | fix(seguridad): no revelar en el inicio de sesión qué correos tienen cuenta |
+| `d0c6f4a9` | fix(formularios): mostrar dentro del diálogo por qué no se guardó |
+| `989bc013` | fix(entrenamientos): validar horario, cupo, categoría y a quién se registra |
+| `7b42511a` | fix(competencias): validar fechas y longitud de los datos |
+| `502522d5` | fix(inscripciones): convocar solo a deportistas activos y a competencias que existen |
+| `9a51cee0` | fix(evaluaciones): validar puntaje, posición e inscripción confirmada |
+| `b1cb0cfd` | fix(membresias): asignar solo a deportistas activos y revisar el año de la fecha |
+| `7bb6bc39` | fix(sedes): exigir los datos, limitar su longitud y limpiar los textos |
+| `477c6c2f` | fix(accesibilidad): asociar las etiquetas de sedes, planes e inscripciones |
+| `22de10a7` | fix(textos): limitar los textos largos para que quepan cifrados en su columna |
+| `af7a7ea5` | test(competencias): indicar el lugar, que ahora es obligatorio |
+| `534b01f1` | fix(concurrencia): responder bien a peticiones simultáneas de una misma cuenta |
+| `a33923c7` | fix(formularios): mostrar por qué no se envía un texto con etiquetas o código |
+| `7b14f7e0` | fix(pagos): mostrar al deportista qué pagó, cuándo se revisó y por qué se rechazó |
+| `fcbeadaf` | fix(pagos): aplicar los filtros a todos los pagos y buscar por deportista y fechas |
+| `8287592f` | fix(contabilidad): calcular los totales con todos los pagos y no con la página visible |
+| `0d58a51a` | fix(pagos): no dejar escrito el motivo de un rechazo cancelado |
+| `2534342c` | fix(seguridad): limitar las métricas con ingresos a administración y contabilidad |
+| `ea5ab9ed` | fix(pagos): registrar un solo ingreso con doble clic |
+| `1fdf5891` | fix(entrenamientos): mostrar en la asistencia solo lo que quedó guardado |
+| `0371c05c` | fix(entrenamientos): mostrar los próximos entrenamientos que sí siguen |
+| `5b95c0ab` | fix(convocatorias): decir al deportista por qué no pudo responder |
+| `48e1087a` | fix(formularios): nombrar lo que se va a eliminar o desactivar |
+| `41485a59` | fix(evaluaciones): ofrecer solo las inscripciones pendientes por evaluar |
+| `bf70d64a` | fix(bitacora): filtrar el día final completo y decir si se activó o desactivó |
+| `3ea28ce0` | fix(tablero): contar la mora y los deportistas al día con las reglas de cobro |
+| `2532752b` | fix(asistencias): medir la inasistencia por la fecha del entrenamiento |
+| `31b3aa31` | fix(reportes): listar solo deportistas en el reporte de miembros activos |
+| `b7d14098` | fix(reportes): usar la hora y los pesos de Colombia en cualquier servidor |
+| `05d0cf4d` | fix(planes): crear los planes habilitados y no asignar uno desactivado |
+| `f5d2d5c2` | fix(sedes): no desactivar las modalidades oficiales ni asignar sedes inactivas |
+| `558cb09d` | fix(calendario): separar el botón del día de los de sus eventos |
+
+**Sección de fallos del 25 de noviembre (8):**
+
+| Commit | Asunto |
+| :-- | :-- |
+| `59eee8c1` | fix(accesibilidad): anunciar los errores de página y ordenar los títulos |
+| `3b95df50` | fix(entrenamientos): separar el error del formulario del de la página |
+| `5c1e0943` | fix(pagos): nombrar el pago en los botones de revisión del contador |
+| `3c93b7f1` | fix(tablero): liberar la memoria del PDF al descargar un reporte |
+| `dcd17d97` | fix(pagos): no ofrecer la aprobación de un pago sin comprobante |
+| `301051ba` | fix(pagos): mostrar máximo 20 pagos por página |
+| `f829b31a` | fix(pagos): no registrar pagos con centavos |
+| `0828f077` | fix(accesibilidad): nombrar cada fila de la liquidación por asistencias |
+
+**1 y 2 de diciembre (11):**
+
+| Commit | Cambio | Comprobación |
+| :-- | :-- | :-- |
+| `cf3f10a3` | Sedes: activar, desactivar y eliminar de verdad las que no tienen historial (L.2). Formulario en `<dialog>` nativo. | Pruebas unitarias; `52c` |
+| `0d20d4e6` | El «Reintentar» de la asistencia era casi invisible al pasar el puntero en tema claro. | `31` |
+| `1ca4d53a` | Planes: editar, activar, desactivar y eliminar, siempre con uno activo (L.2). | Pruebas unitarias; `52c` |
+| `27c4f5f0` | El aviso de fin de sesión mostraba «p. m.. Revisa tu conexión». | `53b` |
+| `3c8228dd` | En el teléfono, el menú lateral es un diálogo modal: el foco entra en él, el resto queda inerte y Esc lo cierra. | Pruebas unitarias; `54` |
+| `1995fad0` | Los avisos sin datos de las actividades del miembro ya no van dentro de listas vacías (axe `list`). | `54` |
+| `65e2708e` | A 390 px, las etiquetas ocultas de las filas ensanchaban la página de membresías hasta 815 px. `TableRegion` pasa a `relative`. | `54` |
+| `963f8ca7` | El ingreso, la recuperación de clave y la verificación pública del carnet usan `<main>`. | `54` |
+| `de27039e` | La marca, la sesión y la telemetría de la barra lateral de escritorio habían quedado fuera de toda región tras `3c8228dd`; un `<aside>` las vuelve a agrupar. | `54` |
+| `1bba1bf2` | En las actividades del deportista, las competencias y los próximos entrenamientos se desplazan cuando no caben y sus filas son solo texto: con el teclado no había cómo recorrerlas (axe `scrollable-region-focusable`). Mientras no caben son una región con el nombre de su título que recibe el foco (`ScrollRegion`). | Pruebas unitarias; `54`, `56` |
+| `8cdc7c6d` | `npm audit` del frontend en 0: `react-router` y `react-router-dom` pasan a 7.18.7 (dos avisos altos) y `cross-spawn`, a 7.1.2 (uno crítico, solo de desarrollo). Solo cambia `package-lock.json`; la aplicación de desarrollo lo usa después de `npm ci` en `frontend`. | Suites del frontend; `npm audit`; `01` |
+
+**Documentación (2):** `417fce5f` suma a RN-04 cómo se manejan los montos y a RN-06 las sedes y los planes que se eliminan sin historial (`docs/requisitos/reglas_negocio.md`). Esta sección se registra en el commit siguiente. Ninguno de los dos cambia la aplicación.
+
+### L.2 Reglas vigentes que cambiaron en el ciclo
+
+- **Cobro por mes vencido.**
+  - `FechaFin` es el último día del periodo sin pagar más antiguo. La cuota se paga desde que el periodo termina hasta el día 15 siguiente; desde el 16 está vencida y el carnet queda inactivo, salvo autorización para entrenar en mora.
+  - Cada pago aprobado cubre exactamente un periodo. Antes, el primer pago de una membresía cubría dos (K.5.3).
+  - Al cancelarse o reemplazarse una membresía se cobran los periodos que terminaron y la deuda no crece más. Del periodo en curso solo se cobran los días entrenados liquidados como `CASO_ESPECIAL`.
+  - Un mes liquidado en $0 no es una cuota. Los valores van en pesos, mitad hacia arriba.
+- **Pagos.**
+  - Mientras se aprueba, rechaza o registra un pago, la cuenta del titular y sus membresías quedan bloqueadas; así dos aprobaciones simultáneas no pierden una suma ni aprueban dos veces el mismo pago.
+  - Solo los abonos aprobados descuentan de la cuota; los que esperan revisión se muestran aparte.
+  - Lo que sobra queda como saldo a favor. Administración o contabilidad lo aplican a la cuota más antigua (`POST /api/payments/credit/{usuarioId}/apply`); no crea otro pago.
+  - Los pagos van en pesos enteros, de $1.000 a $999.999.999. Con centavos, la API responde «El monto debe ser un valor en pesos, sin centavos.». El de una competencia con costo debe ser igual a ese costo, que puede llevar centavos.
+  - Una membresía cancelada no se reactiva, ni a mano ni al pagar lo vencido.
+- **Sesión.** El token dura 60 minutos y se renueva mientras se use el sistema, con un máximo de 12 horas. A quien no lo usa se le avisa 5 minutos antes y en el último minuto. Las peticiones con sesión que no son de lectura exigen el token anti-CSRF.
+- **Carnet.** El QR vale solo con los datos con que se generó; si cambian, se genera otro y el anterior deja de servir.
+- **Tema.** Todas las cuentas siguen el tema del sistema, salvo las que eligieron claro u oscuro.
+- **Sedes (RN-12).** Se activan y desactivan cuando se quiera. Se eliminan de la base solo si ningún usuario, de cualquier rol o estado, ni ningún entrenamiento, ni siquiera borrado, la usó. ESCUELA y CLUB no se desactivan ni se eliminan.
+- **Planes (RN-13).** Se editan, activan y desactivan cuando se quiera. Se eliminan solo si ninguna membresía, de cualquier estado, los usa. Siempre queda al menos un plan activo, también ante dos cambios simultáneos.
+
+### L.3 Verificación
+
+Los recorridos comprobaron el funcionamiento sin tomar capturas (L.7). Corrieron con Playwright 1.65.1 (Chromium 1243) y axe-core 4.10.2 sobre una copia del repositorio sin el sembrador demo, con la API, los microservicios y Vite en puertos propios (5200, 5201, 5202 y 5273). La aplicación de desarrollo, en 5000 y 5173, siguió corriendo y no se tocó.
+- La base `sportify_e2e` se recreó antes de cada recorrido y se borró al terminar. `sportify_db` no se tocó.
+- `50`–`56` recorren un club sobre una sola base, y cada uno usa lo que dejan los anteriores. `04`, `05`, `12` y `13` comparten otra base, y `20` y `22`, otra.
+- La fase «comprobar» de `33` va después de reiniciar la API.
+
+**Corrida final**, sobre `de27039e`, el 2 de diciembre. El club tiene 14 personas: el administrador, el contador y el entrenador sembrados, una segunda entrenadora y 10 deportistas de las dos sedes, uno sembrado y nueve creados por `50`.
+
+| Recorrido | Script | Resultado |
+| :-- | :-- | :-- |
+| Operaciones simultáneas sobre la cuenta de un titular | `40` | 10/10 |
+| Saldo a favor: se genera, se aplica y nunca dos veces | `41` | 31/31 |
+| Token anti-CSRF obligatorio y montos del formulario | `42` | 32/32 |
+| Renovación de la sesión | `43` | 32/32, sin 7 comprobaciones (abajo); repetido: **39/39** |
+| Código QR del carnet, siempre el vigente | `44` | 63/63 |
+| Peticiones simultáneas sobre un mismo deportista | `45` | 22 correctas, 0 fallas |
+| Cuentas, recuperación de clave, bloqueo, categorías, fichas médicas y carnets de las 14 personas | `50` | 91/91 |
+| Membresías, mes vencido, mensualidad, abonos y saldo a favor | `51a` | 59/59 |
+| Liquidación por asistencias, accidente a mitad de mes, mora, baja y regreso | `51b` | 52/52 |
+| Rechazos, pagos manuales, filtros, reportes y permisos de pagos | `51c` | 82/82 |
+| Entrenamientos con dos entrenadores y asistencia en sus cuatro estados | `52a` | 59/60 (abajo); repetido: **60/60** |
+| Competencias, convocatorias, pago de la inscripción y observaciones técnicas | `52b` | 79/79 |
+| Calendario por rol, alertas, tableros, bitácora, planes, sedes y reportes | `52c` | 174/174 |
+| Tema por cuenta, avisos al iniciar sesión y token anti-CSRF, en dos navegadores | `53a` | 46/46 |
+| Aviso de sesión por terminar, con tokens de 6 minutos | `53b` | 52/52 |
+| Accesibilidad de 39 pantallas, en escritorio y teléfono y con los dos temas: 156 revisiones de axe | `54` | 145/147 (abajo); repetido: **147/147** |
+| Doble clic en cada botón de enviar con la red lenta | `55` | 12/12 |
+| Listas desplazables con el teclado | `56` | **19/19** |
+
+- **`43`:** a la corrida le faltó la clave con la que firma la API de la copia (`E2E_JWT_SECRET`), así que se saltó las 7 comprobaciones que firman sus propios tokens, como el tiempo máximo de 12 horas, el formato anterior a `f8fbbb3f` y la tolerancia del reloj. Se repitió sobre `8cdc7c6d` con la clave de desarrollo de la copia, que el script lee sin imprimirla.
+- **`52a`:** corrió a la 1:11 a. m., y la comprobación de los próximos entrenamientos suponía que la sesión de las 6:00 de ese día ya había empezado; el panel la mostraba primero, que es lo correcto a esa hora. La comprobación ahora depende de la hora. `50`–`52a` se repitieron sobre una base nueva con `1bba1bf2`: 91/91, 59/59, 52/52, 82/82 y 60/60.
+- **`53b`:** con tokens de 6 minutos, la aplicación renueva con 90 s por delante y avisa con 45 s, en seis cuentas a la vez, una por caso. El tiempo máximo de 12 horas no se alcanza en el navegador: lo cubren las pruebas unitarias y la repetición de `43`.
+- **`54`:** en las actividades de la deportista, la lista «Próximos Entrenamientos» no cabía en su alto máximo y el teclado no la alcanzaba (`scrollable-region-focusable`), en escritorio y en teléfono, con los dos temas. Lo corrige `1bba1bf2`. La repetición, sobre la misma base del club, no encontró infracciones de WCAG 2.2 A/AA ni avisos de buenas prácticas, y `56` comprobó la corrección con el teclado. Su primer intento dio 146/148 por una espera fija del arnés en el menú del teléfono.
+- El primer intento de `40`–`45` tuvo dos errores del arnés: a `42` le faltaba el nombre del comprobante de prueba (`E2E_RECIBO`), y el resumen contaba como falla la línea «fallas: 0» de `45`.
+
+**Batería anterior**, la del 24 de noviembre, sobre `1bba1bf2`:
+
+| Recorrido | Script | Resultado |
+| :-- | :-- | :-- |
+| Pantallas de los 4 roles | `01` | 4 inicios de sesión y 33 rutas sin 4xx/5xx, errores de consola ni peticiones fallidas |
+| Administrador | `04` | 27/27 |
+| Miembro, contador, entrenador y autenticación | `05` | 41/41 |
+| Comprobantes | `10` | 19/19 |
+| Arreglos del 12 de noviembre | `12` | 19/19 |
+| Formulario de sesiones | `13` | Medición: «Pedro Coach (ya no es entrenador activo)» mide 287 px y la columna deja 175 px, igual que el 24 de noviembre |
+| Módulos del 24 de noviembre | `30` | 41/41 |
+| Contraste | `31` | 0 fallos en oscuro, 0 en claro y 0 solo en claro, en 34 páginas |
+| Tema claro | `32` | Recorre 10 pantallas en claro y deja cada cuenta en «según el sistema», sin guardar capturas |
+| Sede renombrada | `33` | El nombre se conserva tras reiniciar la API |
+| Abonos y mora | `34` | 26/26 |
+| Tema según el sistema | `35` | 14/14 |
+| Tablas con teclado | `36` | 15/15 |
+| QR regenerados | `37` | Preparar 1/5 y comprobar 2/5: comprueba la regla anterior a `8d3c998b`; la nueva la cubre `44` |
+
+En el primer intento, `04` dio 25/27, `05` 40/41, `30` 37/41 y `34` 13/26. Esperaban botones, textos y cifras de antes de este ciclo: los nombres de lo que se elimina o desactiva (`48e1087a`), el mes vencido (`e9e5536c`) y el saldo a favor (`85ba3996`). Con las expectativas al día pasaron, sin cambios en la aplicación.
+
+**Seguridad** (`20`–`27`, sobre `1bba1bf2`): ninguna vulnerabilidad confirmada. Solo «confirman» las matrices de acceso a la ficha médica y al carnet, que es lo esperado. Con las reglas de este ciclo:
+- un abono de 1.000 COP aprobado no mueve la fecha de fin de la membresía, y un abono igual al total, cuando ya hay abonos aprobados en el periodo, responde 400;
+- el inicio de sesión anuncia que el token vence en 1 hora, lo mismo que dura; el 24 de noviembre anunciaba 8 horas.
+
+El cupo de inicio de sesión es por IP: tras 35 intentos fallidos desde `127.0.0.1` (32 con 401 y 3 con 429), el inicio de sesión desde `::1` responde 200. La verificación pública del carnet responde 429 a partir de 60 peticiones. En el primer intento, `20` y `24` fallaron por el arnés: la ficha de prueba repetía el documento de otra cuenta, que desde `b2d00acf` responde 400, y el cliente `mysql` no leía en utf8mb4.
+
+**Base y producción**, sobre `1bba1bf2`:
+- `tema-check`, 9/9: en una base de una versión anterior, las cuentas en oscuro pasan a seguir al sistema, las que eligieron el claro lo conservan y el valor inicial queda en `system`; quien elige el oscuro después lo conserva al reiniciar.
+- `prod-check`, sin fallas: en modo Production, la API no arranca sin secretos, con la clave JWT de desarrollo, con la llave AES de ejemplo de `.env.example` ni con un secreto JWT de 20 caracteres. Con llaves propias, generadas al azar en cada ejecución, arranca, lee con la llave nueva las sedes cifradas con la anterior y guarda cifradas las nuevas (`enc:v1:`). El microservicio 1 no arranca sin `JWT_SECRET` ni con la clave de desarrollo, y con el mismo secreto que la API valida sus tokens. En el primer intento creó la sede de prueba sin `X-CSRF-TOKEN`, obligatorio desde `c92b2794`, y se cortó con 403.
+
+**Suites**, sobre `1bba1bf2` y con los servicios detenidos:
+
+| Suite | `aec35648` | `1bba1bf2` |
+| :-- | :-: | :-: |
+| Backend `dotnet test` | 379 | 674 |
+| Frontend `vitest run` | 160 (36 archivos) | 373 (59 archivos) |
+| Microservicios | 11 | 44 |
+| **Total** | **550** | **1.091** |
+
+Además, sobre `1bba1bf2`:
+- Tipos sin errores en el frontend y en los microservicios.
+- Lint: 0 errores y 103 advertencias (antes 126).
+- Cobertura del frontend: 70,94 % de sentencias y 71,7 % de líneas (antes 49,23 % y 50,05 %); 66,58 % de ramas y 67,9 % de funciones.
+- Build correcto: JS de 1.326,03 kB (gzip 372,38 kB).
+- NuGet sin vulnerables en los 5 proyectos y `npm audit` de los microservicios en 0. El del frontend encontró 3 avisos que el 24 de noviembre no salían con el mismo lockfile; los corrige `8cdc7c6d`.
+
+**Dependencias** (`8cdc7c6d`): `npm audit` en 0; `npm audit signatures`, 400 paquetes con firma verificada del registro y 124 con atestación verificada; tipos, Vitest (373/373), lint y build como en `1bba1bf2`, con JS de 1.326,47 kB (gzip 372,56 kB); y `01` sin fallas en sus 37 entradas. El backend no cambia desde `de27039e`.
+
+### L.4 Modern Web Guidance aplicada (1.0.2)
+
+- **Menú del teléfono** (`3c8228dd`, `de27039e`).
+  - Desde 768 px es la barra lateral fija; con menos ancho, un panel encima de la página. La misma consulta de `matchMedia` cambia el diseño y el rol: `role="dialog"` solo mientras es panel.
+  - Abierto lleva `aria-modal="true"` y deja `inert` el resto de la página. Cerrado, el panel queda `inert`.
+  - Esc se atiende con un `keydown` en `document`. Al cerrar, el foco vuelve al botón, que tiene `aria-expanded` y `aria-controls`.
+  - Es la variante sin `popover`, así que la modalidad se maneja a mano. La marca, la sesión y la telemetría van en un `<aside>`: en escritorio el contenedor no tiene rol y sin él quedaban fuera de toda región.
+- **Regiones y listas.**
+  - El ingreso, la recuperación de clave y la verificación pública del carnet tienen su `<main>` (`963f8ca7`).
+  - Los avisos sin datos de las actividades del deportista van fuera de la lista: ya no quedan `ul` vacíos (`1995fad0`).
+- **Desplazamiento con el teclado.**
+  - `ScrollRegion` (`1bba1bf2`), para listas de solo texto con alto máximo. Mientras el contenido no cabe es `role="region"`, con `aria-labelledby` a su título y `tabindex="0"`. Si cabe, no es región ni parada del Tab. Un `ResizeObserver` vigila la caja y lo que contiene. El anillo de `:focus-visible` tiene un color por tema.
+  - `TableRegion` pasa a `relative` (`65e2708e`): las etiquetas `sr-only` de cada fila se ubicaban respecto a la página y, en el teléfono, la ensanchaban.
+- **Diálogos.**
+  - Los formularios de sedes y planes y el aviso de fin de sesión son `<dialog>` con `showModal()` y `aria-labelledby` a su título (`cf3f10a3`, `1ca4d53a`, `f8fbbb3f`).
+  - El atributo `autofocus` se escribe con `markAutofocus`. La prop `autoFocus` de React no escribe el atributo y enfoca al montar, con el diálogo todavía cerrado.
+- **Botones bloqueados** (`cf3f10a3`, `1ca4d53a`).
+  - Quedan con `aria-disabled` y `aria-describedby` al motivo escrito a la vista, y siguen enfocables, como la aprobación de un pago sin comprobante (`dcd17d97`).
+  - Es el caso de «Eliminar» en una sede o un plan con historial y de «Desactivar» y «Eliminar» en el único plan activo. Si no queda ningún plan activo, tampoco se elimina un plan: un aviso pide activar o crear uno.
+  - ESCUELA y CLUB no muestran esos botones: su tarjeta dice que son modalidades oficiales.
+
+### L.5 Observaciones sin corregir
+
+1. **Pagos y montos.**
+   - La pantalla ya no ofrece aprobar un pago sin comprobante (`dcd17d97`), pero la API todavía lo acepta.
+   - La API entrega hasta 100 elementos por página (`PaginationParams.MaxPageSize`), igual en la bitácora y las evaluaciones. Las listas de pagos de la pantalla piden 10 o 20.
+   - Ante un monto mal escrito, el mensaje de la API pone de ejemplo «50000.50» (`InvariantDecimalModelBinder`), aunque mensualidades y abonos no aceptan centavos. El precio de un plan y el costo de una competencia sí los aceptan por la API; los formularios no.
+   - El formulario de competencias exige un costo de al menos $1.000, pero la API acepta desde $0 (`CompetitionDtos`). Con un costo de $1 a $999 la inscripción no se puede pagar, porque un pago empieza en $1.000; con costo $0, la API no compara el monto y acepta cualquier pago válido.
+2. **Planes.**
+   - Un cambio de precio o de duración también se aplica a las cuotas sin pagar de las membresías que usan el plan, incluso a las de periodos pasados (HU-ADMIN-03 CA-03). El formulario lo advierte cuando el plan está en uso.
+   - `GET /api/plans` responde sin sesión e incluye los planes desactivados. `GET /api/memberships/plans`, también sin sesión, solo da los activos. Cuántas membresías usan cada plan solo se le envía al administrador.
+3. **Tablero del entrenador.** Una sesión sale de «Mis Próximos Entrenamientos», y con ella su acceso a «Tomar asistencia», en cuanto empieza (`CoachDashboard`, `fechaHora >= ahora`).
+4. **Respuestas y preferencias.**
+   - La API responde los errores unas veces con ProblemDetails y otras con `{ message }`. El frontend lee los dos.
+   - Si falla el guardado del tema en el servidor, el error se ignora a propósito y el tema elegido sigue en ese dispositivo (`AuthContext`).
+   - `toLocaleTimeString([], …)`, en las actividades del deportista y en entrenamientos, usa el idioma del navegador y no `es-CO`.
+   - Al renovar un token del formato anterior a `f8fbbb3f`, sin `session_limit` ni `cred`, la API responde 401, que es lo correcto, pero con «La contraseña de la cuenta cambió. Inicia sesión de nuevo.»: `RenewAsync` revisa la credencial antes que el tiempo máximo (`AuthService`). Solo le pasaría a una sesión abierta antes de desplegar `f8fbbb3f`, y durante menos de una hora.
+5. **Pantallas.**
+   - El menú del teléfono no se cierra deslizando.
+   - Siguen como capa `div`:
+     - `ConfirmDialogModal` (`role="alertdialog"`), que usan casi todas las páginas;
+     - los rechazos de pago del contador y de la página de pagos (`role="dialog"`);
+     - los formularios de competencias, evaluaciones, membresías, inscripciones, entrenamientos (también su asistencia) y usuarios, que no tienen rol de diálogo.
+
+     Ya son `<dialog>` los formularios de sedes y planes, el reporte de pago del deportista, el saldo a favor que se abre desde la cartera, la liquidación por asistencias, el visor de documentos, la historia médica, el detalle del calendario, la reasignación de categoría y el aviso de sesión.
+   - Las tablas de pagos y de la bitácora no tienen encabezado de fila.
+   - La pantalla de fallo de `main.tsx` muestra al usuario la traza del error (`error.stack`). Viene de antes.
+   - Safari quita la semántica de lista a un `ul` sin viñetas que no esté dentro de un `<nav>`, y Tailwind se las quita a todos. Solo las 2 listas del calendario llevan `role="list"`; las otras 9 (actividades del deportista, tablero del entrenador y movimientos del saldo a favor) no. No se probó en Safari.
+6. **Navegador sin GPU.** En Chromium sin interfaz y sin GPU, el primer cierre del menú del teléfono después de cargar la página a veces tarda de 280 a 490 ms en lugar de 200. El retraso es del compositor, sin JavaScript de por medio, y la aplicación se comporta bien. En teléfonos de gama baja convendría vigilar las capas con `backdrop-blur` (sin comprobar).
+7. **Base de datos.**
+   - Desde el 25 de noviembre, MariaDB 10.4.32 de XAMPP arrancó 6 veces con recuperación de InnoDB, es decir, sin haberse detenido de forma normal: el 27 de noviembre, tres veces el 30 y dos el 1 de diciembre. Dos de esos cierres llegaron a los pocos minutos de otro arranque. El registro no muestra errores después. Conviene detenerlo desde XAMPP antes de apagar el equipo.
+   - La API sigue ejecutando `CREATE DATABASE IF NOT EXISTS sportify_db` (K.5.7).
+8. **Puntos de K.5 y J.5.**
+   - Resueltos: los aprobados simultáneos (K.5.1, `6ff49926`), la reactivación de una cancelada (K.5.2, `ba51dd30`), el primer pago que cubría dos periodos (K.5.3, `e9e5536c`), los decimales del formulario (K.5.4, `9929640b`), el valor por defecto `'dark'` de las bases que ya existían (K.5.5, `2b4fa276`) y el desfase de `tokenExpira` (J.5.6): ahora anuncia el vencimiento real del token y la cookie `XSRF-TOKEN` vence con él (`f8fbbb3f`).
+   - Siguen:
+     - la paleta clara sin JavaScript (K.5.5), aunque sin JavaScript la aplicación no carga;
+     - el aviso `PROV-` y la membresía sembrada de Mario (K.5.6);
+     - el contraste de los estados que axe no abre (J.5.2): la variante `warning` de `ConfirmDialogModal`, los «Aprobar» en `bg-emerald-600` y los `hover:bg-blue-500` y `hover:bg-rose-500` con texto blanco;
+     - la nota «(ya no es entrenador activo)», que se corta en el selector cerrado: 287 px de texto en 175 (recorrido `13`);
+     - los demás puntos de J.5.
+
+     El panel de alertas en el teléfono (J.5.7) no se revisó en este ciclo.
+
+### L.6 Pendientes
+
+1. **Publicación.** Hay 11 commits locales sobre `origin` (`0d20d4e6`), contando los 2 de documentación, sin cargar: por la respuesta 16, nada se carga hasta tener todo listo.
+2. **Dependencias del frontend.** Para que la aplicación de desarrollo use el lockfile de `8cdc7c6d`, hay que detener `npm run dev` y ejecutar `npm ci` en `frontend`: sus `node_modules` siguen con `react-router` 7.18.4.
+3. **Antes del próximo despliegue en Render:** `JwtSettings__Secret` y `EncryptionSettings__MasterKey` (H.4).
+4. **Docker:** las imágenes todavía no se construyen (respuesta 17).
+5. **Decidir:**
+   - si ESCUELA y CLUB también se pueden desactivar o eliminar;
+   - si una sede con miembros se puede vaciar trasladándolos a otra antes de eliminarla, o si basta con ocultar las sedes y los planes desactivados;
+   - si `ConfirmDialogModal` y los demás diálogos `div` pasan a `<dialog>`;
+   - si la API también rechaza la aprobación de un pago sin comprobante, y si 100 elementos por página está bien;
+   - si la API también exige un costo de al menos $1.000 en las competencias, como el formulario;
+   - si un cambio de precio o de duración de un plan debe cambiar las cuotas sin pagar de sus membresías;
+   - si `GET /api/plans`, con los planes desactivados, y `GET /api/memberships/plans` siguen respondiendo sin sesión;
+   - si una sesión sigue en «Mis Próximos Entrenamientos» del entrenador hasta que termine;
+   - los puntos que siguen abiertos de L.5, K.5, J.5 y H.4.
+
+### L.7 Evidencias
+
+Fuera del repositorio, en `PROYECTO\Evidencias_Prueba_Navegador_2026-11-25\`. Su `README.md` explica cada carpeta y cómo repetir la prueba:
+- Corrida final, con las repeticiones de `43`, de `50` a `52a` y de `54` y `56`.
+- Base y producción.
+- Batería anterior.
+- Seguridad.
+- Suites.
+- Dependencias.
+- Pasadas previas.
+- Scripts.
+
+Desde el 1 de diciembre no se toman capturas: los recorridos revisan el funcionamiento. Los únicos binarios son los dos comprobantes de prueba que sube el recorrido `10`, en PNG y en PDF, que el propio navegador genera a partir de una página sintética. En los registros, los JWT se reemplazaron por `[JWT eliminado]` y las secuencias hexadecimales largas se abreviaron.
+
+Los scripts se copiaron tal como corrieron, como en la evidencia del 24 de noviembre:
+- Llevan las claves de las cuentas de prueba. La inicial de las cuentas sembradas ya está publicada en el repositorio, y una base que no la haya cambiado la comparte.
+- `prod-check.ps1` lleva los dos valores públicos de desarrollo que la API rechaza en producción: la clave JWT de desarrollo y la llave AES de ejemplo de `.env.example`.
+
+No hay llaves reales: las de `prod-check` se generan al azar en cada ejecución y no se guardan.
+
+### L.8 Estado operativo vigente
+
+- **Rama:** `Requerimientos_en_Automatico`, con 11 commits sobre `origin` (`0d20d4e6`) sin cargar.
+- **Código:** `1bba1bf2`; dependencias del frontend, `8cdc7c6d`; reglas de negocio, `417fce5f`. Este documento se registra en el commit siguiente.
+- **Pruebas:** 1.091 en verde: 674 del backend, 373 del frontend y 44 de los microservicios. Tipos y lint sin errores y build correcto. Sin dependencias vulnerables: NuGet y `npm audit` de los microservicios en 0, y el del frontend también desde `8cdc7c6d`.
+- **Navegador:** la corrida final pasa completa con sus repeticiones, sin infracciones de WCAG 2.2 A/AA en las 156 revisiones de axe de `54`. La batería anterior pasa con las expectativas al día, con contraste 0 en oscuro y 0 en claro, y la de seguridad no confirma vulnerabilidades. `tema-check` 9/9 y `prod-check` sin fallas.
+- **Bases de datos:** `sportify_db` sin tocar. `sportify_e2e` se borró al terminar.
+- **Árbol de trabajo:** lo de este ciclo queda registrado. Los cambios sin registrar del sembrador demo no son de este ciclo y no se tocaron; tampoco los 2 stashes de GitHub Desktop.
+- **Skill:** `modern-web-guidance` 1.0.2.
+- **Evidencias:** `PROYECTO\Evidencias_Prueba_Navegador_2026-11-25\`.
