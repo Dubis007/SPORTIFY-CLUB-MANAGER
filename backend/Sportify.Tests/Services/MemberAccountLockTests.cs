@@ -72,7 +72,15 @@ public class MemberAccountLockTests
         Membresia = membresia,
         TipoPago = TipoPago.MENSUALIDAD_TOTAL,
         MontoCOP = 120_000m,
-        Estado = EstadoPago.PENDIENTE
+        Estado = EstadoPago.PENDIENTE,
+        Comprobante = new ComprobantePago
+        {
+            PagoId = 10,
+            RutaArchivo = "receipts/pago-10.pdf",
+            NombreArchivo = "pago-10.pdf",
+            TipoMime = "application/pdf",
+            TamanoBytes = 1024
+        }
     };
 
     [Fact]

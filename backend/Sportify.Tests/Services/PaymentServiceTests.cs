@@ -66,7 +66,15 @@ public class PaymentServiceTests
             MembresiaId = membresia.Id,
             Membresia = membresia,
             MontoCOP = 80_000m,
-            Estado = EstadoPago.PENDIENTE
+            Estado = EstadoPago.PENDIENTE,
+            Comprobante = new ComprobantePago
+            {
+                PagoId = 10,
+                RutaArchivo = "receipts/soporte-10.pdf",
+                NombreArchivo = "soporte-10.pdf",
+                TipoMime = "application/pdf",
+                TamanoBytes = 1024
+            }
         };
         _repositoryMock.Setup(r => r.GetByIdAsync(10)).ReturnsAsync(pago);
 
@@ -78,6 +86,57 @@ public class PaymentServiceTests
         Assert.Equal(EstadoMembresia.ACTIVA, membresia.Estado);
         Assert.Equal(hoy.AddDays(40), membresia.FechaFin);
         _repositoryMock.Verify(r => r.UpdateAsync(pago), Times.Once);
+    }
+
+    [Fact]
+    public async Task ApproveAsync_PagoNoManualSinComprobante_SeRechazaSinAprobar()
+    {
+        var hoy = Sportify.Domain.Time.ColombiaClock.Today;
+        var membresia = new Membresia
+        {
+            Id = 3,
+            UsuarioId = 7,
+            Estado = EstadoMembresia.PENDIENTE,
+            FechaInicio = hoy.AddDays(-20),
+            FechaFin = hoy.AddDays(10),
+            PlanMembresia = new PlanMembresia { Id = 1, Nombre = "Plan Basico", PrecioCOP = 80_000m, DuracionDias = 30 }
+        };
+        var pago = new Pago
+        {
+            Id = 11,
+            UsuarioId = 7,
+            MembresiaId = membresia.Id,
+            Membresia = membresia,
+            MontoCOP = 80_000m,
+            Estado = EstadoPago.PENDIENTE,
+            Comprobante = null
+        };
+        _repositoryMock.Setup(r => r.GetByIdAsync(11)).ReturnsAsync(pago);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.ApproveAsync(pagoId: 11, aprobadorId: 1));
+
+        Assert.Contains("sin comprobante", ex.Message);
+        Assert.Equal(EstadoPago.PENDIENTE, pago.Estado);
+        Assert.Equal(EstadoMembresia.PENDIENTE, membresia.Estado);
+        _repositoryMock.Verify(r => r.UpdateAsync(It.IsAny<Pago>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ManualRegisterAsync_SinComprobante_ApruebaSinExigirSoporte()
+    {
+        _repositoryMock.Setup(r => r.UserExistsAsync(4)).ReturnsAsync(true);
+        _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<Pago>())).ReturnsAsync((Pago p) => p);
+
+        var result = await _service.ManualRegisterAsync(aprobadorId: 2, new ManualPaymentDto
+        {
+            UsuarioId = 4,
+            TipoPago = TipoPago.OTRO,
+            DescripcionConcepto = "Pago en efectivo en sede",
+            MontoCOP = 25_000m
+        });
+
+        Assert.Equal("APROBADO", result.Estado);
+        Assert.False(result.TieneComprobante);
     }
 
     [Fact]

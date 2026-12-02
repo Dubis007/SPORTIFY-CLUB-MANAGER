@@ -134,6 +134,7 @@ public class PaymentsController : ControllerBase
     [HttpPatch("{id:int}/approve")]
     [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Approve(int id)
     {

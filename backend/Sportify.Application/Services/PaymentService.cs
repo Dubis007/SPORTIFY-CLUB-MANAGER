@@ -360,6 +360,10 @@ public class PaymentService : IPaymentService
         if (pago.Estado != EstadoPago.PENDIENTE)
             throw new InvalidOperationException("Solo se pueden aprobar pagos en estado PENDIENTE");
 
+        if (pago.Comprobante is null)
+            throw new InvalidOperationException(
+                "No se puede aprobar un pago sin comprobante adjunto. Solicite el soporte o utilice el registro manual.");
+
         var now = ColombiaClock.Now;
         pago.Estado = EstadoPago.APROBADO;
         pago.FechaAprobacion = now;

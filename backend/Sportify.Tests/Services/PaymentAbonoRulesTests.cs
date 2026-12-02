@@ -58,6 +58,14 @@ public class PaymentAbonoRulesTests
     private async Task<PaymentDto> ApproveAsync(Pago pago, Membresia membresia)
     {
         pago.Membresia = membresia;
+        pago.Comprobante ??= new ComprobantePago
+        {
+            PagoId = pago.Id,
+            RutaArchivo = $"receipts/abono-{pago.Id}.pdf",
+            NombreArchivo = $"abono-{pago.Id}.pdf",
+            TipoMime = "application/pdf",
+            TamanoBytes = 512
+        };
         _repositoryMock.Setup(r => r.GetByIdAsync(pago.Id)).ReturnsAsync(pago);
         return await _service.ApproveAsync(pagoId: pago.Id, aprobadorId: 2);
     }
