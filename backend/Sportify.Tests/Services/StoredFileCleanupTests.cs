@@ -83,7 +83,17 @@ public sealed class StoredFileCleanupTests : IDisposable
     {
         // Caso de la prueba: tras el borrado físico de la membresía el PDF seguía en receipts/
         var comprobante = GivenFile("receipts/pago-1.pdf");
-        var membresia = new Membresia { Id = 10, UsuarioId = 4, PlanMembresiaId = 2, Estado = EstadoMembresia.ACTIVA };
+        var hoy = Sportify.Domain.Time.ColombiaClock.Today;
+        var membresia = new Membresia
+        {
+            Id = 10,
+            UsuarioId = 4,
+            PlanMembresiaId = 2,
+            Estado = EstadoMembresia.ACTIVA,
+            FechaInicio = hoy.AddDays(-5),
+            FechaFin = hoy.AddDays(25),
+            PlanMembresia = new PlanMembresia { Id = 2, Nombre = "Plan Mensual", PrecioCOP = 100_000m, DuracionDias = 30 }
+        };
         var repo = new Mock<IMembershipRepository>();
         repo.Setup(r => r.GetByIdWithDetailsAsync(10)).ReturnsAsync(membresia);
         repo.Setup(r => r.HardDeleteAsync(membresia)).ReturnsAsync(["receipts/pago-1.pdf"]);

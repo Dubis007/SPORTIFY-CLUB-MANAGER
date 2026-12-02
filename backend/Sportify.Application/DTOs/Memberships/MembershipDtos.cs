@@ -13,6 +13,25 @@ public class MembershipDto
     public DateTime FechaFin { get; set; }
     public string Estado { get; set; } = string.Empty;
     public DateTime CreadoEn { get; set; }
+    public bool PuedeEliminarse { get; set; } = true;
+    public decimal MontoPendienteCOP { get; set; }
+    public int PagosEnRevision { get; set; }
+    public string? MotivoNoEliminable { get; set; }
+}
+
+/// <summary>Diagnóstico previo a eliminar una membresía: indica si está al día o cuánto debe en COP.</summary>
+public class MembershipDeleteCheckDto
+{
+    public int MembresiaId { get; set; }
+    public bool PuedeEliminarse { get; set; }
+    public decimal MontoPendienteCOP { get; set; }
+    public decimal DeudaVencidaCOP { get; set; }
+    public decimal PorPagarCOP { get; set; }
+    public int CuotasVencidas { get; set; }
+    public int CuotasPorPagar { get; set; }
+    public int PagosEnRevision { get; set; }
+    public bool SaldoFavorComprometido { get; set; }
+    public string? Motivo { get; set; }
 }
 
 public class CreateMembershipDto

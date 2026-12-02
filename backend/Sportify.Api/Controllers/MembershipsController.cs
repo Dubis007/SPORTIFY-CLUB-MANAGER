@@ -79,19 +79,43 @@ public class MembershipsController : ControllerBase
     }
 
     /// <summary>
-    /// Eliminación física definitiva de una membresía. Exclusivamente autorizada al rol ADMIN, dejando traza en AuditLog.
+    /// Diagnóstico previo a la eliminación física: informa si la membresía está al día o cuánto debe en COP.
+    /// </summary>
+    [HttpGet("{id:int}/delete-check")]
+    [Authorize(Roles = "ADMIN,Admin")]
+    [ProducesResponseType(typeof(MembershipDeleteCheckDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDeleteCheck(int id)
+    {
+        var check = await _membershipService.GetDeleteCheckAsync(id);
+        if (check is null) return this.NotFoundProblem("Membresía no encontrada.");
+        return Ok(check);
+    }
+
+    /// <summary>
+    /// Eliminación física definitiva de una membresía al día. Exclusivamente autorizada al rol ADMIN, dejando traza en AuditLog.
     /// </summary>
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
         var claimId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         int.TryParse(claimId, out var adminUserId);
         var adminEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email") ?? "admin@sportify.com";
 
-        var deleted = await _membershipService.HardDeleteByAdminAsync(id, adminUserId, adminEmail);
-        if (!deleted) return this.NotFoundProblem("Membresía no encontrada.");
+        try
+        {
+            var deleted = await _membershipService.HardDeleteByAdminAsync(id, adminUserId, adminEmail);
+            if (!deleted) return this.NotFoundProblem("Membresía no encontrada.");
 
-        return NoContent();
+            return NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return this.BadRequestProblem(ex.Message);
+        }
     }
 }

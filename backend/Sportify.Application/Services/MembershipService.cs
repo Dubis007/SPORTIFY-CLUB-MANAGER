@@ -52,13 +52,22 @@ public class MembershipService : IMembershipService
     public async Task<IEnumerable<MembershipDto>> GetAllMembershipsAsync()
     {
         var membresias = await _repository.GetAllWithDetailsAsync();
-        return membresias.Select(MapToDto);
+        return await MapListWithDeleteChecksAsync(membresias);
     }
 
     public async Task<IEnumerable<MembershipDto>> GetMembershipsByUserAsync(int userId)
     {
         var membresias = await _repository.GetByUserIdWithDetailsAsync(userId);
-        return membresias.Select(MapToDto);
+        return await MapListWithDeleteChecksAsync(membresias);
+    }
+
+    public async Task<MembershipDeleteCheckDto?> GetDeleteCheckAsync(int membershipId)
+    {
+        var membresia = await _repository.GetByIdWithDetailsAsync(membershipId);
+        if (membresia is null)
+            return null;
+
+        return await EvaluateDeleteCheckForSingleAsync(membresia);
     }
 
     /// <summary>Con la cuenta bloqueada: dos altas simultáneas no pueden dejar dos membresías vigentes.</summary>
@@ -210,6 +219,10 @@ public class MembershipService : IMembershipService
         if (membresia is null)
             return null;
 
+        var check = await EvaluateDeleteCheckForSingleAsync(membresia);
+        if (!check.PuedeEliminarse)
+            throw new InvalidOperationException(check.Motivo ?? "No se puede eliminar la membresía porque tiene obligaciones pendientes.");
+
         var titularNombre = $"{membresia.Usuario?.Nombre} {membresia.Usuario?.Apellido}".Trim();
         var planNombre = membresia.PlanMembresia?.Nombre ?? $"Plan #{membresia.PlanMembresiaId}";
         var rutas = await _repository.HardDeleteAsync(membresia) ?? [];
@@ -217,7 +230,130 @@ public class MembershipService : IMembershipService
         return new DeletedMembership(membresia.UsuarioId, titularNombre, planNombre, rutas);
     }
 
-    private static MembershipDto MapToDto(Membresia m)
+    private async Task<List<MembershipDto>> MapListWithDeleteChecksAsync(IReadOnlyList<Membresia> membresias)
+    {
+        if (membresias.Count == 0)
+            return [];
+
+        var membershipIds = membresias.Select(m => m.Id).ToList();
+        var userIds = membresias.Select(m => m.UsuarioId).Distinct().ToList();
+        var pagos = await _repository.GetPaymentsForMembershipsAsync(membershipIds) ?? [];
+        var liquidaciones = await _repository.GetLiquidacionesByUsersAsync(userIds) ?? [];
+        var movimientos = await _repository.GetCreditMovementsByUsersAsync(userIds) ?? [];
+        var now = ColombiaClock.Now;
+
+        var membresiasPorUsuario = membresias.ToLookup(m => m.UsuarioId);
+        var pagosPorMembresia = pagos.Where(p => p.MembresiaId.HasValue).ToLookup(p => p.MembresiaId!.Value);
+        var liquidacionesPorUsuario = liquidaciones.ToLookup(l => l.UsuarioId);
+        var movimientosPorUsuario = movimientos.ToLookup(s => s.UsuarioId);
+
+        return membresias.Select(m =>
+        {
+            var check = EvaluateDeleteCheck(
+                m,
+                membresiasPorUsuario[m.UsuarioId].ToList(),
+                pagosPorMembresia[m.Id].ToList(),
+                liquidacionesPorUsuario[m.UsuarioId].ToList(),
+                movimientosPorUsuario[m.UsuarioId].ToList(),
+                now);
+
+            return MapToDto(m, check);
+        }).ToList();
+    }
+
+    private async Task<MembershipDeleteCheckDto> EvaluateDeleteCheckForSingleAsync(Membresia membresia)
+    {
+        var membresiasUsuario = (await _repository.GetByUserIdWithDetailsAsync(membresia.UsuarioId) ?? []).ToList();
+        if (membresiasUsuario.All(m => m.Id != membresia.Id))
+            membresiasUsuario.Add(membresia);
+
+        var pagos = await _repository.GetPaymentsForMembershipsAsync([membresia.Id]) ?? [];
+        var liquidaciones = await _repository.GetLiquidacionesByUsersAsync([membresia.UsuarioId]) ?? [];
+        var movimientos = await _repository.GetCreditMovementsByUsersAsync([membresia.UsuarioId]) ?? [];
+
+        return EvaluateDeleteCheck(
+            membresia,
+            membresiasUsuario,
+            pagos,
+            liquidaciones,
+            movimientos,
+            ColombiaClock.Now);
+    }
+
+    internal static MembershipDeleteCheckDto EvaluateDeleteCheck(
+        Membresia membresia,
+        IReadOnlyList<Membresia> membresiasUsuario,
+        IReadOnlyList<Pago> pagosDeLaMembresia,
+        IReadOnlyList<LiquidacionMensual> liquidacionesUsuario,
+        IReadOnlyList<MovimientoSaldoFavor> movimientosUsuario,
+        DateTime nowColombia)
+    {
+        var pagosActivos = pagosDeLaMembresia.Where(p => p.EliminadoEn is null).ToList();
+        var deuda = MembershipDebtRules.Evaluate(
+            membresia,
+            membresiasUsuario,
+            pagosActivos,
+            liquidacionesUsuario,
+            nowColombia);
+
+        var pagosEnRevision = pagosActivos.Count(p => p.Estado == EstadoPago.PENDIENTE);
+        var todosLosPagoIds = pagosDeLaMembresia.Select(p => p.Id).ToHashSet();
+        var movimientosPropios = movimientosUsuario
+            .Where(s => s.MembresiaId == membresia.Id || (s.PagoId is int pagoId && todosLosPagoIds.Contains(pagoId)))
+            .ToList();
+        var saldoFavorComprometido = movimientosUsuario.Except(movimientosPropios).Sum(s => s.MontoConSigno) < 0;
+
+        var montoPendiente = deuda.DeudaCOP + deuda.PorPagarCOP;
+        var puedeEliminarse =
+            deuda.CuotasVencidas == 0 &&
+            deuda.CuotasPorPagar == 0 &&
+            montoPendiente == 0m &&
+            pagosEnRevision == 0 &&
+            !saldoFavorComprometido;
+
+        string? motivo = null;
+        if (!puedeEliminarse)
+        {
+            var razones = new List<string>();
+            if (montoPendiente > 0m || deuda.CuotasVencidas > 0 || deuda.CuotasPorPagar > 0)
+            {
+                var detalleCuotas = new List<string>();
+                if (deuda.CuotasVencidas > 0) detalleCuotas.Add($"{deuda.CuotasVencidas} cuota(s) vencida(s)");
+                if (deuda.CuotasPorPagar > 0) detalleCuotas.Add($"{deuda.CuotasPorPagar} cuota(s) por pagar");
+                var desglose = detalleCuotas.Count > 0 ? $" ({string.Join(" y ", detalleCuotas)})" : string.Empty;
+                razones.Add($"tiene un saldo pendiente de {ColombianPesos.Format(montoPendiente)} COP{desglose}");
+            }
+
+            if (pagosEnRevision > 0)
+            {
+                razones.Add($"tiene {pagosEnRevision} pago(s) pendiente(s) de revisión");
+            }
+
+            if (saldoFavorComprometido)
+            {
+                razones.Add("el saldo a favor que generó ya se aplicó a una cuota de otra membresía");
+            }
+
+            motivo = $"No se puede eliminar la membresía porque {string.Join("; además ", razones)}. " +
+                     "Use «Desactivar» para cancelarla, congelar la deuda y conservar el historial.";
+        }
+
+        return new MembershipDeleteCheckDto
+        {
+            MembresiaId = membresia.Id,
+            PuedeEliminarse = puedeEliminarse,
+            MontoPendienteCOP = montoPendiente,
+            DeudaVencidaCOP = deuda.DeudaCOP,
+            PorPagarCOP = deuda.PorPagarCOP,
+            CuotasVencidas = deuda.CuotasVencidas,
+            CuotasPorPagar = deuda.CuotasPorPagar,
+            PagosEnRevision = pagosEnRevision,
+            SaldoFavorComprometido = saldoFavorComprometido,
+            Motivo = motivo
+        };
+    }
+
+    private static MembershipDto MapToDto(Membresia m, MembershipDeleteCheckDto? deleteCheck = null)
     {
         return new MembershipDto
         {
@@ -229,7 +365,11 @@ public class MembershipService : IMembershipService
             FechaInicio = m.FechaInicio,
             FechaFin = m.FechaFin,
             Estado = m.Estado.ToString(),
-            CreadoEn = m.CreadoEn
+            CreadoEn = m.CreadoEn,
+            PuedeEliminarse = deleteCheck?.PuedeEliminarse ?? true,
+            MontoPendienteCOP = deleteCheck?.MontoPendienteCOP ?? 0m,
+            PagosEnRevision = deleteCheck?.PagosEnRevision ?? 0,
+            MotivoNoEliminable = deleteCheck?.Motivo
         };
     }
 }

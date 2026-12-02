@@ -79,6 +79,44 @@ public class MembershipRepository : IMembershipRepository
         await _context.SaveChangesAsync();
     }
 
+    public async Task<IReadOnlyList<Pago>> GetPaymentsForMembershipsAsync(IEnumerable<int> membershipIds)
+    {
+        var ids = membershipIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        return await _context.Pagos
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(p => p.MembresiaId.HasValue && ids.Contains(p.MembresiaId.Value))
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<LiquidacionMensual>> GetLiquidacionesByUsersAsync(IEnumerable<int> usuarioIds)
+    {
+        var ids = usuarioIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        return await _context.LiquidacionesMensuales
+            .AsNoTracking()
+            .Where(l => ids.Contains(l.UsuarioId))
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<MovimientoSaldoFavor>> GetCreditMovementsByUsersAsync(IEnumerable<int> usuarioIds)
+    {
+        var ids = usuarioIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        return await _context.MovimientosSaldoFavor
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(s => ids.Contains(s.UsuarioId))
+            .ToListAsync();
+    }
+
     public async Task<IReadOnlyList<string>> HardDeleteAsync(Membresia membresia)
     {
         var pagosAsociados = await _context.Pagos
