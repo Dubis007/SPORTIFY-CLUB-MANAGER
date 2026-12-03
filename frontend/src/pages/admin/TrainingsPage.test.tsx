@@ -411,4 +411,37 @@ describe('TrainingsPage — sede y entrenador de la sesión', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(screen.queryByText('Entrenamiento Táctico Sub-20')).not.toBeInTheDocument();
   });
+
+  it('abre el formulario de sesión y la planilla de asistencia en <dialog> nativos con autofocus y devolución de foco', async () => {
+    render(<TrainingsPage />);
+    await screen.findByText('Entrenamiento Táctico Sub-20');
+
+    const nuevaBtn = screen.getByRole('button', { name: /Nueva Sesión/i });
+    nuevaBtn.focus();
+    fireEvent.click(nuevaBtn);
+
+    const formDialog = screen.getByRole('dialog', { name: 'Programar Nueva Sesión' });
+    expect(formDialog.tagName).toBe('DIALOG');
+    expect(screen.getByLabelText(/^Título de la sesión/)).toHaveAttribute('autofocus');
+
+    fireEvent.click(within(formDialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(nuevaBtn).toHaveFocus();
+
+    const asistenciaBtn = screen.getByRole('button', { name: /Asistencia/i });
+    asistenciaBtn.focus();
+    fireEvent.click(asistenciaBtn);
+
+    const attendanceDialog = await screen.findByRole('dialog', {
+      name: /Control de Asistencia · Entrenamiento Táctico Sub-20/,
+    });
+    expect(attendanceDialog.tagName).toBe('DIALOG');
+    expect(
+      within(attendanceDialog).getByRole('button', { name: 'Cerrar control de asistencia' })
+    ).toHaveAttribute('autofocus');
+
+    fireEvent.click(within(attendanceDialog).getByRole('button', { name: 'Listo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(asistenciaBtn).toHaveFocus();
+  });
 });

@@ -102,6 +102,8 @@ export default function UsersPage() {
 
   // Reasignar categoría: <dialog> nativo con showModal() (foco atrapado, Esc, inerte el resto de la página)
   const categoryDialogRef = useRef<HTMLDialogElement>(null);
+  const userModalTitleId = useId();
+  const userDialogRef = useRef<HTMLDialogElement>(null);
   const isCategoryOpen = categoryModalUser !== null;
   useEffect(() => {
     const dialog = categoryDialogRef.current;
@@ -113,6 +115,17 @@ export default function UsersPage() {
       dialog.close();
     }
   }, [isCategoryOpen]);
+
+  useEffect(() => {
+    const dialog = userDialogRef.current;
+    if (!dialog) return;
+
+    if (isModalOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isModalOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isModalOpen]);
 
   const closeCategoryDialog = () => categoryDialogRef.current?.close();
 
@@ -940,13 +953,32 @@ export default function UsersPage() {
         )}
       </dialog>
 
-      {/* Modal Crear / Editar Usuario */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-lg font-bold text-slate-100 mb-4">
-              {editingUser ? 'Editar Usuario' : 'Nuevo Usuario'}
-            </h2>
+      {/* Diálogo nativo Crear / Editar Usuario */}
+      <dialog
+        ref={userDialogRef}
+        aria-labelledby={userModalTitleId}
+        onClose={() => {
+          if (isModalOpen && !userDialogRef.current?.open) {
+            setIsModalOpen(false);
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {isModalOpen && (
+          <>
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+              <h1 id={userModalTitleId} className="text-lg font-bold text-slate-100">
+                {editingUser ? 'Editar Usuario' : 'Nuevo Usuario'}
+              </h1>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                aria-label="Cerrar formulario de usuario"
+                className="text-slate-400 hover:text-slate-200 p-1"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -954,6 +986,7 @@ export default function UsersPage() {
                     Nombre
                   </label>
                   <input
+                    ref={markAutofocus}
                     id="user-form-nombre"
                     type="text"
                     required
@@ -1176,9 +1209,9 @@ export default function UsersPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
       <MedicalRecordModal
         open={!!medicalModalUser}

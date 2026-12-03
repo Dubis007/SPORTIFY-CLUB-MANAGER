@@ -442,4 +442,21 @@ describe('UsersPage & Directory Excel Export (TAREA-P2-06B)', () => {
     expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:mock-excel-url');
     clickSpy.mockRestore();
   });
+
+  it('abre el formulario de creación/edición de usuario en un <dialog> nativo con autofocus y devolución de foco', async () => {
+    render(<UsersPage />);
+    await screen.findByText('Mario Gómez');
+
+    const crearBtn = screen.getByRole('button', { name: /Nuevo Usuario/i });
+    crearBtn.focus();
+    fireEvent.click(crearBtn);
+
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo Usuario' });
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(screen.getByLabelText('Nombre')).toHaveAttribute('autofocus');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar formulario de usuario' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(crearBtn).toHaveFocus();
+  });
 });

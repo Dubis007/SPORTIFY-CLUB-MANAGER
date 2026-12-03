@@ -44,6 +44,7 @@ import { useAuth } from '../../context/AuthContext';
 import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 // El formulario maneja la entrada del esquema (la capacidad puede faltar) y al enviar recibe la salida validada
 type TrainingFormValues = z.input<typeof trainingSchema>;
@@ -141,6 +142,31 @@ export default function TrainingsPage() {
   const [showAttendance, setShowAttendance] = useState(false);
   const [editingTraining, setEditingTraining] = useState<Training | null>(null);
   const [selectedTraining, setSelectedTraining] = useState<Training | null>(null);
+  const sessionDialogTitleId = useId();
+  const attendanceDialogTitleId = useId();
+  const sessionDialogRef = useRef<HTMLDialogElement>(null);
+  const attendanceDialogRef = useRef<HTMLDialogElement>(null);
+  const isAttendanceOpen = showAttendance && selectedTraining !== null;
+
+  useEffect(() => {
+    const dialog = sessionDialogRef.current;
+    if (!dialog) return;
+    if (showModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!showModal && dialog.open) {
+      dialog.close();
+    }
+  }, [showModal]);
+
+  useEffect(() => {
+    const dialog = attendanceDialogRef.current;
+    if (!dialog) return;
+    if (isAttendanceOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isAttendanceOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isAttendanceOpen]);
   const {
     members: attendanceList,
     ages: sheetAges,
@@ -217,6 +243,8 @@ export default function TrainingsPage() {
   } = useForm<TrainingFormValues, unknown, TrainingFormInputs>({
     resolver: zodResolver(trainingSchema),
   });
+
+  const { ref: tituloRegisterRef, ...tituloField } = register('titulo');
 
   // aria-invalid arranca en "false" y el mensaje solo se enlaza al campo mientras este es inválido
   const fieldA11y = (name: keyof TrainingFormValues, errorId: string) => ({
@@ -807,21 +835,30 @@ export default function TrainingsPage() {
         </div>
       )}
 
-      {/* Modal Conciso Crear / Editar Sesión */}
-      {showModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+      {/* Diálogo nativo Crear / Editar Sesión */}
+      <dialog
+        ref={sessionDialogRef}
+        aria-labelledby={sessionDialogTitleId}
+        onClose={() => {
+          if (showModal && !sessionDialogRef.current?.open) {
+            setShowModal(false);
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {showModal && (
+          <>
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-              <h2 className="text-lg font-bold text-slate-100">
+              <h1 id={sessionDialogTitleId} className="text-lg font-bold text-slate-100">
                 {editingTraining ? 'Editar Sesión' : 'Programar Nueva Sesión'}
-              </h2>
+              </h1>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
                 className="text-slate-400 hover:text-slate-200 p-1 rounded-lg"
                 aria-label="Cerrar formulario"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             {/* noValidate: los mensajes los da el esquema de validación, en español y junto a cada campo */}
@@ -841,7 +878,11 @@ export default function TrainingsPage() {
                   placeholder="Ej. Entrenamiento táctico o Trabajo de Gym"
                   className={fieldControlClass(!!errors.titulo)}
                   {...fieldA11y('titulo', 'training-titulo-error')}
-                  {...register('titulo')}
+                  {...tituloField}
+                  ref={(el) => {
+                    tituloRegisterRef(el);
+                    markAutofocus(el);
+                  }}
                 />
                 <FieldError id="training-titulo-error" message={errors.titulo?.message} />
               </div>
@@ -1040,19 +1081,28 @@ export default function TrainingsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
-      {/* Modal de Asistencia en 4 Estados + Comentario Opcional */}
-      {showAttendance && selectedTraining && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
+      {/* Diálogo nativo de Asistencia en 4 Estados + Comentario Opcional */}
+      <dialog
+        ref={attendanceDialogRef}
+        aria-labelledby={attendanceDialogTitleId}
+        onClose={() => {
+          if (showAttendance && !attendanceDialogRef.current?.open) {
+            setShowAttendance(false);
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {isAttendanceOpen && selectedTraining && (
+          <div className="flex flex-col max-h-[90vh] p-6">
             <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-100">
+                <h1 id={attendanceDialogTitleId} className="text-lg font-bold text-slate-100">
                   Control de Asistencia · {selectedTraining.titulo}
-                </h2>
+                </h1>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Marca el estado de cada deportista. Filtra por una o varias categorías y descarga la planilla oficial en PDF.
                 </p>
@@ -1064,16 +1114,17 @@ export default function TrainingsPage() {
                   disabled={downloadingPdf}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600/30 transition-colors"
                 >
-                  <Download size={14} />
+                  <Download size={14} aria-hidden="true" />
                   {downloadingPdf ? 'Generando PDF...' : 'Descargar Planilla PDF'}
                 </button>
                 <button
+                  ref={markAutofocus}
                   type="button"
                   onClick={() => setShowAttendance(false)}
                   className="text-slate-400 hover:text-slate-200 p-1 rounded-lg"
                   aria-label="Cerrar control de asistencia"
                 >
-                  <X size={18} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1340,8 +1391,8 @@ export default function TrainingsPage() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
 
       <ConfirmDialogModal {...confirmDialogProps} />
     </div>
