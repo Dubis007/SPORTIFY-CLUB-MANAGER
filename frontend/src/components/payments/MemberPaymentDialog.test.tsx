@@ -63,6 +63,38 @@ describe('MemberPaymentDialog — reporte de pago o abono del deportista', () =>
     expect(within(dialog).getByText(/este pago adelanta la cuota del periodo en curso/)).toBeInTheDocument();
   });
 
+  it('muestra la frase de resumen en singular y plural cuando hay cuotas por pagar sin vencer', () => {
+    const { dialog } = renderDialog({
+      cuotasVencidas: 0,
+      deudaCOP: 0,
+      cuotasPorPagar: 1,
+      porPagarCOP: 100000,
+      fechaLimitePago: '2026-10-15T00:00:00',
+    });
+
+    expect(
+      within(dialog).getByText(
+        /Debes 1 cuota por pagar por \$\s?100\.000 hasta el 15\/10\/2026\. Este pago la cubre\./
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('usa plural en la frase de resumen cuando hay más de una cuota por pagar', () => {
+    const { dialog } = renderDialog({
+      cuotasVencidas: 0,
+      deudaCOP: 0,
+      cuotasPorPagar: 2,
+      porPagarCOP: 200000,
+      fechaLimitePago: '2026-10-15T00:00:00',
+    });
+
+    expect(
+      within(dialog).getByText(
+        /Debes 2 cuotas por pagar por \$\s?200\.000 hasta el 15\/10\/2026\. Este pago cubre la más antigua\./
+      )
+    ).toBeInTheDocument();
+  });
+
   it('se abre como <dialog> nativo con el saldo de la cuota y la mensualidad elegida', () => {
     const { dialog } = renderDialog();
 

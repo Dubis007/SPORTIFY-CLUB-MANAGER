@@ -7,7 +7,7 @@ import type { MemberPaymentReport } from '../../services/api/paymentService';
 import { formatCOP, parseCOP } from '../../utils/currency';
 import { markAutofocus } from '../../utils/dialogAutofocus';
 import { MAX_UPLOAD_FILE_SIZE_MB, validateUploadFile } from '../../utils/fileValidation';
-import { cuotasVencidasTexto, formatPeriodDate } from '../../utils/membershipDebt';
+import { cuotasPorPagarTexto, cuotasVencidasTexto, formatPeriodDate } from '../../utils/membershipDebt';
 
 type TipoPagoMiembro = MemberPaymentReport['tipoPago'];
 
@@ -227,6 +227,13 @@ function PaymentForm({ titleId, debt, submitting, onSubmit, onClose }: PaymentFo
           <p className="font-semibold text-amber-300">
             Debes {cuotasVencidasTexto(debt.cuotasVencidas)} por {formatCOP(debt.deudaCOP)}. Este pago cubre la más
             antigua.
+          </p>
+        )}
+        {debt.cuotasVencidas === 0 && debt.cuotasPorPagar > 0 && (
+          <p className="font-semibold text-blue-300">
+            Debes {cuotasPorPagarTexto(debt.cuotasPorPagar)} por {formatCOP(debt.porPagarCOP)} hasta el{' '}
+            {formatPeriodDate(debt.fechaLimitePago)}.{' '}
+            {debt.cuotasPorPagar === 1 ? 'Este pago la cubre.' : 'Este pago cubre la más antigua.'}
           </p>
         )}
         {debt.cuotasVencidas + debt.cuotasPorPagar === 0 && (
