@@ -19,6 +19,23 @@ export interface MembershipDto {
   fechaFin: string;
   estado: string;
   creadoEn: string;
+  puedeEliminarse?: boolean;
+  montoPendienteCOP?: number;
+  pagosEnRevision?: number;
+  motivoNoEliminable?: string | null;
+}
+
+export interface MembershipDeleteCheckDto {
+  membresiaId: number;
+  puedeEliminarse: boolean;
+  montoPendienteCOP: number;
+  deudaVencidaCOP: number;
+  porPagarCOP: number;
+  cuotasVencidas: number;
+  cuotasPorPagar: number;
+  pagosEnRevision: number;
+  saldoFavorComprometido: boolean;
+  motivo?: string | null;
 }
 
 export interface CreateMembershipDto {
@@ -53,7 +70,13 @@ export const membershipService = {
     return response.data;
   },
 
-  /** Eliminación física definitiva de una membresía (Exclusivo ADMIN, traza en AuditLog). */
+  /** Diagnóstico previo al borrado físico de una membresía (Exclusivo ADMIN). */
+  getDeleteCheck: async (id: number): Promise<MembershipDeleteCheckDto> => {
+    const response = await apiClient.get<MembershipDeleteCheckDto>(`/api/memberships/${id}/delete-check`);
+    return response.data;
+  },
+
+  /** Eliminación física definitiva de una membresía al día (Exclusivo ADMIN, traza en AuditLog). */
   deleteMembershipHard: async (id: number): Promise<void> => {
     await apiClient.delete(`/api/memberships/${id}`);
   },

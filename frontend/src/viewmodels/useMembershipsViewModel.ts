@@ -1,5 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { membershipService, MembershipDto, PlanMembresiaDto, CreateMembershipDto } from '../services/api/membershipService';
+import {
+  membershipService,
+  MembershipDto,
+  MembershipDeleteCheckDto,
+  PlanMembresiaDto,
+  CreateMembershipDto,
+} from '../services/api/membershipService';
 
 export const useMembershipsViewModel = () => {
   const [memberships, setMemberships] = useState<MembershipDto[]>([]);
@@ -51,8 +57,35 @@ export const useMembershipsViewModel = () => {
     }
   };
 
+  const checkDeleteMembership = async (id: number): Promise<MembershipDeleteCheckDto | null> => {
+    if (typeof membershipService.getDeleteCheck !== 'function') return null;
+    try {
+      const check = await membershipService.getDeleteCheck(id);
+      if (!check.puedeEliminarse) {
+        setMemberships((prev) =>
+          prev.map((m) =>
+            m.id === id
+              ? {
+                  ...m,
+                  puedeEliminarse: false,
+                  montoPendienteCOP: check.montoPendienteCOP,
+                  pagosEnRevision: check.pagosEnRevision,
+                  motivoNoEliminable: check.motivo ?? m.motivoNoEliminable,
+                }
+              : m
+          )
+        );
+      }
+      return check;
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'No fue posible verificar si la membresía está al día');
+      return null;
+    }
+  };
+
   const deleteMembershipHard = async (id: number) => {
     try {
+      setError(null);
       await membershipService.deleteMembershipHard(id);
       setMemberships(prev => prev.filter(m => m.id !== id));
       return true;
@@ -75,6 +108,7 @@ export const useMembershipsViewModel = () => {
     fetchMemberships,
     createMembership,
     updateStatus,
+    checkDeleteMembership,
     deleteMembershipHard,
   };
 };

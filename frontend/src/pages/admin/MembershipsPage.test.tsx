@@ -22,6 +22,7 @@ vi.mock('../../services/api/membershipService', () => ({
     getPlans: vi.fn(),
     createMembership: vi.fn(),
     updateMembershipStatus: vi.fn(),
+    getDeleteCheck: vi.fn(),
     deleteMembershipHard: vi.fn(),
   },
 }));
@@ -178,6 +179,60 @@ describe('MembershipsPage: estado de la membresía', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('ya tiene una membresía Activa o Pendiente');
     expect(screen.getByLabelText('Deportista')).toBeInTheDocument();
+  });
+
+  it('si la membresía no está al día deshabilita eliminar con motivo y monto pendiente en COP y ofrece desactivar', async () => {
+    vi.mocked(membershipService.updateMembershipStatus).mockResolvedValue(membership({ estado: 'SUSPENDIDA' }));
+    const row = await renderWith(
+      membership({
+        puedeEliminarse: false,
+        montoPendienteCOP: 120000,
+        pagosEnRevision: 0,
+        motivoNoEliminable:
+          'No se puede eliminar la membresía porque tiene un saldo pendiente de $120.000 COP (1 cuota(s) vencida(s)).',
+      })
+    );
+
+    const eliminar = within(row).getByRole('button', { name: 'Eliminar físicamente membresía de Mario Gómez' });
+    expect(eliminar).toHaveAttribute('aria-disabled', 'true');
+    expect(eliminar).toHaveAccessibleDescription(/120\.000 COP/);
+
+    fireEvent.click(eliminar);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(membershipService.deleteMembershipHard).not.toHaveBeenCalled();
+
+    // Ofrece Desactivar (cancelar -> SUSPENDIDA)
+    fireEvent.click(within(row).getByRole('button', { name: 'Desactivar membresía de Mario Gómez' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Cancelar la membresía de Mario Gómez' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar la membresía' }));
+    await waitFor(() => expect(membershipService.updateMembershipStatus).toHaveBeenCalledWith(1, 'SUSPENDIDA'));
+  });
+
+  it('si la membresía está al día valida con delete-check y permite eliminar físicamente', async () => {
+    vi.mocked(membershipService.getDeleteCheck).mockResolvedValue({
+      membresiaId: 1,
+      puedeEliminarse: true,
+      montoPendienteCOP: 0,
+      deudaVencidaCOP: 0,
+      porPagarCOP: 0,
+      cuotasVencidas: 0,
+      cuotasPorPagar: 0,
+      pagosEnRevision: 0,
+      saldoFavorComprometido: false,
+      motivo: null,
+    });
+    vi.mocked(membershipService.deleteMembershipHard).mockResolvedValue(undefined);
+
+    const row = await renderWith(membership({ puedeEliminarse: true, montoPendienteCOP: 0 }));
+    const eliminar = within(row).getByRole('button', { name: 'Eliminar físicamente membresía de Mario Gómez' });
+    expect(eliminar).not.toHaveAttribute('aria-disabled');
+
+    fireEvent.click(eliminar);
+    const dialog = await screen.findByRole('alertdialog', { name: /Eliminar membresía físicamente/ });
+    expect(membershipService.getDeleteCheck).toHaveBeenCalledWith(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Eliminar definitivamente' }));
+
+    await waitFor(() => expect(membershipService.deleteMembershipHard).toHaveBeenCalledWith(1));
   });
 });
 

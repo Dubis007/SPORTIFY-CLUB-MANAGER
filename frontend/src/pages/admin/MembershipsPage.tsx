@@ -9,6 +9,7 @@ import {
   Clock,
   AlertTriangle,
   Trash2,
+  PowerOff,
 } from 'lucide-react';
 import { useMembershipsViewModel } from '../../viewmodels/useMembershipsViewModel';
 import { useUsersViewModel } from '../../viewmodels/useUsersViewModel';
@@ -111,6 +112,7 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
     error,
     createMembership,
     updateStatus,
+    checkDeleteMembership,
     deleteMembershipHard,
   } = useMembershipsViewModel();
   const { users } = useUsersViewModel();
@@ -188,10 +190,40 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
     });
   };
 
-  const handleHardDelete = (membership: MembershipDto) => {
+  const describeDeleteBlock = (membership: MembershipDto): string => {
+    const pending = membership.montoPendienteCOP ?? 0;
+    const baseReason = membership.motivoNoEliminable?.trim();
+    if (baseReason) {
+      if (pending > 0 && !baseReason.includes('COP')) {
+        return `${baseReason} Pendiente: ${formatCurrency(pending)} COP.`;
+      }
+      return baseReason;
+    }
+    if (pending > 0) {
+      return `No se puede eliminar: tiene ${formatCurrency(pending)} COP pendientes. Usa «Desactivar» para cancelarla y conservar el historial.`;
+    }
+    if ((membership.pagosEnRevision ?? 0) > 0) {
+      return `No se puede eliminar: tiene ${membership.pagosEnRevision} pago(s) en revisión. Usa «Desactivar» para cancelarla.`;
+    }
+    return 'No se puede eliminar porque no está al día. Usa «Desactivar» para cancelarla.';
+  };
+
+  const handleHardDelete = async (membership: MembershipDto) => {
+    // El botón queda con aria-disabled para que el teclado/lector pueda enfocarlo y leer el motivo y monto pendiente
+    if (membership.puedeEliminarse === false) return;
+
+    const check = await checkDeleteMembership(membership.id);
+    if (check && !check.puedeEliminarse) {
+      toast.error(
+        check.motivo ||
+          `No se puede eliminar: tiene ${formatCurrency(check.montoPendienteCOP)} COP pendientes.`
+      );
+      return;
+    }
+
     requestConfirm({
       title: 'Eliminar membresía físicamente (Solo ADMIN)',
-      description: `Se eliminará de forma física y definitiva la membresía #${membership.id} de ${membership.usuarioNombre} (${membership.planNombre}) sin dejar rastro en las tablas operativas. La acción quedará registrada en el Log Global de Auditoría.`,
+      description: `La membresía #${membership.id} de ${membership.usuarioNombre} (${membership.planNombre}) está al día y se eliminará de forma física y definitiva sin dejar rastro en las tablas operativas. La acción quedará registrada en el Log Global de Auditoría.`,
       confirmLabel: 'Eliminar definitivamente',
       variant: 'danger',
       onConfirm: async () => {
@@ -333,7 +365,11 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
                     </td>
                   </tr>
                 ) : (
-                  memberships.map((membership) => (
+                  memberships.map((membership) => {
+                    const canDelete = membership.puedeEliminarse !== false;
+                    const deleteReasonId = `membership-${membership.id}-delete-reason`;
+                    const pendingAmount = membership.montoPendienteCOP ?? 0;
+                    return (
                     <tr
                       key={membership.id}
                       className="hover:bg-slate-800/40 transition-colors"
@@ -357,34 +393,59 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
                       </td>
                       <td className="px-5 py-4 text-center">{getStatusBadge(membership.estado)}</td>
                       <td className="px-5 py-4 text-right">
-                        <div className="inline-flex items-start justify-end gap-2">
-                          {membership.estado === 'SUSPENDIDA' ? (
-                            <p className="max-w-52 text-xs text-slate-400">
-                              No se reactiva. Si regresa, asígnale una membresía nueva.
-                            </p>
-                          ) : (
-                            <MembershipStatusForm
-                              membership={membership}
-                              saving={savingStatusId === membership.id}
-                              error={statusErrors[membership.id] ?? null}
-                              onSubmit={(estado) => handleStatusSubmit(membership, estado)}
-                            />
-                          )}
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleHardDelete(membership)}
-                              title="Eliminar membresía físicamente (Exclusivo ADMIN)"
-                              aria-label={`Eliminar físicamente membresía de ${membership.usuarioNombre}`}
-                              className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors"
+                        <div className="inline-flex flex-col items-end gap-1.5">
+                          <div className="inline-flex items-start justify-end gap-2">
+                            {membership.estado === 'SUSPENDIDA' ? (
+                              <p className="max-w-52 text-xs text-slate-400">
+                                No se reactiva. Si regresa, asígnale una membresía nueva.
+                              </p>
+                            ) : (
+                              <MembershipStatusForm
+                                membership={membership}
+                                saving={savingStatusId === membership.id}
+                                error={statusErrors[membership.id] ?? null}
+                                onSubmit={(estado) => handleStatusSubmit(membership, estado)}
+                              />
+                            )}
+                            {isAdmin && !canDelete && membership.estado !== 'SUSPENDIDA' && (
+                              <button
+                                type="button"
+                                onClick={() => handleStatusSubmit(membership, 'SUSPENDIDA')}
+                                aria-label={`Desactivar membresía de ${membership.usuarioNombre}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition-colors"
+                              >
+                                <PowerOff size={13} aria-hidden="true" /> Desactivar
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => void handleHardDelete(membership)}
+                                aria-label={`Eliminar físicamente membresía de ${membership.usuarioNombre}`}
+                                aria-disabled={!canDelete ? true : undefined}
+                                aria-describedby={!canDelete ? deleteReasonId : undefined}
+                                className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-rose-500/15"
+                              >
+                                <Trash2 size={14} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                          {isAdmin && !canDelete && (
+                            <p
+                              id={deleteReasonId}
+                              className="max-w-xs text-right text-[11px] text-amber-300"
                             >
-                              <Trash2 size={14} />
-                            </button>
+                              {describeDeleteBlock(membership)}
+                              {pendingAmount > 0 && !membership.motivoNoEliminable && (
+                                <span className="sr-only"> Monto pendiente: {formatCurrency(pendingAmount)} COP.</span>
+                              )}
+                            </p>
                           )}
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
