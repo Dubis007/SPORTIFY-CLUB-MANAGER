@@ -76,8 +76,8 @@ La implementación técnica se apoya en **ASP.NET Core** con políticas de autor
 
 | Módulo / Acción | 👑 ADMIN | 💰 CONTADOR | 🏋️ ENTRENADOR | 🧑 MIEMBRO |
 |----------------|:--------:|:-----------:|:-------------:|:---------:|
-| Ver planes disponibles | ✅ | ✅ | ✅ | ✅ |
-| Crear / Editar planes | ✅ | ❌ | ❌ | ❌ |
+| Ver planes disponibles (`GET /api/plans` y `/api/memberships/plans`, exige sesión) | ✅ (todos + uso) | 🔒 (solo activos) | 🔒 (solo activos) | 🔒 (solo activos) |
+| Crear / Editar planes (cambios aplican solo a membresías nuevas) | ✅ | ❌ | ❌ | ❌ |
 | Activar / Desactivar plan (siempre queda al menos uno activo) | ✅ | ❌ | ❌ | ❌ |
 | Eliminar plan sin membresías (nunca el último activo) | ✅ | ❌ | ❌ | ❌ |
 

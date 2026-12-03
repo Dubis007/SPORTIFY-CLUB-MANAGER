@@ -206,8 +206,8 @@ public class AttendanceController { }
 - Sin un plan activo no se pueden asignar membresías, así que no se desactiva ni se elimina el último activo, ni se elimina
   un plan mientras no haya ninguno activo. Estos cambios pasan de a uno (las filas de los planes quedan bloqueadas mientras
   se comprueba), para que dos peticiones simultáneas no dejen el club sin planes activos.
-- El precio y la duración del plan rigen las cuotas sin pagar de las membresías que lo usan. El formulario de edición lo
-  avisa cuando el plan tiene membresías.
+- **Condiciones pactadas solo hacia adelante (`6dcfe338`, `889a58c5`):** al asignar una membresía se guardan su precio y su duración pactados (`PrecioPactadoCOP` y `DuracionDiasPactada`, con *backfill* automático para membresías heredadas). Editar el precio o la duración de un plan **solo aplica a membresías nuevas** y no altera cuotas ni deudas de membresías ya existentes.
+- **Sesión obligatoria y filtro de desactivados (`6dcfe338`):** tanto `GET /api/plans` como `GET /api/memberships/plans` exigen sesión autenticada (`401` sin JWT). Los roles no `ADMIN` reciben únicamente planes activos; `ADMIN` recibe todos (activos e inactivos) con conteo de uso para gestionarlos.
 - En la pantalla, los botones bloqueados quedan deshabilitados y dicen por qué: cuántas membresías usan el plan o que es
   el único activo.
 
