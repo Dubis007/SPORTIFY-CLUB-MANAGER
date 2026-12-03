@@ -18,7 +18,7 @@ public class MembershipPlanService : IMembershipPlanService
     public async Task<IEnumerable<MembershipPlanDto>> GetAllAsync()
     {
         var plans = await _repository.GetAllAsync();
-        return plans.Select(p => MapToDto(p));
+        return plans.Where(p => p.Activo).Select(p => MapToDto(p));
     }
 
     public async Task<IEnumerable<MembershipPlanDto>> GetAllWithUsageAsync()
@@ -54,6 +54,10 @@ public class MembershipPlanService : IMembershipPlanService
 
         if (plan.Activo && !dto.Activo)
             await EnsureAnotherActivePlanAsync(plan, "desactivar");
+
+        // Congelar condiciones previas en membresías heredadas sin snapshot antes de actualizar el plan
+        if (plan.PrecioCOP != dto.PrecioCOP || plan.DuracionDias != dto.DuracionDias)
+            await _repository.SnapshotLegacyMembershipsAsync(plan.Id, plan.PrecioCOP, plan.DuracionDias);
 
         plan.Nombre = dto.Nombre;
         plan.Descripcion = dto.Descripcion;

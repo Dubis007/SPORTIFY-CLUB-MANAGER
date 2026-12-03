@@ -7,6 +7,13 @@ public class Membresia
     public int Id { get; set; }
     public int UsuarioId { get; set; }
     public int PlanMembresiaId { get; set; }
+
+    /// <summary>Precio del plan pactado al asignar la membresía. Los cambios posteriores al plan solo aplican a nuevas membresías.</summary>
+    public decimal? PrecioPactadoCOP { get; set; }
+
+    /// <summary>Duración en días pactada al asignar la membresía. Los cambios posteriores al plan solo aplican a nuevas membresías.</summary>
+    public int? DuracionDiasPactada { get; set; }
+
     public DateTime FechaInicio { get; set; }
 
     /// <summary>Último día del periodo sin pagar más antiguo. Se paga mes vencido: cada cuota pagada la mueve un periodo.</summary>

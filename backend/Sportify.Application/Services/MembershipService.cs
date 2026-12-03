@@ -102,6 +102,8 @@ public class MembershipService : IMembershipService
         {
             UsuarioId = dto.UsuarioId,
             PlanMembresiaId = dto.PlanMembresiaId,
+            PrecioPactadoCOP = plan.PrecioCOP,
+            DuracionDiasPactada = plan.DuracionDias,
             FechaInicio = inicio,
             FechaFin = inicio.AddDays(plan.DuracionDias), // Fin del primer periodo, que se paga cuando termina
             Estado = EstadoMembresia.ACTIVA,

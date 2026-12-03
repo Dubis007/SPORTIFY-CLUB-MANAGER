@@ -73,4 +73,23 @@ public class MembershipPlanRepository : IMembershipPlanRepository
                 $"No se puede eliminar el plan '{plan.Nombre}' porque ya tiene membresías vinculadas. Desactívelo para conservar el historial.");
         }
     }
+
+    public async Task SnapshotLegacyMembershipsAsync(int planId, decimal precioAnteriorCOP, int duracionAnteriorDias)
+    {
+        var heredadas = await _context.Membresias
+            .IgnoreQueryFilters()
+            .Where(m => m.PlanMembresiaId == planId && (m.PrecioPactadoCOP == null || m.DuracionDiasPactada == null))
+            .ToListAsync();
+
+        if (heredadas.Count == 0)
+            return;
+
+        foreach (var m in heredadas)
+        {
+            m.PrecioPactadoCOP ??= precioAnteriorCOP;
+            m.DuracionDiasPactada ??= duracionAnteriorDias;
+        }
+
+        await _context.SaveChangesAsync();
+    }
 }

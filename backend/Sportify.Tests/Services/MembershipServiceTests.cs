@@ -434,4 +434,47 @@ public class MembershipServiceTests
         Assert.False(checkDto.PuedeEliminarse);
         Assert.Equal(120_000m, checkDto.MontoPendienteCOP);
     }
+
+    [Fact]
+    public async Task CreateMembershipAsync_GuardaPrecioYDuracionPactados_YEditarPlanNoAlteraCuotasExistentes()
+    {
+        var plan = new PlanMembresia { Id = 2, Nombre = "Mensual", PrecioCOP = 120_000m, DuracionDias = 30, Activo = true };
+        Membresia? guardada = null;
+
+        var mockRepo = new Mock<IMembershipRepository>();
+        mockRepo.Setup(r => r.IsActiveMemberAsync(4)).ReturnsAsync(true);
+        mockRepo.Setup(r => r.HasActiveOrPendingMembershipAsync(4)).ReturnsAsync(false);
+        mockRepo.Setup(r => r.GetPlanByIdAsync(2)).ReturnsAsync(plan);
+        mockRepo.Setup(r => r.AddAsync(It.IsAny<Membresia>())).ReturnsAsync((Membresia m) =>
+        {
+            m.Id = 50;
+            m.PlanMembresia = plan;
+            guardada = m;
+            return m;
+        });
+
+        var hoy = ColombiaClock.Today;
+        var service = new MembershipService(mockRepo.Object);
+        await service.CreateMembershipAsync(new CreateMembershipDto
+        {
+            UsuarioId = 4,
+            PlanMembresiaId = 2,
+            FechaInicio = hoy.AddDays(-65)
+        });
+
+        Assert.NotNull(guardada);
+        Assert.Equal(120_000m, guardada!.PrecioPactadoCOP);
+        Assert.Equal(30, guardada.DuracionDiasPactada);
+
+        // El administrador sube el plan a $180.000 y cambia duración a 60 días después de asignada la membresía
+        plan.PrecioCOP = 180_000m;
+        plan.DuracionDias = 60;
+
+        Assert.Equal(120_000m, Sportify.Domain.Rules.MembershipDebtRules.PlanPrice(guardada));
+        Assert.Equal(30, Sportify.Domain.Rules.MembershipDebtRules.PeriodDays(guardada));
+
+        var deuda = Sportify.Domain.Rules.MembershipDebtRules.Evaluate(
+            guardada, [guardada], [], [], hoy);
+        Assert.Equal(120_000m, deuda.ValorCuotaCOP);
+    }
 }

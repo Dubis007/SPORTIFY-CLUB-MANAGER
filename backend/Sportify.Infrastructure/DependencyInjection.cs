@@ -30,6 +30,7 @@ public static class DependencyInjection
         AesSensitiveDataProtector.ConfigureMasterKey(encryptionMasterKey);
 
         var connectionString = SecretConfigurationValidator.ResolveMySqlConnectionString(configuration);
+        MembershipPlanSnapshotSchema.EnsureColumnsAndBackfill(connectionString);
         services.AddDbContextPool<SportifyDbContext>(options =>
             options.UseMySQL(connectionString)
                    .AddInterceptors(new ParameterizedQueryGuardInterceptor())

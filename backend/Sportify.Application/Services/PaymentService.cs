@@ -134,8 +134,8 @@ public class PaymentService : IPaymentService
                 "No se permite registrar o asociar pagos sobre una membresía perteneciente a otro usuario.");
         }
 
-        // Sin el plan cargado no hay valores contra los cuales validar el monto (como antes)
-        if (membresia.PlanMembresia is null)
+        // Sin el plan cargado ni tarifa pactada no hay valores contra los cuales validar el monto (como antes)
+        if (membresia.PlanMembresia is null && membresia.PrecioPactadoCOP is null)
             return (membresia, null, cleanConcepto);
 
         var deuda = await EvaluateMembershipDebtAsync(membresia);
@@ -147,10 +147,11 @@ public class PaymentService : IPaymentService
         }
 
         // Los pagos cubren la cuota sin pagar más antigua: su valor es la liquidación de asistencias de ese mes o la
-        // mensualidad del plan, sin impuestos ni recargos
+        // mensualidad pactada de la membresía, sin impuestos ni recargos
         if (tipoPago == TipoPago.MENSUALIDAD_TOTAL)
         {
-            if (montoCOP != deuda.ValorCuotaCOP && montoCOP != membresia.PlanMembresia.PrecioCOP)
+            var precioPlanPactado = MembershipDebtRules.PlanPrice(membresia);
+            if (montoCOP != deuda.ValorCuotaCOP && montoCOP != precioPlanPactado)
             {
                 throw new InvalidOperationException(
                     $"El monto enviado ({ColombianPesos.Format(montoCOP)} COP) no coincide con el valor de la cuota pendiente ({ColombianPesos.Format(deuda.ValorCuotaCOP)} COP).");

@@ -112,7 +112,7 @@ public class AttendanceBillingService : IAttendanceBillingService
         var membresia = MembershipDebtRules.ResolveMembershipForMonth(
             miembro.Membresias, dto.Anio, dto.Mes, casoEspecial: requestedType == MembershipDebtRules.SpecialCaseSettlement);
 
-        var precioBase = membresia?.PlanMembresia?.PrecioCOP ?? DefaultBasePlanPriceCOP;
+        var precioBase = membresia is not null ? MembershipDebtRules.PlanPrice(membresia) : DefaultBasePlanPriceCOP;
         var (tipoSugerido, montoSugerido, montoCasoEspecial) = CalculateSuggestedBilling(precioBase, diasEfectivos);
 
         string tipoAplicado;
@@ -195,7 +195,7 @@ public class AttendanceBillingService : IAttendanceBillingService
             ?? MembershipDebtRules.ResolveMembershipForMonth(u.Membresias, year, month);
 
         var planNombre = membresia?.PlanMembresia?.Nombre ?? "Plan Mensual";
-        var precioBase = membresia?.PlanMembresia?.PrecioCOP ?? DefaultBasePlanPriceCOP;
+        var precioBase = membresia is not null ? MembershipDebtRules.PlanPrice(membresia) : DefaultBasePlanPriceCOP;
         var (tipoSugerido, montoSugerido, montoCasoEspecial) = CalculateSuggestedBilling(precioBase, efectivas);
 
         var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);

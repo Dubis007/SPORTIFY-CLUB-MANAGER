@@ -170,22 +170,53 @@ public class MembershipPlanServiceTests
     }
 
     [Fact]
-    public async Task ElAdministradorVeCuantasMembresiasUsanCadaPlan_LaListaPublicaNo()
+    public async Task ElAdministradorVeTodosLosPlanesConUso_RolesNoAdminSoloVenActivosSinUso()
     {
         var mockRepo = new Mock<IMembershipPlanRepository>();
         mockRepo.Setup(r => r.GetAllAsync()).ReturnsAsync(
         [
             new PlanMembresia { Id = 1, Nombre = "Plan Básico", Activo = true },
-            new PlanMembresia { Id = 2, Nombre = "Plan Premium", Activo = true }
+            new PlanMembresia { Id = 2, Nombre = "Plan Premium", Activo = true },
+            new PlanMembresia { Id = 3, Nombre = "Plan Retirado", Activo = false }
         ]);
-        mockRepo.Setup(r => r.CountMembershipsByPlanAsync()).ReturnsAsync(new Dictionary<int, int> { [2] = 7 });
+        mockRepo.Setup(r => r.CountMembershipsByPlanAsync()).ReturnsAsync(new Dictionary<int, int> { [2] = 7, [3] = 2 });
         var service = new MembershipPlanService(mockRepo.Object);
 
         var conUso = (await service.GetAllWithUsageAsync()).ToList();
-        Assert.Equal(new int?[] { 0, 7 }, conUso.Select(p => p.MembresiasVinculadas));
+        Assert.Equal(3, conUso.Count);
+        Assert.Equal(new int?[] { 0, 7, 2 }, conUso.Select(p => p.MembresiasVinculadas));
 
-        var publica = await service.GetAllAsync();
-        Assert.All(publica, p => Assert.Null(p.MembresiasVinculadas));
+        var activos = (await service.GetAllAsync()).ToList();
+        Assert.Equal(2, activos.Count);
+        Assert.All(activos, p =>
+        {
+            Assert.True(p.Activo);
+            Assert.Null(p.MembresiasVinculadas);
+        });
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AlCambiarPrecioODuracion_CongelaCondicionesPreviasEnMembresiasHeredadas()
+    {
+        var plan = new PlanMembresia { Id = 2, Nombre = "Mensual", PrecioCOP = 120_000m, DuracionDias = 30, Activo = true };
+        var mockRepo = new Mock<IMembershipPlanRepository>();
+        mockRepo.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(plan);
+        var service = new MembershipPlanService(mockRepo.Object);
+
+        var updated = await service.UpdateAsync(2, new SaveMembershipPlanDto
+        {
+            Nombre = "Mensual 2027",
+            Descripcion = "Nuevo valor",
+            PrecioCOP = 150_000m,
+            DuracionDias = 45,
+            Activo = true
+        });
+
+        Assert.NotNull(updated);
+        Assert.Equal(150_000m, updated!.PrecioCOP);
+        Assert.Equal(45, updated.DuracionDias);
+        mockRepo.Verify(r => r.SnapshotLegacyMembershipsAsync(2, 120_000m, 30), Times.Once);
+        mockRepo.Verify(r => r.UpdateAsync(plan), Times.Once);
     }
 
     [Fact]

@@ -20,7 +20,6 @@ public class MembershipsController : ControllerBase
     }
 
     [HttpGet("plans")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetPlans()
     {
         var plans = await _membershipService.GetPlansAsync();

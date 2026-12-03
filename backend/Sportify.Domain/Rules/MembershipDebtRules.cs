@@ -60,10 +60,14 @@ public static class MembershipDebtRules
     public const string SpecialCaseSettlement = "CASO_ESPECIAL";
 
     public static int PeriodDays(Membresia m) =>
-        m.PlanMembresia is { DuracionDias: > 0 } plan ? plan.DuracionDias : DefaultPeriodDays;
+        m.DuracionDiasPactada is > 0
+            ? m.DuracionDiasPactada.Value
+            : (m.PlanMembresia is { DuracionDias: > 0 } plan ? plan.DuracionDias : DefaultPeriodDays);
 
     public static decimal PlanPrice(Membresia m) =>
-        m.PlanMembresia is { PrecioCOP: > 0 } plan ? plan.PrecioCOP : DefaultPlanPriceCOP;
+        m.PrecioPactadoCOP is > 0
+            ? m.PrecioPactadoCOP.Value
+            : (m.PlanMembresia is { PrecioCOP: > 0 } plan ? plan.PrecioCOP : DefaultPlanPriceCOP);
 
     /// <summary>
     /// Fecha límite para pagar el periodo que termina en <paramref name="finPeriodo"/>: el primer día 15 posterior. Con

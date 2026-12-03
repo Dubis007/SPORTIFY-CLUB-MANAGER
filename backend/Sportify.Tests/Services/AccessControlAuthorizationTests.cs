@@ -13,7 +13,6 @@ public class AccessControlAuthorizationTests
 {
     [Theory]
     [InlineData(typeof(LocationsController))]
-    [InlineData(typeof(MembershipPlansController))]
     public void ControladoresExclusivosAdmin_PoseenAtributoAuthorizeRolesAdmin(Type controllerType)
     {
         var attr = controllerType.GetCustomAttribute<AuthorizeAttribute>();
@@ -21,6 +20,36 @@ public class AccessControlAuthorizationTests
         Assert.NotNull(attr.Roles);
         Assert.Contains("ADMIN", attr.Roles, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Admin", attr.Roles);
+    }
+
+    [Fact]
+    public void Planes_ExigenSesionSinAllowAnonymousYEscrituraSoloAdmin()
+    {
+        var plansCtrlAttr = typeof(MembershipPlansController).GetCustomAttribute<AuthorizeAttribute>();
+        Assert.NotNull(plansCtrlAttr);
+
+        var getPlansMethod = typeof(MembershipPlansController).GetMethod(nameof(MembershipPlansController.GetAll))!;
+        Assert.Null(getPlansMethod.GetCustomAttribute<AllowAnonymousAttribute>());
+
+        foreach (var writeMethod in new[]
+        {
+            nameof(MembershipPlansController.Create),
+            nameof(MembershipPlansController.Update),
+            nameof(MembershipPlansController.SetStatus),
+            nameof(MembershipPlansController.Delete)
+        })
+        {
+            var attr = typeof(MembershipPlansController).GetMethod(writeMethod)!.GetCustomAttribute<AuthorizeAttribute>();
+            Assert.NotNull(attr);
+            Assert.NotNull(attr.Roles);
+            Assert.Contains("ADMIN", attr.Roles, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Admin", attr.Roles);
+        }
+
+        var memPlansCtrlAttr = typeof(MembershipsController).GetCustomAttribute<AuthorizeAttribute>();
+        Assert.NotNull(memPlansCtrlAttr);
+        var memGetPlansMethod = typeof(MembershipsController).GetMethod(nameof(MembershipsController.GetPlans))!;
+        Assert.Null(memGetPlansMethod.GetCustomAttribute<AllowAnonymousAttribute>());
     }
 
     [Theory]

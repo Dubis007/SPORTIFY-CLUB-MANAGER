@@ -22,4 +22,10 @@ public interface IMembershipPlanRepository
 
     /// <summary>Borra el plan. Si una membresía lo usa, lo rechaza con el motivo.</summary>
     Task DeleteAsync(PlanMembresia plan);
+
+    /// <summary>
+    /// Congela las condiciones anteriores del plan en las membresías heredadas que aún no tenían copia pactada,
+    /// para que editar el plan solo afecte a membresías nuevas.
+    /// </summary>
+    Task SnapshotLegacyMembershipsAsync(int planId, decimal precioAnteriorCOP, int duracionAnteriorDias);
 }

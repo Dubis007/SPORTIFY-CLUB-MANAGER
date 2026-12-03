@@ -9,7 +9,7 @@ namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/plans")]
-[Authorize(Roles = "ADMIN,Admin")]
+[Authorize]
 public class MembershipPlansController : ControllerBase
 {
     private readonly IMembershipPlanService _planService;
@@ -20,10 +20,10 @@ public class MembershipPlansController : ControllerBase
     }
 
     /// <summary>
-    /// Lista los planes. El administrador también recibe cuántas membresías usa cada uno, para saber cuáles puede eliminar.
+    /// Lista los planes con sesión obligatoria. El administrador recibe todos (activos e inactivos) junto con cuántas
+    /// membresías usan cada uno; el resto de roles autenticados recibe únicamente los planes activos.
     /// </summary>
     [HttpGet]
-    [AllowAnonymous]
     public async Task<IActionResult> GetAll()
     {
         var esAdmin = User.IsInRole("ADMIN") || User.IsInRole("Admin");
@@ -32,6 +32,7 @@ public class MembershipPlansController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "ADMIN,Admin")]
     public async Task<IActionResult> Create([FromBody] SaveMembershipPlanDto dto)
     {
         var result = await _planService.CreateAsync(dto);
@@ -39,6 +40,7 @@ public class MembershipPlansController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "ADMIN,Admin")]
     public async Task<IActionResult> Update(int id, [FromBody] SaveMembershipPlanDto dto)
     {
         var result = await _planService.UpdateAsync(id, dto);
@@ -48,6 +50,7 @@ public class MembershipPlansController : ControllerBase
 
     /// <summary>Activa o desactiva un plan. Siempre queda al menos uno activo para asignar membresías.</summary>
     [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -62,6 +65,7 @@ public class MembershipPlansController : ControllerBase
     /// Elimina un plan que ninguna membresía usa, si queda otro activo. Un plan con membresías solo se desactiva.
     /// </summary>
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
