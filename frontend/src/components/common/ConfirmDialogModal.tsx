@@ -118,12 +118,29 @@ export default function ConfirmDialogModal({
     }
   }, [isOpen]);
 
-  // Si cambia el paso dentro de una doble confirmación mientras el diálogo sigue abierto, devolver el foco al botón seguro
+  // Si cambia el paso dentro de una doble confirmación mientras el diálogo sigue abierto (o se perdió el foco al
+  // deshabilitar botones durante `loading`), esperar a que termine la transición (`!loading`) y devolver el foco al
+  // botón seguro ("Cancelar"), ya que un botón con `disabled` no acepta foco del navegador.
+  const pendingStepFocusRef = useRef(false);
+  const previousStepKeyRef = useRef(`${title}\0${description}`);
+
   useEffect(() => {
-    if (isOpen && dialogRef.current?.open) {
+    const stepKey = `${title}\0${description}`;
+    if (isOpen && stepKey !== previousStepKeyRef.current) {
+      pendingStepFocusRef.current = true;
+    } else if (!isOpen) {
+      pendingStepFocusRef.current = false;
+    }
+    previousStepKeyRef.current = stepKey;
+  }, [isOpen, title, description]);
+
+  useEffect(() => {
+    if (!isOpen || loading || !dialogRef.current?.open) return;
+    if (pendingStepFocusRef.current || !dialogRef.current.contains(document.activeElement)) {
+      pendingStepFocusRef.current = false;
       cancelButtonRef.current?.focus();
     }
-  }, [isOpen, title, description]);
+  }, [isOpen, loading, title, description]);
 
   const handleCancel = (event: React.SyntheticEvent<HTMLDialogElement>) => {
     if (loading) {
