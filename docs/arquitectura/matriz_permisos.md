@@ -1,7 +1,7 @@
 # 🔐 Matriz de Permisos por Rol – SPORTIFY CLUB MANAGER
 
-> **Versión:** 1.0.0  
-> **Fecha:** 2026-09-01  
+> **Versión:** 1.1.0  
+> **Fecha:** 2026-12-02  
 > **Sistema:** Role-Based Access Control (RBAC)  
 > **Proyecto:** SPORTIFY CLUB MANAGER
 
@@ -90,6 +90,9 @@ La implementación técnica se apoya en **ASP.NET Core** con políticas de autor
 | Ver todas las membresías | ✅ | ✅ | ❌ | ❌ |
 | Ver propia membresía | ✅ | ❌ | ❌ | ✅ |
 | Crear membresía para un miembro | ✅ | ❌ | ❌ | ❌ |
+| Consultar pre-chequeo de borrado (`delete-check`) | ✅ | ❌ | ❌ | ❌ |
+| Eliminar membresía físicamente (solo al día y sin saldo comprometido) | 🔒 (al día) | ❌ | ❌ | ❌ |
+| Desactivar / cancelar membresía (`SUSPENDIDA`, congela deuda) | ✅ | ❌ | ❌ | 🔒 (propia) |
 
 ---
 
@@ -99,9 +102,10 @@ La implementación técnica se apoya en **ASP.NET Core** con políticas de autor
 |----------------|:--------:|:-----------:|:-------------:|:---------:|
 | Ver todos los pagos | ✅ | ✅ | ❌ | ❌ |
 | Ver pagos propios | ❌ | ❌ | ❌ | ✅ |
-| Registrar un pago | ❌ | ❌ | ❌ | ✅ |
-| Aprobar pago | ❌ | ✅ | ❌ | ❌ |
-| Rechazar pago | ❌ | ✅ | ❌ | ❌ |
+| Registrar un pago propio (mínimo $1.000 COP) | ❌ | ❌ | ❌ | ✅ |
+| Registrar ingreso manual en caja (aprobación directa, mínimo $1.000 COP) | ✅ | ✅ | ❌ | ❌ |
+| Aprobar pago pendiente (exige comprobante adjunto en pagos no manuales) | 🔒 (con soporte) | 🔒 (con soporte) | ❌ | ❌ |
+| Rechazar pago pendiente (motivo obligatorio) | ✅ | ✅ | ❌ | ❌ |
 
 ---
 
@@ -172,16 +176,19 @@ La implementación técnica se apoya en **ASP.NET Core** con políticas de autor
 |----------------|:--------:|:-----------:|:-------------:|:---------:|
 | Ver sedes disponibles | ✅ | ✅ | ✅ | ✅ |
 | Crear / Editar sedes | ✅ | ❌ | ❌ | ❌ |
-| Activar / Desactivar sede (ESCUELA y CLUB siempre habilitadas) | ✅ | ❌ | ❌ | ❌ |
+| Activar / Desactivar sede común | ✅ | ❌ | ❌ | ❌ |
+| Desactivar modalidad oficial ESCUELA o CLUB (traslado automático; siempre queda 1 oficial activa) | 🔒 (si queda 1 oficial) | ❌ | ❌ | ❌ |
 | Eliminar sede sin usuarios ni entrenamientos (nunca ESCUELA ni CLUB) | ✅ | ❌ | ❌ | ❌ |
 
 ---
 
-### 📈 REPORTES
+### 🔔 ALERTAS Y REPORTES / ANALÍTICA (MS2)
 
 | Módulo / Acción | 👑 ADMIN | 💰 CONTADOR | 🏋️ ENTRENADOR | 🧑 MIEMBRO |
 |----------------|:--------:|:-----------:|:-------------:|:---------:|
-| Reportes de pagos e ingresos | ✅ | ✅ | ❌ | ❌ |
+| Aviso / toast de documento provisional (`PROV-`) | ❌ | ❌ | ✅ | ✅ |
+| Panel de alertas operativas (`/api/dashboard/alerts`) | ✅ | ❌ | ❌ | ❌ |
+| Reportes de pagos e ingresos y analítica MS2 (con JWT) | ✅ | ✅ | ❌ | ❌ |
 | Reportes de membresías | ✅ | ❌ | ❌ | ❌ |
 | Reportes de asistencia | ✅ | ❌ | ✅ | ❌ |
 | Reportes de competencias | ✅ | ❌ | ❌ | ❌ |
@@ -267,7 +274,11 @@ Los permisos marcados con 🔒 no dependen únicamente del rol, sino también de
 | **Propia evaluación** | Un entrenador puede editar únicamente las evaluaciones que él mismo creó, no las de otros entrenadores. | ENTRENADOR |
 | **Propia inscripción** | Un miembro puede cancelar únicamente las inscripciones que le pertenecen. | MIEMBRO |
 
-> **Nota de implementación:** Todas las validaciones condicionales se centralizan en la **capa de servicios** (`Services/`) y **nunca** se delegan al cliente. La API devuelve `403 Forbidden` cuando la condición no se cumple, incluso si el rol base tiene acceso parcial.
+| **Membresía al día** | `DELETE /api/memberships/{id}` solo se permite si el pre-chequeo (`delete-check`) confirma 0 cuotas vencidas, 0 cuotas por pagar, 0 pagos en revisión y sin saldo a favor aplicado en otra membresía; en caso contrario responde `400` y debe usarse «Desactivar». | ADMIN |
+| **Pago con comprobante** | `PATCH /api/payments/{id}/approve` rechaza con `400` pagos no manuales sin comprobante adjunto; los pagos manuales en caja (`POST /api/payments/manual`) se aprueban directamente. | ADMIN, CONTADOR |
+| **Modalidad oficial activa** | Desactivar ESCUELA o CLUB requiere que la otra modalidad oficial permanezca activa para recibir el traslado automático de deportistas; nunca pueden quedar ambas inactivas. | ADMIN |
+
+> **Nota de implementación:** Todas las validaciones condicionales se centralizan en la **capa de servicios** (`Services/`) y **nunca** se delegan al cliente. La API devuelve `403 Forbidden` por falta de permisos o `400 Bad Request` (`application/problem+json`) cuando una regla de negocio bloquea la operación.
 
 ---
 
@@ -276,19 +287,22 @@ Los permisos marcados con 🔒 no dependen únicamente del rol, sino también de
 | Regla de Negocio | 👑 ADMIN | 💰 CONTADOR | 🏋️ ENTRENADOR | 🧑 MIEMBRO |
 |-----------------|:--------:|:-----------:|:-------------:|:---------:|
 | Puede gestionar usuarios del sistema | ✅ | ❌ | ❌ | ❌ |
-| Puede aprobar o rechazar transacciones financieras | ❌ | ✅ | ❌ | ❌ |
-| Solo puede registrar pagos propios | ❌ | ❌ | ❌ | ✅ |
+| Puede aprobar o rechazar transacciones financieras (exigiendo comprobante si no es manual) | ✅ | ✅ | ❌ | ❌ |
+| Puede registrar ingresos manuales en caja (mín. $1.000 COP) | ✅ | ✅ | ❌ | ❌ |
+| Solo puede registrar pagos propios (mín. $1.000 COP) | ❌ | ❌ | ❌ | ✅ |
 | Sus pagos requieren comprobante para aprobación | ❌ | ❌ | ❌ | ✅ |
+| Puede eliminar membresías al día o desactivar las que tienen deuda | ✅ | ❌ | ❌ | 🔒 (cancelar propia) |
 | Puede crear y asignar entrenamientos | ✅ | ❌ | ❌ | ❌ |
 | Solo gestiona sus propias sesiones de entrenamiento | ❌ | ❌ | ✅ | ❌ |
 | Puede inscribir miembros manualmente a competencias | ✅ | ❌ | ❌ | ❌ |
 | Solo puede inscribirse si está al día con pagos | ❌ | ❌ | ❌ | ✅ |
-| Puede desactivar usuarios o sedes del sistema | ✅ | ❌ | ❌ | ❌ |
-| Puede cerrar o cancelar competencias | ✅ | ❌ | ❌ | ❌ |
-| Genera reportes financieros para auditoría | ✅ | ✅ | ❌ | ❌ |
+| Puede desactivar sedes (ESCUELA/CLUB con traslado automático y al menos 1 oficial activa) | ✅ | ❌ | ❌ | ❌ |
+| Puede cerrar o cancelar competencias (costo mín. $1.000 COP) | ✅ | ❌ | ❌ | ❌ |
+| Genera reportes financieros y consulta analítica MS2 con JWT | ✅ | ✅ | ❌ | ❌ |
 | Genera reportes de asistencia de sus sesiones | ✅ | ❌ | ✅ | ❌ |
 | Accede al sistema de evaluación de miembros | ✅ | ❌ | ✅ | 🔒 (lectura) |
-| Recibe notificaciones de pagos pendientes | ❌ | ✅ | ❌ | ✅ |
+| Recibe aviso de documento provisional (`PROV-`) | ❌ | ❌ | ✅ | ✅ |
+| Recibe notificaciones de pagos pendientes | ✅ | ✅ | ❌ | ✅ |
 | Puede ver el historial completo del club | ✅ | 🔒 (financiero) | 🔒 (entrenamiento) | ❌ |
 
 ---
@@ -316,4 +330,4 @@ Los permisos marcados con 🔒 no dependen únicamente del rol, sino también de
 ---
 
 *Documento generado para el proyecto **SPORTIFY CLUB MANAGER** — Arquitectura del Sistema.*  
-*Última actualización: 2026-09-01 | Responsable: Equipo de Arquitectura Backend.*
+*Última actualización: 2026-12-02 | Responsable: Equipo de Arquitectura Full Stack.*

@@ -13,16 +13,17 @@ Las reglas de negocio definen las condiciones y restricciones bajo las cuales op
 | RN-01 | Correo único por usuario activo           | Un correo electrónico no puede pertenecer a dos usuarios activos simultáneamente.                 | Auth, Usuarios              |
 | RN-02 | Bloqueo de usuario inactivo               | Un usuario desactivado no puede autenticarse en el sistema.                                       | Auth                        |
 | RN-03 | Restricción de inscripción por morosidad  | Un miembro con membresía vencida o estado moroso no puede inscribirse a competencias.             | Inscripciones, Competencias |
-| RN-04 | Aprobación de pago activa membresía       | Se paga mes vencido: al aprobar un pago se cubre la cuota más antigua y la membresía se activa si no debe otras vencidas.| Pagos, Membresías           |
+| RN-04 | Aprobación de pago activa membresía       | Se paga mes vencido: al aprobar un pago se cubre la cuota más antigua y la membresía se activa si no debe otras vencidas. Todo pago no manual exige comprobante adjunto para aprobarse; el mínimo en pagos, abonos y costo de competencia es $1.000 COP. | Pagos, Membresías, Competencias |
 | RN-05 | Rechazo de pago requiere comentario       | Un pago solo puede rechazarse si se proporciona un comentario explicativo obligatorio.            | Pagos                       |
-| RN-06 | Borrado lógico para registros críticos    | Los registros críticos (usuarios, pagos, membresías, competencias, entrenamientos) no se eliminan físicamente; se marcan como inactivos.| Todos los módulos |
+| RN-06 | Borrado lógico para registros críticos    | Los registros críticos no se eliminan físicamente salvo excepciones controladas: sedes y planes sin historial (RN-12, RN-13) y membresías al día sin saldo comprometido (`delete-check`); con deuda o pagos en revisión la membresía solo se desactiva. | Todos los módulos |
 | RN-07 | Control de usuarios exclusivo del ADMIN   | Solo el rol ADMIN puede crear, editar, activar y desactivar usuarios.                             | Usuarios                    |
-| RN-08 | Validación de pagos exclusiva del CONTADOR| Solo el rol CONTADOR puede aprobar o rechazar pagos y visualizar comprobantes.                    | Pagos, Comprobantes         |
+| RN-08 | Validación de pagos por CONTADOR y ADMIN  | Solo los roles CONTADOR y ADMIN pueden aprobar o rechazar pagos, registrar ingresos manuales y visualizar comprobantes de cualquier miembro. | Pagos, Comprobantes |
 | RN-09 | Asistencia registrada por el ENTRENADOR   | Solo el ENTRENADOR responsable de una actividad puede registrar asistencia en ella.               | Asistencia, Entrenamientos  |
 | RN-10 | Comprobantes cargados solo por el MIEMBRO | Solo el MIEMBRO puede cargar el comprobante de su propio pago.                                    | Comprobantes                |
 | RN-11 | Código QR del carnet siempre vigente      | Si cambian los datos que muestra el carnet se genera otro código QR y el anterior deja de servir. | Carnet                      |
-| RN-12 | Sede eliminable solo sin historial        | Una sede se activa o desactiva cuando se quiera, pero solo se elimina si ningún usuario ni entrenamiento la usó. ESCUELA y CLUB no se desactivan ni se eliminan. | Sedes |
+| RN-12 | Sedes y modalidades oficiales ESCUELA/CLUB| Una sede se activa o desactiva y solo se elimina si ningún usuario ni entrenamiento la usó. ESCUELA y CLUB no se eliminan, pero sí se puede desactivar una (trasladando sus deportistas a la otra oficial); nunca se desactivan ambas a la vez. | Sedes |
 | RN-13 | Al menos un plan activo                   | Un plan se activa o desactiva cuando se quiera y se elimina si ninguna membresía lo usa, pero siempre queda al menos un plan activo. | Planes |
+| RN-14 | Aviso de documento provisional por rol    | El aviso/toast para actualizar documento provisional (`PROV-`) se muestra únicamente a MIEMBRO y ENTRENADOR, nunca a ADMIN ni CONTADOR. | Alertas, Perfil |
 
 ---
 
@@ -87,10 +88,11 @@ Si `estado != 'ACTIVA'`, rechazar inscripción.
 
 **Flujo al aprobar pago** (en una transacción, con la cuenta del titular bloqueada):
 1. Verificar que el pago está en estado `PENDIENTE`
-2. Cambiar estado del pago a `APROBADO`
-3. Cubrir la cuota más antigua: `fecha_fin` avanza un periodo. Un abono se acumula hasta completarla
-4. Cambiar el estado de la membresía a `ACTIVA` si ya no debe cuotas vencidas. Una cancelada o reemplazada no se reactiva
-5. Registrar lo que sobró como saldo a favor del deportista
+2. **Comprobante obligatorio en pagos no manuales (`1fb31c2c`, `79ffc211`):** `PATCH /api/payments/{id}/approve` rechaza con `400 ProblemDetails` cualquier pago radicado por un deportista que no tenga un comprobante adjunto (`ComprobantesPago`). En pantalla, «Aprobar» queda deshabilitado con el motivo (`aria-disabled="true"`). Los ingresos registrados en caja mediante `POST /api/payments/manual` nacen directamente en estado `APROBADO` sin exigir archivo adjunto.
+3. Cambiar estado del pago a `APROBADO`
+4. Cubrir la cuota más antigua: `fecha_fin` avanza un periodo. Un abono se acumula hasta completarla
+5. Cambiar el estado de la membresía a `ACTIVA` si ya no debe cuotas vencidas. Una cancelada o reemplazada no se reactiva
+6. Registrar lo que sobró como saldo a favor del deportista
 
 **Abonos y saldo a favor:**
 - Solo los abonos aprobados descuentan de la cuota. Los que esperan revisión se muestran aparte.
@@ -104,11 +106,8 @@ Si `estado != 'ACTIVA'`, rechazar inscripción.
 - Las cuotas, los abonos y el saldo a favor van en pesos enteros. El valor de una cuota (la liquidación de su mes o el
   precio del plan) se redondea al peso, mitad hacia arriba: la liquidación de media mensualidad (`MITAD`) de un plan de
   $50.001 da $25.000,50 y la cuota queda en $25.001.
-- Un pago va de $1.000 a $999.999.999 COP y sin centavos; con centavos la API responde 400. El de una competencia con
-  costo debe ser igual a ese costo, que puede llevar centavos.
-- El precio de un plan va de $1.000 a $999.999.999 COP, y el costo de una competencia, hasta el mismo tope. El
-  formulario de competencias exige al menos $1.000, pero la API todavía acepta valores menores (pregunta abierta,
-  Sección L.6 del plan).
+- **Mínimo $1.000 COP (`23fbfb10`, `4e9f26c5`):** todo pago, abono parcial, ingreso manual y costo de inscripción de competencia debe estar entre **$1.000 y $999.999.999 COP**, validado tanto en la API (`400 ProblemDetails` en `MoneyLimits`) como en los formularios del frontend (con mensajes de error enlazados vía `aria-describedby`). Un pago de cuota o abono no acepta centavos; el pago de una competencia con costo debe coincidir con ese costo.
+- El precio de un plan va de $1.000 a $999.999.999 COP.
 - La API lee los montos con punto para los centavos y sin separador de miles, también los que llegan en un formulario,
   como el del comprobante; otro formato responde 400 con el motivo.
 
@@ -150,10 +149,9 @@ await _context.SaveChangesAsync();
 - `planes_membresia` → campo `activo`; un plan que ninguna membresía usa también se puede eliminar (RN-13)
 - `sedes` → campo `activo`; una sede sin historial también se puede eliminar (RN-12)
 
-**Excepciones pedidas el 1 de diciembre de 2026:** las sedes (RN-12) y los planes (RN-13) se desactivan como las demás
-entidades, pero además se pueden eliminar de la base cuando no tienen historial, para que la página no se llene de los
-que ya no se usan. Con historial solo se desactivan. ESCUELA y CLUB siempre quedan habilitadas y siempre queda al menos
-un plan activo.
+**Excepciones aprobadas (1 y 2 de diciembre de 2026):**
+- **Sedes (RN-12) y planes (RN-13):** se desactivan como las demás entidades y solo se eliminan de la base cuando no tienen historial. ESCUELA y CLUB no se eliminan, pero sí se permite desactivar una trasladando sus deportistas a la otra oficial; siempre queda al menos una modalidad oficial activa y al menos un plan activo.
+- **Membresías (`39911931`, `9de31d68`):** solo el `ADMIN` puede eliminar físicamente una membresía (`DELETE /api/memberships/{id}`), y únicamente cuando el pre-chequeo (`GET /api/memberships/{id}/delete-check`) confirma que está **al día** (0 cuotas vencidas, 0 cuotas por pagar, 0 pagos en revisión y sin saldo a favor ya aplicado en otra membresía). Si tiene deuda o pagos pendientes, la API responde `400 ProblemDetails`, la pantalla muestra el monto pendiente, deshabilita «Eliminar» (`aria-disabled="true"`) y ofrece **Desactivar** (`SUSPENDIDA`), congelando la deuda y conservando el historial. Al eliminarse físicamente una membresía al día, sus comprobantes en disco se borran sin dejar archivos huérfanos.
 
 ---
 
@@ -185,16 +183,15 @@ public class AttendanceController { }
 
 ---
 
-### RN-12 — Sede eliminable solo sin historial
+### RN-12 — Sedes y modalidades oficiales ESCUELA / CLUB
 
-- Desactivar una sede no borra nada: deja de ofrecerse para nuevos entrenamientos y para asignar usuarios, conserva su
+- Desactivar una sede común no borra nada: deja de ofrecerse para nuevos entrenamientos y para asignar usuarios, conserva su
   historial y se puede activar de nuevo (`PATCH /api/locations/{id}/status`).
 - Eliminarla (`DELETE /api/locations/{id}`) la borra de la base, así que solo se permite si ningún usuario, de cualquier rol
   o estado, la tiene asignada y si no tiene entrenamientos, ni siquiera borrados. Las claves foráneas no borran en cascada; si
   alguien la vincula mientras se elimina, la base rechaza el borrado y se responde con el mismo aviso.
-- ESCUELA (Id 1) y CLUB (Id 2) son las modalidades oficiales: de ellas salen las categorías, la promoción y los carnets, así
-  que siempre están habilitadas y no se eliminan.
-- En la pantalla, el botón Eliminar de una sede con historial queda deshabilitado y dice cuántos usuarios y entrenamientos
+- **Modalidades oficiales ESCUELA (Id 1) y CLUB (Id 2) (`b72fd8f3`, `b6db0de3`):** no se pueden eliminar (`DELETE` responde `400 ProblemDetails` y la pantalla oculta el botón Eliminar). Sí se puede desactivar **una** de las dos (`PATCH /api/locations/{id}/status`): la operación traslada atómicamente en base de datos a todos los deportistas vinculados hacia la otra modalidad oficial activa, recalcula su categoría cuando no fue asignada manualmente y devuelve el resumen del traslado. En pantalla exige **doble confirmación** (con foco seguro en «Cancelar» en ambos pasos). No se permite desactivar la última modalidad oficial activa (`400 ProblemDetails` y botón deshabilitado con motivo). Se reactiva directamente desde la misma pantalla.
+- En la pantalla, el botón Eliminar de una sede común con historial queda deshabilitado y dice cuántos usuarios y entrenamientos
   la usan.
 
 ---
@@ -216,6 +213,13 @@ public class AttendanceController { }
 
 ---
 
+### RN-14 — Aviso de documento provisional según rol
+
+- El aviso y el toast inmediato para reemplazar un número de documento provisional (`PROV-`) en `GET /api/alerts` (`requiereActualizarDocumentoPropio` y `ACTUALIZAR_DOCUMENTO_PROVISIONAL`) aplica **exclusivamente** a los roles `MIEMBRO` y `ENTRENADOR` (`2e2116a4`, `2e488812`).
+- Los roles `ADMIN` y `CONTADOR` nunca reciben ese aviso ni el toast en su campana de alertas.
+
+---
+
 ## Matriz Regla → Implementación
 
 | Regla | Backend (Service)       | Backend (Controller) | Frontend (UI)              | BD (Constraint)     |
@@ -223,13 +227,14 @@ public class AttendanceController { }
 | RN-01 | UserService             | UsersController      | Mensaje de error           | Índice UNIQUE       |
 | RN-02 | AuthService             | AuthController       | Mensaje "Cuenta inactiva"  | —                   |
 | RN-03 | RegistrationService     | RegistrationsCtrl    | Botón deshabilitado        | —                   |
-| RN-04 | PaymentService          | PaymentsController   | Toast "Membresía activada" | Transacción SQL     |
-| RN-05 | PaymentService          | PaymentsController   | Campo obligatorio          | —                   |
-| RN-06 | Todos los Services      | Todos los Controllers| No aplica                  | Columna `activo`    |
-| RN-07 | UserService             | [Authorize(ADMIN)]   | Menú oculto               | —                   |
-| RN-08 | PaymentService          | [Authorize(CONTADOR)]| Menú oculto               | —                   |
-| RN-09 | AttendanceService       | [Authorize(ENTREN.)] | Menú oculto               | —                   |
+| RN-04 | PaymentService          | PaymentsController   | Mín. $1.000 + soporte req. | Transacción SQL     |
+| RN-05 | PaymentService          | PaymentsController   | `<dialog>` obligatorio     | —                   |
+| RN-06 | MembershipService       | MembershipsCtrl      | `delete-check` / Desactivar| Borrado controlado  |
+| RN-07 | UserService             | [Authorize(ADMIN)]   | Menú oculto                | —                   |
+| RN-08 | PaymentService          | [Authorize(ADMIN,CONTADOR)] | Botones auditar pago | —                   |
+| RN-09 | AttendanceService       | [Authorize(ENTREN.)] | Menú oculto                | —                   |
 | RN-10 | ReceiptService          | ReceiptsController   | Solo su pago               | —                   |
 | RN-11 | VirtualCarnetService    | VirtualCarnetCtrl    | Aviso junto al código      | —                   |
-| RN-12 | LocationService         | [Authorize(ADMIN)]   | Eliminar con el motivo     | FK sin cascada      |
+| RN-12 | LocationService         | [Authorize(ADMIN)]   | Doble confirmación traslado| FK sin cascada      |
 | RN-13 | MembershipPlanService   | [Authorize(ADMIN)]   | Botones con el motivo      | FK sin cascada      |
+| RN-14 | AlertService            | AlertsController     | Popover filtrado por rol   | —                   |
