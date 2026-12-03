@@ -1536,35 +1536,33 @@ Además, sobre `1bba1bf2`:
    - **Resueltos:**
      - los aprobados simultáneos (K.5.1, `6ff49926`), la reactivación de una cancelada (K.5.2, `ba51dd30`), el primer pago que cubría dos periodos (K.5.3, `e9e5536c`), los decimales del formulario (K.5.4, `9929640b`), el valor por defecto `'dark'` de las bases que ya existían (K.5.5, `2b4fa276`) y el desfase de `tokenExpira` (J.5.6, `f8fbbb3f`);
      - **J.5.1 (diálogos antiguos migrados a `<dialog>` nativo):** `ConfirmDialogModal` (`e78a0ef8` y foco del paso 2 al liberar `loading` en `4cef99ff`), rechazos de pago (`54cf6bd0`), formularios CRUD (`e2d35f62`) y sesiones, asistencia y usuarios (`fd7a0f11`);
+     - **J.5.2 (contraste WCAG AA en estados dinámicos y hover — pregunta 10):** variante `warning` de `ConfirmDialogModal` (`bg-amber-700 hover:bg-amber-800`), botones «Aprobar» (`bg-emerald-700 hover:bg-emerald-800`) y botones sólidos con `hover:bg-blue-700` y `hover:bg-rose-700` + prueba automática en `lightThemeCoverage.test.ts` (`1b92a099`);
      - **J.5.7 (panel de alertas en móvil):** separado del borde en pantallas `<= 480 px` (`424e074d`, ya resuelto);
      - **aviso `PROV-` (K.5.6 parcial):** restringido exclusivamente a `MIEMBRO` y `ENTRENADOR`; `ADMIN` y `CONTADOR` nunca lo reciben (`2e2116a4`, `2e488812`).
    - **Siguen abiertos:**
      - la paleta clara sin JavaScript (K.5.5), aunque sin JavaScript la aplicación no carga;
      - la membresía sembrada de Mario (K.5.6);
-     - **el contraste de los estados que axe no abre (J.5.2 — pregunta 10 abierta):** la variante `warning` de `ConfirmDialogModal`, los «Aprobar» en `bg-emerald-600` y los `hover:bg-blue-500` y `hover:bg-rose-500` con texto blanco;
      - la nota «(ya no es entrenador activo)», que se corta en el selector cerrado: 287 px de texto en 175 (recorrido `13`);
      - los demás puntos menores de J.5 (textos «Plan Plan», validaciones de teléfono del acudiente / rango de liquidación, corte de conexión > 6 MB, gitleaks en CI).
 
 ### L.6 Pendientes
 
-1. **Publicación.** Hay **30 commits locales** sobre `origin` (`0d20d4e6`), sin cargar: por la respuesta 16, nada se carga hasta tener todo listo.
+1. **Publicación.** Hay **36 commits locales** sobre `origin` (`0d20d4e6`), sin cargar: por la respuesta 16, nada se carga hasta tener todo listo (`git push` lo hará el responsable junto con su limpieza final del sembrador de demostración).
 2. **Dependencias del frontend.** Para que la aplicación de desarrollo use el lockfile de `8cdc7c6d`, hay que detener `npm run dev` y ejecutar `npm ci` en `frontend`: sus `node_modules` siguen con `react-router` 7.18.4.
 3. **Antes del próximo despliegue en Render:** `JwtSettings__Secret` y `EncryptionSettings__MasterKey` (H.4).
 4. **Docker:** las imágenes todavía no se construyen (respuesta 17).
-5. **Resueltos de la sección 8.1 (diciembre 2026):**
+5. **Resueltos de la sección 8.1 (100 % cerrada — diciembre 2026):**
    - **Sedes oficiales ESCUELA/CLUB:** se permite desactivar una con doble confirmación trasladando deportistas a la otra oficial; nunca ambas a la vez ni eliminarlas (`b72fd8f3`, `b6db0de3`, `4cef99ff`).
    - **Membresías:** al día se elimina; con deuda o pagos en revisión bloquea el borrado (`delete-check`) y ofrece Desactivar (`39911931`, `9de31d68`).
    - **Mínimo $1.000 COP:** aplicado en pagos, abonos, ingresos manuales y costo de competencia en API y formularios (`23fbfb10`, `4e9f26c5`).
    - **Comprobante obligatorio al aprobar:** la API y la UI rechazan aprobar pagos no manuales sin comprobante; los manuales se aprueban directamente (`1fb31c2c`, `79ffc211`). Scripts `20`, `40` y `41` adaptados en `Evidencias_Prueba_Navegador_2026-11-25\scripts\`.
+   - **Planes (pregunta 5):** tarifa y duración pactadas por membresía (`PrecioPactadoCOP`, `DuracionDiasPactada`) con *backfill* automático para que editar un plan solo aplique hacia adelante a membresías nuevas; `GET /api/plans` y `GET /api/memberships/plans` exigen sesión (`401` sin JWT) y filtran planes desactivados para roles no `ADMIN` (`6dcfe338`, `889a58c5`, `579e44e`).
    - **Entrenamientos en curso:** visibles en «Mis Próximos Entrenamientos» y `?onlyUpcoming=true` hasta su hora de fin (`eb93c1fb`, `79672004`).
-   - **Diálogos `<dialog>`, listas Safari (`role="list"`) y frase de resumen de cuota por pagar:** todos implementados y verificados (`e78a0ef8`, `54cf6bd0`, `e2d35f62`, `fd7a0f11`, `a3148928`, `d6fa9464`, `4cef99ff`).
-   - **Panel del administrador, alertas operativas, MS1/MS2 y limpieza del encabezado:** ingresos 12M/6M reales con meses en `$0` y estado vacío (`b410c6c3`, `036eb151`), alertas operativas con panel desplegable y enlaces prefiltrados (`99826a28`, `4b726669`), MS1/MS2 con sesión firmada, CORS, límite de cuerpo, `dateRange` y datos reales/estado honesto sin MS2 (`f8c6b2ea`, `72beedef`, `0c9bcf21`), aviso `PROV-` solo a `MIEMBRO`/`ENTRENADOR` (`2e2116a4`, `2e488812`) y retiro de badges de estado/telemetría del encabezado (`eb1fc86b`).
-6. **Abiertos para decisión del responsable:**
-   - **Pregunta 5 (planes):** si un cambio de precio o duración debe afectar las cuotas sin pagar de membresías existentes y si `GET /api/plans` / `GET /api/memberships/plans` siguen respondiendo sin sesión.
-   - **Pregunta 10 (contraste J.5.2):** ajuste de contraste en variante `warning` de `ConfirmDialogModal`, botones «Aprobar» (`bg-emerald-600`) y estados `hover` azul/rosa con texto blanco.
-   - **Sembrador de demostración:** decidir si eliminar los 4 archivos locales sin confirmar (`Program.cs`, `package.json`, `DemoClubSeeder.cs`, `DemoClubSeederTests.cs`).
-   - **Guía de instalación:** decidir si actualizar `docs/arquitectura/guia_instalacion.md`.
-   - Los puntos restantes de 8.2 / H.4 (canal del PIN con Firebase, sesión en `localStorage`, gitleaks en CI).
+   - **Diálogos `<dialog>`, listas Safari (`role="list"`), frase de cuota por pagar y contraste J.5.2 (pregunta 10):** todos implementados y verificados (`e78a0ef8`, `54cf6bd0`, `e2d35f62`, `fd7a0f11`, `a3148928`, `d6fa9464`, `4cef99ff`, `1b92a099`).
+   - **Panel del administrador, alertas operativas, MS1/MS2 y limpieza del encabezado:** ingresos 12M/6M reales con meses en `$0` y estado vacío (`b410c6c3`, `036eb151`), alertas operativas con panel desplegable y enlaces prefiltrados (`99826a28`, `4b726669`), MS1/MS2 con sesión firmada, CORS, límite de cuerpo, `dateRange` y datos reales/estado honesto sin MS2 (`f8c6b2ea`, `72beedef`, `0c9bcf21`), aviso `PROV-` solo a `MIEMBRO`/`ENTRENADOR` (`2e2116a4`, `2e488812`), retiro de badges de estado/telemetría (`eb1fc86b`) y guía de instalación actualizada (`e850e06`).
+6. **Limpieza y puntos operativos futuros:**
+   - **Sembrador de demostración:** el responsable hará la limpieza del proyecto junto con la eliminación de los 4 archivos locales sin confirmar (`Program.cs`, `package.json`, `DemoClubSeeder.cs`, `DemoClubSeederTests.cs`) al finalizar.
+   - Puntos futuros de 8.2 / H.4 (canal del PIN con Firebase al desplegar, sesión en `localStorage`, gitleaks en CI).
 
 ### L.7 Evidencias
 
@@ -1588,11 +1586,11 @@ No hay llaves reales: las de `prod-check` se generan al azar en cada ejecución 
 
 ### L.8 Estado operativo vigente (cierre Full Stack — 2 de diciembre de 2026)
 
-- **Rama:** `Requerimientos_en_Automatico`, con **30 commits** sobre `origin` (`0d20d4e6`) sin cargar (`git push` pendiente del responsable).
-- **Integración de respuestas finales y fallos (diciembre 2026):** commits de Backend (`b72fd8f3`..`72beedef`), Frontend (`b6db0de3`..`9df24af3`), corrección Full Stack de foco en doble confirmación de `ConfirmDialogModal` (`4cef99ff`), reglas de negocio y matriz de permisos (`a0c5b43`) y este plan.
-- **Pruebas automatizadas:** **1.175 en verde**: **717** del backend (`Release`, excluyendo `DemoClubSeederTests` no confirmado), **407** del frontend (`61` archivos con Vitest a 2 procesos) y **51** de los microservicios (`5` suites). `typecheck` (frontend y microservicios), `eslint` (`0` errores, `103` advertencias) y `build` correctos. Sin dependencias vulnerables: NuGet (`5` proyectos, transitivos incluidos) y `npm audit` (frontend y microservicios) en **0**.
-- **Verificación integrada en copia aislada (`5200`/`5201`/`5202`/`5273`, `sportify_e2e` sin capturas):** todos los flujos `a`–`k` en verde (`0` `pageErrors`, `0` `5xx`), incluido estado vacío de gráfica de ingresos, escenario MS2 apagado (`2/2` estado honesto en Admin y Contador), 17 pruebas de `<dialog>` en oscuro y claro y **60 revisiones `axe-core` WCAG 2.0/2.1/2.2 A y AA con 0 violaciones** (15 pantallas × 2 temas × escritorio/móvil). Scripts adaptados dentro de `Evidencias_Prueba_Navegador_2026-11-25\scripts\` en verde: `40-concurrencia` (`10/10`), `41-saldo-favor` (`31/31`) y `20-security-api` (todas las vulnerabilidades cerradas y matrices `M1`/`C1` confirmadas).
+- **Rama:** `Requerimientos_en_Automatico`, con **36 commits** sobre `origin` (`0d20d4e6`) listos para `git push` del responsable.
+- **Integración de respuestas finales y fallos (diciembre 2026):** commits de Backend (`b72fd8f3`..`72beedef`), Frontend (`b6db0de3`..`9df24af3`), foco en doble confirmación (`4cef99ff`), reglas/permisos (`a0c5b43`, `579e44e`), cierre de Punto 5 planes (`6dcfe338`, `889a58c5`), cierre de Punto 10 contraste J.5.2 (`1b92a099`), guía de instalación (`e850e06`) y este plan.
+- **Pruebas automatizadas:** **1.178 en verde**: **719** del backend (`Release`, excluyendo `DemoClubSeederTests` no confirmado), **408** del frontend (`61` archivos con Vitest a 2 procesos) y **51** de los microservicios (`5` suites). `typecheck` (frontend y microservicios), `eslint` (`0` errores, `103` advertencias) y `build` correctos. Sin dependencias vulnerables: NuGet (`5` proyectos, transitivos incluidos) y `npm audit` (frontend y microservicios) en **0**.
+- **Verificación integrada en copia aislada (`5200`/`5201`/`5202`/`5273`, `sportify_e2e` sin capturas):** todos los flujos `a`–`k` y `P5 + P10` (`5/5` + prueba de *backfill* sobre base existente) en verde (`0` `pageErrors`, `0` `5xx`), incluido estado vacío de gráfica de ingresos, escenario MS2 apagado (`2/2` estado honesto en Admin y Contador), 17 pruebas de `<dialog>` en oscuro y claro y **64 revisiones `axe-core` WCAG 2.0/2.1/2.2 A y AA con 0 violaciones** (incluyendo diálogo `warning` y botón «Aprobar» en oscuro y claro). Scripts adaptados dentro de `Evidencias_Prueba_Navegador_2026-11-25\scripts\` en verde: `40-concurrencia` (`10/10`), `41-saldo-favor` (`31/31`) y `20-security-api` (todas las vulnerabilidades cerradas y matrices `M1`/`C1` confirmadas).
 - **Bases de datos:** `sportify_db` sin tocar. `sportify_e2e` se borró al terminar y los procesos aislados se detuvieron sin tocar la aplicación de desarrollo (`5000`/`5173`).
-- **Árbol de trabajo:** lo de este ciclo queda registrado. Los 4 archivos locales del sembrador demo (`Program.cs`, `package.json`, `DemoClubSeeder.cs`, `DemoClubSeederTests.cs`) y los 2 stashes de GitHub Desktop no se tocaron.
-- **Skill:** `modern-web-guidance` (guías `dialog` y `accessibility` consultadas para la corrección de foco en `ConfirmDialogModal.tsx`).
+- **Árbol de trabajo:** todo este ciclo quedó confirmado en commits atómicos. Los 4 archivos locales del sembrador demo (`Program.cs`, `package.json`, `DemoClubSeeder.cs`, `DemoClubSeederTests.cs`) y los 2 stashes de GitHub Desktop siguen intactos.
+- **Skill:** `modern-web-guidance` (guías `dialog`, `accessibility` y `color`).
 - **Evidencias:** `PROYECTO\Evidencias_Prueba_Navegador_2026-11-25\`.
