@@ -1,180 +1,192 @@
 # Guía de Instalación — SPORTIFY CLUB MANAGER
 
+> **Última actualización:** 2026-12-02  
+> **Arquitectura vigente:** API REST `.NET 10` (`:5000`) + Microservicios Node/TypeScript MS1 Auth (`:5101`) y MS2 Analítica (`:5102`) + Frontend React/Vite (`:5173`) + MariaDB/MySQL (`:3306`).
+
+---
+
 ## Requisitos del Sistema
 
-| Herramienta       | Versión Mínima | Descarga                                    |
-|-------------------|----------------|---------------------------------------------|
-| Node.js           | 20.x LTS       | https://nodejs.org                          |
-| .NET SDK          | 10.x           | https://dotnet.microsoft.com/download       |
-| XAMPP             | 8.x            | https://www.apachefriends.org               |
-| Git               | 2.x            | https://git-scm.com                         |
-| Visual Studio Code| Latest         | https://code.visualstudio.com               |
+| Herramienta | Versión Mínima | Notas |
+| :--- | :--- | :--- |
+| **.NET SDK** | `10.x` | Requerido para compilar y ejecutar `Sportify.Api` y `Sportify.Tests` |
+| **Node.js** | `22.12+ LTS` | Requerido por Vitest 5, Vite y los microservicios (`tsx`) |
+| **MariaDB / MySQL** | MariaDB `10.4+` (XAMPP) o MySQL `8.4` | Puerto local `3306` por defecto |
+| **Git** | `2.x` | Control de versiones |
+| **Docker Desktop** *(opcional)* | Última estable | Solo si deseas levantar todo en contenedores (ver `docs/ciclo-vida/07_docker_wsl_ubuntu.md`) |
 
 ---
 
 ## Paso 1 — Clonar el Repositorio
 
-```bash
+```powershell
 git clone https://github.com/[usuario]/sportify-club-manager.git
-cd sportify-club-manager
+cd SPORTIFY-CLUB-MANAGER
 ```
 
 ---
 
-## Paso 2 — Configurar la Base de Datos
+## Paso 2 — Iniciar la Base de Datos (XAMPP / MariaDB)
 
-### 2.1 Iniciar XAMPP
-1. Abrir XAMPP Control Panel
-2. Iniciar **Apache** y **MySQL**
-3. Verificar que MySQL esté en el puerto 3306
-
-### 2.2 Ejecutar Scripts SQL
-Abrir phpMyAdmin en http://localhost/phpmyadmin y ejecutar los scripts en orden:
-
-```bash
-# Opción A: phpMyAdmin
-# Ir a "Import" y cargar cada archivo en orden
-
-# Opción B: MySQL CLI
-mysql -u root -p < database/scripts/01_create_database.sql
-mysql -u root -p sportify_db < database/scripts/02_tables.sql
-mysql -u root -p sportify_db < database/scripts/03_constraints.sql
-mysql -u root -p sportify_db < database/scripts/04_seed.sql
-# Opcional para pruebas:
-mysql -u root -p sportify_db < database/scripts/05_test_data.sql
-```
+1. Abre **XAMPP Control Panel** e inicia el servicio **MySQL** (puerto `3306`).
+2. **No es necesario ejecutar scripts SQL manualmente:** al iniciar `Sportify.Api` en entorno `Development`, la aplicación verifica/crea la base `sportify_db`, asegura las tablas y columnas incrementales (incluyendo condiciones pactadas de membresías, fichas médicas, liquidaciones, saldo a favor y bitácora) y siembra los datos base (roles, modalidades oficiales `ESCUELA`/`CLUB`, planes iniciales y cuentas base).
 
 ---
 
-## Paso 3 — Configurar el Backend
+## Paso 3 — Configurar Variables de Entorno y Secretos
 
-### 3.1 Restaurar dependencias
-```bash
-cd backend
-dotnet restore
-```
+### Backend (`.NET 10` — `backend/Sportify.Api`)
 
-### 3.2 Configurar variables de entorno
-En local no hay que crear ningún archivo: `dotnet run` usa el entorno `Development` y toma de `appsettings.Development.json` las llaves de desarrollo (firma de JWT y cifrado). Si no se define otra conexión, usa la de XAMPP (`root` sin clave, base `sportify_db`).
+En entorno local (`Development`), `dotnet run` funciona sin crear archivos adicionales tomando la configuración de desarrollo de `appsettings.Development.json` y conectando por defecto a MariaDB en `127.0.0.1:3306` (`sportify_db`).
 
-Para usar otra conexión o tus propias llaves, crea `backend/Sportify.Api/appsettings.Local.json` a partir de `appsettings.Example.json`, o define estas variables de entorno:
+Para personalizar conexión o llaves locales, crea `backend/Sportify.Api/appsettings.Local.json` (ignorado por Git) a partir de `appsettings.Example.json`, o define estas variables de entorno:
 
-| Variable | Para qué sirve |
-|---|---|
-| `SPORTIFY_MYSQL_CONNECTION` | Cadena de conexión a MySQL |
-| `JwtSettings__Secret` | Secreto con el que se firman los JWT (32 caracteres o más) |
-| `EncryptionSettings__MasterKey` | Llave maestra del cifrado AES-256 de datos sensibles (32 caracteres o más) |
+| Variable | Propósito |
+| :--- | :--- |
+| `SPORTIFY_MYSQL_CONNECTION` | Cadena de conexión a MariaDB/MySQL |
+| `JwtSettings__Secret` | Secreto HMAC-SHA256 para firmar JWT (mínimo 32 caracteres) |
+| `EncryptionSettings__MasterKey` | Llave maestra AES-256-GCM para cifrado en reposo de datos sensibles (mínimo 32 caracteres) |
+| `Cors__AllowedOrigins__0` | Origen permitido del frontend (por defecto `http://localhost:5173`) |
+| `Microservices__Ms1AuthUrl` | URL de MS1 Auth (por defecto `http://localhost:5101`) |
+| `Microservices__Ms2ReportsUrl` | URL de MS2 Analítica (por defecto `http://localhost:5102`) |
 
-> ⚠️ `appsettings.Local.json` está en `.gitignore` — NO subir a Git.
->
-> ⚠️ Fuera de `Development` la API **no arranca** sin `JwtSettings__Secret` y `EncryptionSettings__MasterKey` propios. Las llaves de desarrollo del repositorio son públicas y en producción se rechazan. Para generar una: `openssl rand -base64 48`.
+> **Importante para producción:** fuera de `Development`, tanto la API como los microservicios **rechazan arrancar** si faltan `JwtSettings__Secret`/`JWT_SECRET` o `EncryptionSettings__MasterKey`, si son cortas o si usan valores de ejemplo. Genera secretos propios con `openssl rand -base64 48` y **no cambies la llave AES** una vez que existan datos cifrados en base de datos.
 
-### 3.3 Ejecutar migraciones (si aplica)
-```bash
-cd backend
-dotnet ef database update --project Sportify.Infrastructure --startup-project Sportify.Api
-```
+### Microservicios (`backend/microservice`)
 
-### 3.4 Iniciar el Backend
-```bash
-cd backend/Sportify.Api
-dotnet run
-```
+Revisa `backend/microservice/.env.example`. Por defecto en desarrollo escuchan en `5101` (MS1) y `5102` (MS2), consumen `CORE_API_URL=http://localhost:5000` y restringen CORS a `http://localhost:5173`. Si corres el frontend en otro puerto, define `CORS_ALLOWED_ORIGINS`.
 
-El backend estará disponible en:
-- API: http://localhost:5000
-- Swagger: http://localhost:5000/swagger
+### Frontend (`frontend`)
 
----
-
-## Paso 4 — Configurar el Frontend
-
-### 4.1 Instalar dependencias
-```bash
-cd frontend
-npm install
-```
-
-### 4.2 Configurar variables de entorno
-Crear el archivo `frontend/.env.local`:
+Si necesitas apuntar a puertos distintos a los locales por defecto (`5000`, `5101`, `5102`), crea `frontend/.env.local` (ignorado por Git):
 
 ```env
 VITE_API_URL=http://localhost:5000
+VITE_MS1_AUTH_URL=http://localhost:5101
+VITE_MS2_REPORTS_URL=http://localhost:5102
 ```
 
-> ⚠️ Este archivo está en `.gitignore` — NO subir a Git.
+> Nunca guardes llaves privadas ni secretos en variables `VITE_*`, ya que Vite las incrusta en el paquete del navegador.
 
-### 4.3 Iniciar el Frontend
-```bash
+---
+
+## Paso 4 — Levantar los Servicios en Desarrollo (3 Terminales)
+
+### Terminal 1 — Backend API (`.NET 10`)
+
+```powershell
+cd backend\Sportify.Api
+dotnet run
+```
+
+- API disponible en: `http://localhost:5000`
+- Estado de salud: `http://localhost:5000/health`
+- Documentación Swagger (solo en `Development`): `http://localhost:5000/swagger`
+
+### Terminal 2 — Microservicios MS1 Auth y MS2 Analítica
+
+```powershell
+cd backend\microservice
+npm install   # solo la primera vez o cuando cambien dependencias
+npm run start:all
+```
+
+- **MS1 (Validación JWT / Sesiones):** `http://localhost:5101`
+- **MS2 (Analítica Financiera y Operativa):** `http://localhost:5102`
+
+*(Opcional: para recarga automática individual puedes abrir dos terminales y ejecutar `npm run dev:ms1` y `npm run dev:ms2`).*
+
+### Terminal 3 — Frontend React + Vite
+
+```powershell
+cd frontend
+npm install   # solo la primera vez o cuando cambie package-lock.json (usar npm ci para replicar el lockfile exacto)
 npm run dev
 ```
 
-El frontend estará disponible en: http://localhost:5173
+- Aplicación web disponible en: `http://localhost:5173`
 
 ---
 
 ## Paso 5 — Verificar la Instalación
 
-### Verificar Backend
-```bash
-# Probar el endpoint de login
-curl -X POST http://localhost:5000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"correo": "admin@sportify.com", "contrasena": "Admin@12345"}'
-```
+1. Comprueba el estado de los servicios:
+   - API: `http://localhost:5000/health` (`200 OK`)
+   - MS1: `http://localhost:5101/health` (`200 OK`)
+   - MS2: `http://localhost:5102/health` (`200 OK`)
+2. Abre `http://localhost:5173` en el navegador e inicia sesión con una de las cuentas sembradas en desarrollo:
 
-### Verificar Frontend
-1. Abrir http://localhost:5173
-2. Debería mostrar la pantalla de login de SPORTIFY CLUB MANAGER
-3. Iniciar sesión con: admin@sportify.com / Admin@12345
+| Rol | Correo inicial de desarrollo |
+| :--- | :--- |
+| **ADMIN** | `admin@sportify.com` |
+| **CONTADOR** | `contador@sportify.com` |
+| **ENTRENADOR** | `entrenador@sportify.com` |
+| **MIEMBRO** | `miembro@sportify.com` |
 
----
-
-## Credenciales Iniciales
-
-| Rol        | Correo                      | Contraseña  |
-|------------|------------------------------|-------------|
-| ADMIN      | admin@sportify.com           | Admin@12345 |
-| CONTADOR   | contador@sportify.com        | Conta@12345 |
-| ENTRENADOR | entrenador@sportify.com      | Coach@12345 |
-| MIEMBRO    | miembro@sportify.com         | Memb@12345  |
-
-> ⚠️ Cambiar estas contraseñas en producción.
+> Las contraseñas iniciales de desarrollo se inicializan únicamente en entornos locales nuevos y **no se publican en esta guía**; cámbialas desde el módulo de perfil o restablecimiento antes de cualquier despliegue.
 
 ---
 
-## Estructura de Archivos de Configuración
+## Paso 6 — Ejecutar Pruebas y Auditorías Locales
 
+Ejecuta los pasos pesados uno a la vez (especialmente en equipos con memoria limitada):
+
+```powershell
+# 1. Backend (.NET 10) — usar -c Release si dotnet run (Debug) está activo en otra terminal
+dotnet test backend/Sportify.Tests/Sportify.Tests.csproj -c Release
+dotnet list backend/Sportify.slnx package --vulnerable --include-transitive
+
+# 2. Microservicios (MS1 + MS2)
+npm --prefix backend/microservice run typecheck
+npm --prefix backend/microservice run test
+npm --prefix backend/microservice audit
+
+# 3. Frontend (React + Vite)
+npm --prefix frontend run typecheck
+npx --prefix frontend vitest run --maxWorkers=2
+npm --prefix frontend run lint
+npm --prefix frontend run build
+npm --prefix frontend audit
 ```
+
+---
+
+## Estructura Relevante de Configuración y Archivos
+
+```text
 SPORTIFY-CLUB-MANAGER/
 ├── backend/
-│   └── Sportify.Api/
-│       ├── appsettings.json          ← Configuración base (en Git)
-│       └── appsettings.Development.json ← Secretos locales (NO en Git)
-├── frontend/
-│   ├── .env                          ← Variables por defecto
-│   └── .env.local                    ← Variables locales (NO en Git)
-└── storage/
-    └── comprobantes/                 ← Archivos subidos (NO en Git)
+│   ├── Sportify.Api/
+│   │   ├── appsettings.json              # Configuración base (sin secretos)
+│   │   ├── appsettings.Development.json  # Valores exclusivos de desarrollo local
+│   │   ├── appsettings.Example.json      # Plantilla para configuración local/producción
+│   │   └── App_Data/comprobantes/        # Comprobantes y fotos fuera de wwwroot (ignorado en Git)
+│   └── microservice/
+│       ├── .env.example                  # Variables de MS1 y MS2
+│       ├── microservicio1/               # MS1 Auth (:5101)
+│       └── microservicio2/               # MS2 Analítica (:5102)
+└── frontend/
+    ├── .env.local                        # Sobrescritura local opcional (ignorado en Git)
+    └── src/
 ```
 
 ---
 
 ## Solución de Problemas Comunes
 
-### Error: "Cannot connect to MySQL"
-- Verificar que XAMPP MySQL esté corriendo en el puerto 3306
-- Verificar credenciales en `appsettings.Development.json`
+### 1. «Sin conexión con la analítica» / «Sin datos» en el panel de Administrador o Contador
+- Verifica que el **Microservicio 2** esté ejecutándose en `http://localhost:5102` (`npm --prefix backend/microservice run start:all`).
+- Cuando MS2 está apagado o no responde, la interfaz muestra intencionalmente **«Sin datos»** y nunca inventa ni copia cifras locales.
 
-### Error: "CORS policy"
-- Verificar que el backend tenga configurado CORS para `http://localhost:5173`
-- Verificar que el frontend apunte a la URL correcta del backend
+### 2. «No fue posible cargar el detalle de esta alerta» o respuestas `404` tras actualizar código
+- Si tu terminal del backend llevaba abierta desde antes de traer cambios nuevos, detén `Sportify.Api` (`Ctrl+C`) y vuelve a ejecutar `dotnet run` para recompilar el binario con los endpoints vigentes.
 
-### Error: "JWT token invalid"
-- Verificar que JWT_SECRET sea el mismo en backend y que el token no haya expirado
-- Verificar que el token se esté enviando en el header: `Authorization: Bearer [token]`
+### 3. Error de conexión a MariaDB / MySQL
+- Confirma que MySQL esté iniciado en XAMPP en el puerto `3306` y que `SPORTIFY_MYSQL_CONNECTION` (si está definida) apunte a la base correcta.
 
-### Error: "File upload failed"
-- Verificar que la carpeta `storage/comprobantes/` exista y tenga permisos de escritura
-- Verificar que el archivo no supere los 5MB
-- Verificar que la extensión sea .pdf, .jpg, .jpeg o .png
+### 4. Error de CORS en navegador hacia `:5101` o `:5102`
+- MS1 y MS2 solo aceptan peticiones desde los orígenes declarados en `CORS_ALLOWED_ORIGINS` (por defecto `http://localhost:5173`). Si usas otro puerto o dominio, añádelo a esa variable y reinicia los microservicios.
+
+### 5. Rechazo al subir comprobantes o fotos de carnet
+- Los archivos se guardan fuera de `wwwroot` en `backend/Sportify.Api/App_Data/comprobantes/`.
+- El tamaño máximo permitido es **5 MB** y solo se aceptan formatos reales **`.pdf`, `.jpg`, `.jpeg` o `.png`** (se valida tanto extensión como firma binaria del archivo).
