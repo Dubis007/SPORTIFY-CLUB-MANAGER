@@ -40,17 +40,24 @@ public class JwtTokenService : IJwtTokenService
         if (expires > sessionLimitUtc)
             expires = sessionLimitUtc;
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
-            new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, usuario.Correo),
-            new Claim(ClaimTypes.Role, role),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            new Claim(JwtRegisteredClaimNames.Iat, ToUnix(now), ClaimValueTypes.Integer64),
-            new Claim(SessionClaims.Limit, ToUnix(sessionLimitUtc), ClaimValueTypes.Integer64),
-            new Claim(SessionClaims.Credential, ComputeCredential(usuario, secret))
+            new(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
+            new(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
+            new(JwtRegisteredClaimNames.Email, usuario.Correo),
+            new(ClaimTypes.Role, role),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(JwtRegisteredClaimNames.Iat, ToUnix(now), ClaimValueTypes.Integer64),
+            new(SessionClaims.Limit, ToUnix(sessionLimitUtc), ClaimValueTypes.Integer64),
+            new(SessionClaims.Credential, ComputeCredential(usuario, secret))
         };
+
+        if (!string.Equals(role, "SUPERADMIN", StringComparison.OrdinalIgnoreCase) && usuario.ClubId.HasValue)
+        {
+            claims.Add(new Claim(SessionClaims.ClubId, usuario.ClubId.Value.ToString(), ClaimValueTypes.Integer32));
+            if (!string.IsNullOrWhiteSpace(usuario.Club?.Nombre))
+                claims.Add(new Claim(SessionClaims.ClubName, usuario.Club.Nombre));
+        }
 
         var token = new JwtSecurityToken(
             issuer: issuer,

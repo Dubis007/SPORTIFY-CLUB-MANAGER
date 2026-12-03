@@ -39,6 +39,8 @@ public class AuthController : ControllerBase
         {
             httpContext.Items[GlobalAuditMiddleware.LoginUserIdItemKey] = response.Usuario.Id;
             httpContext.Items[GlobalAuditMiddleware.LoginRoleItemKey] = response.Usuario.Rol;
+            if (response.Usuario.ClubId.HasValue)
+                httpContext.Items[GlobalAuditMiddleware.ClubIdItemKey] = response.Usuario.ClubId.Value;
         }
 
         Response.AppendSessionTokens(response);

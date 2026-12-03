@@ -1,14 +1,19 @@
 using System.Security.Claims;
+using Sportify.Api.Errors;
+using Sportify.Application.DTOs.Auth;
+using Sportify.Application.Exceptions;
 using Sportify.Application.Interfaces;
 
 namespace Sportify.Api.Middlewares;
 
 /// <summary>
-/// Middleware que inicializa el contexto de Row Level Security (RLS) cuando la solicitud
-/// incluye el encabezado multi-tenant <c>X-Tenant-Id</c> o el claim <c>tenant_id</c>.
+/// Middleware que inicializa el aislamiento multi-club (<c>ClubId</c>) y por modalidad/sede opcional (<c>TenantId</c>),
+/// aplicando además el bloqueo inmediato en cascada cuando el club o la cuenta han sido suspendidos.
 /// </summary>
 public sealed class TenantRlsMiddleware
 {
+    public const string SupportClubHeader = "X-Sportify-Club-Id";
+
     private readonly RequestDelegate _next;
 
     public TenantRlsMiddleware(RequestDelegate next)
@@ -16,7 +21,10 @@ public sealed class TenantRlsMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, ITenantRlsContext rlsContext)
+    public async Task InvokeAsync(
+        HttpContext context,
+        ITenantRlsContext rlsContext,
+        IClubAccessEvaluator? accessEvaluator = null)
     {
         int? tenantId = null;
 
@@ -38,9 +46,78 @@ public sealed class TenantRlsMiddleware
         var role = context.User.FindFirst(ClaimTypes.Role)?.Value
                 ?? context.User.FindFirst("role")?.Value;
 
-        if (tenantId.HasValue)
+        int? tokenClubId = int.TryParse(context.User.FindFirst(SessionClaims.ClubId)?.Value, out var parsedClubId) && parsedClubId > 0
+            ? parsedClubId
+            : null;
+
+        var isAuthenticated = context.User.Identity?.IsAuthenticated == true && userId.HasValue;
+
+        if (isAuthenticated)
         {
-            rlsContext.EnableRls(tenantId, userId, role);
+            var isSuperAdmin = string.Equals(role, "SUPERADMIN", StringComparison.OrdinalIgnoreCase);
+
+            if (accessEvaluator is not null)
+            {
+                var decision = await accessEvaluator.EvaluateAsync(
+                    userId!.Value,
+                    tokenClubId,
+                    role,
+                    context.RequestAborted);
+
+                if (decision.Status == ClubAccessStatus.AccountDisabled)
+                {
+                    if (decision.ClubId.HasValue)
+                        context.Items[GlobalAuditMiddleware.ClubIdItemKey] = decision.ClubId.Value;
+
+                    var problem = ApiProblems.Create(
+                        context,
+                        StatusCodes.Status401Unauthorized,
+                        decision.Message ?? "La cuenta se encuentra desactivada.");
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    await context.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json");
+                    return;
+                }
+
+                if (decision.Status == ClubAccessStatus.ClubSuspended)
+                {
+                    if (decision.ClubId.HasValue)
+                        context.Items[GlobalAuditMiddleware.ClubIdItemKey] = decision.ClubId.Value;
+
+                    var problem = ApiProblems.Create(
+                        context,
+                        StatusCodes.Status403Forbidden,
+                        decision.Message ?? "El servicio del club se encuentra suspendido temporalmente.",
+                        "Servicio del club suspendido");
+                    problem.Extensions["code"] = ClubSuspendedException.ErrorCode;
+
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json");
+                    return;
+                }
+
+                tokenClubId = decision.ClubId ?? tokenClubId;
+            }
+
+            int? effectiveClubId = tokenClubId;
+            if (isSuperAdmin)
+            {
+                effectiveClubId = null;
+                if (context.Request.Headers.TryGetValue(SupportClubHeader, out var supportHeader) &&
+                    int.TryParse(supportHeader.FirstOrDefault(), out var supportClubId) &&
+                    supportClubId > 0)
+                {
+                    effectiveClubId = supportClubId;
+                }
+            }
+
+            if (effectiveClubId.HasValue)
+                context.Items[GlobalAuditMiddleware.ClubIdItemKey] = effectiveClubId.Value;
+
+            rlsContext.EnableRls(tenantId, userId, role, clubId: effectiveClubId);
+        }
+        else if (tenantId.HasValue)
+        {
+            rlsContext.EnableRls(tenantId, userId, role, clubId: null);
         }
 
         try

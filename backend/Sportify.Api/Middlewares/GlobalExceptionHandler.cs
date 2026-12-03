@@ -20,6 +20,10 @@ public class GlobalExceptionHandler : IExceptionHandler
     {
         var (statusCode, title, detail) = exception switch
         {
+            ClubSuspendedException ex => (
+                StatusCodes.Status403Forbidden,
+                "Servicio del club suspendido",
+                ex.Message),
             ForbiddenAccessException ex => (
                 StatusCodes.Status403Forbidden,
                 "Acceso denegado",
@@ -61,6 +65,8 @@ public class GlobalExceptionHandler : IExceptionHandler
         }
 
         var problemDetails = ApiProblems.Create(httpContext, statusCode, detail, title);
+        if (exception is ClubSuspendedException)
+            problemDetails.Extensions["code"] = ClubSuspendedException.ErrorCode;
 
         httpContext.Response.StatusCode = statusCode;
         await httpContext.Response.WriteAsJsonAsync(problemDetails, options: (System.Text.Json.JsonSerializerOptions?)null, contentType: "application/problem+json", cancellationToken);

@@ -22,6 +22,9 @@ public sealed class GlobalAuditMiddleware
     /// <summary>Rol del usuario que acaba de iniciar sesión.</summary>
     public const string LoginRoleItemKey = "Audit:LoginRole";
 
+    /// <summary>Identificador del club al que pertenece la operación auditada (del token, login o modo soporte).</summary>
+    public const string ClubIdItemKey = "Audit:ClubId";
+
     /// <summary>Acción que la ruta sola no dice, como si un cambio de estado activó o desactivó la cuenta.</summary>
     public const string ActionItemKey = "Audit:Action";
 
@@ -110,8 +113,15 @@ public sealed class GlobalAuditMiddleware
                 ? customDetail
                 : $"{method} {path} ejecutado por rol {role} (HTTP {statusCode})";
 
+            int? clubId = null;
+            if (context.Items.TryGetValue(ClubIdItemKey, out var itemClubObj) && itemClubObj is int itemClubId && itemClubId > 0)
+                clubId = itemClubId;
+            else if (int.TryParse(context.User.FindFirst("club_id")?.Value, out var claimClubId) && claimClubId > 0)
+                clubId = claimClubId;
+
             await auditLogService.RecordAsync(new CreateAuditLogDto
             {
+                ClubId = clubId,
                 UsuarioId = userId,
                 UsuarioNombre = email,
                 UsuarioCorreo = email,

@@ -36,6 +36,14 @@ public class VirtualCarnetService : IVirtualCarnetService
         DateTime todayColombia,
         IEnumerable<LiquidacionMensual> liquidaciones)
     {
+        if (u.Club is not null && !u.Club.EstaOperativo)
+        {
+            var detalleClub = string.IsNullOrWhiteSpace(u.Club.MotivoSuspension)
+                ? $"Club '{u.Club.Nombre}' suspendido temporalmente"
+                : $"Club '{u.Club.Nombre}' suspendido temporalmente ({u.Club.MotivoSuspension.Trim()})";
+            return ("CLUB_SUSPENDIDO", detalleClub);
+        }
+
         if (!u.Activo)
             return ("INACTIVO", "Cuenta de usuario inactiva");
 
@@ -59,7 +67,7 @@ public class VirtualCarnetService : IVirtualCarnetService
         string requesterRole)
     {
         var role = (requesterRole ?? string.Empty).Trim().ToUpperInvariant();
-        if (role != "ADMIN" && requesterUserId != targetUserId)
+        if (role != "ADMIN" && role != "SUPERADMIN" && requesterUserId != targetUserId)
         {
             throw new UnauthorizedAccessException("Solo el titular o el ADMINISTRADOR pueden consultar este carnet.");
         }
@@ -79,17 +87,20 @@ public class VirtualCarnetService : IVirtualCarnetService
             return null;
 
         var primaryRole = ResolvePrimaryRole(user);
-        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre);
-        var (estado, _) = await EvaluateCarnetStatusAsync(user, primaryRole);
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre, user.Sede?.CodigoOficial);
+        var (estado, motivo) = await EvaluateCarnetStatusAsync(user, primaryRole);
         var tieneFoto = !string.IsNullOrWhiteSpace(user.FotoCarnetRuta);
 
         return new PublicCarnetVerificationDto
         {
+            ClubNombre = user.Club?.Nombre,
             NombreCompleto = $"{user.Nombre} {user.Apellido}".Trim(),
             Rol = primaryRole,
             Modalidad = modalidad,
             Categoria = CategoryOf(user, primaryRole),
             EstadoCarnet = estado,
+            MotivoEstado = motivo,
+            ClubSuspendido = estado == "CLUB_SUSPENDIDO",
             AptoBeneficiosComerciales = estado == "ACTIVO",
             TieneFoto = tieneFoto,
             FotoUrl = tieneFoto ? $"/api/carnet/verify/{user.CarnetQrToken}/photo" : null,
@@ -105,8 +116,8 @@ public class VirtualCarnetService : IVirtualCarnetService
     {
         var role = (requesterRole ?? string.Empty).Trim().ToUpperInvariant();
 
-        // Regla estricta: las fotos del carnet SOLO las cambia el propio usuario y el ADMIN, nadie más
-        if (role != "ADMIN" && requesterUserId != targetUserId)
+        // Regla estricta: las fotos del carnet SOLO las cambia el propio usuario y el ADMIN (o SUPERADMIN en soporte)
+        if (role != "ADMIN" && role != "SUPERADMIN" && requesterUserId != targetUserId)
         {
             throw new UnauthorizedAccessException(
                 "Solo el propio usuario titular o el ADMINISTRADOR están autorizados para cambiar la foto del carnet.");
@@ -174,7 +185,7 @@ public class VirtualCarnetService : IVirtualCarnetService
         return CarnetQrTokenGenerator.Fingerprint(
             $"{u.Nombre} {u.Apellido}".Trim(),
             rol,
-            SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre),
+            SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre, u.Sede?.CodigoOficial),
             CategoryOf(u, rol),
             u.FotoCarnetRuta);
     }
@@ -196,7 +207,7 @@ public class VirtualCarnetService : IVirtualCarnetService
     private async Task<VirtualCarnetDto> BuildCarnetDtoAsync(Usuario user)
     {
         var primaryRole = ResolvePrimaryRole(user);
-        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre);
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(user.SedeId, user.Sede?.Nombre, user.Sede?.CodigoOficial);
         var (estado, motivo) = await EvaluateCarnetStatusAsync(user, primaryRole);
         var tieneFoto = !string.IsNullOrWhiteSpace(user.FotoCarnetRuta);
         var token = user.CarnetQrToken ?? string.Empty;
@@ -204,12 +215,15 @@ public class VirtualCarnetService : IVirtualCarnetService
         return new VirtualCarnetDto
         {
             UsuarioId = user.Id,
+            ClubId = user.ClubId,
+            ClubNombre = user.Club?.Nombre,
             NombreCompleto = $"{user.Nombre} {user.Apellido}".Trim(),
             Rol = primaryRole,
             Modalidad = modalidad,
             Categoria = CategoryOf(user, primaryRole),
             EstadoCarnet = estado,
             MotivoEstado = motivo,
+            ClubSuspendido = estado == "CLUB_SUSPENDIDO",
             AutorizadoEntrenarEnMora = user.AutorizadoEntrenarEnMora,
             TieneFoto = tieneFoto,
             FotoUrl = tieneFoto ? $"/api/carnet/verify/{token}/photo" : null,

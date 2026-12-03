@@ -8,6 +8,12 @@ public static class SessionClaims
 
     /// <summary>Huella de la contraseña con la que se abrió la sesión.</summary>
     public const string Credential = "cred";
+
+    /// <summary>Identificador del club aislado al que pertenece el usuario autenticado.</summary>
+    public const string ClubId = "club_id";
+
+    /// <summary>Nombre visible del club al que pertenece el usuario autenticado.</summary>
+    public const string ClubName = "club_nombre";
 }
 
 /// <summary>JWT recién firmado y el momento en que vence.</summary>

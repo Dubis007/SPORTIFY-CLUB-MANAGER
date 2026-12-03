@@ -75,6 +75,14 @@ public class AuthService : IAuthService
         if (!usuario.Activo)
             throw new UnauthorizedAccessException("La cuenta se encuentra desactivada");
 
+        var rolPrincipal = usuario.UsuarioRoles?.FirstOrDefault()?.Rol?.Nombre ?? "MIEMBRO";
+        if (!string.Equals(rolPrincipal, "SUPERADMIN", StringComparison.OrdinalIgnoreCase)
+            && usuario.Club is not null
+            && !usuario.Club.EstaOperativo)
+        {
+            throw new Sportify.Application.Exceptions.ClubSuspendedException(usuario.Club.Nombre, usuario.Club.MotivoSuspension);
+        }
+
         // Restablecer contador tras inicio de sesión exitoso
         if (usuario.IntentosFallidos > 0 || usuario.BloqueadoHasta.HasValue)
         {
@@ -93,6 +101,14 @@ public class AuthService : IAuthService
         var usuario = await _userRepository.GetByIdAsync(sesion.UsuarioId);
         if (usuario is null || !usuario.Activo)
             throw new UnauthorizedAccessException("La cuenta se encuentra desactivada");
+
+        var rolPrincipal = usuario.UsuarioRoles?.FirstOrDefault()?.Rol?.Nombre ?? "MIEMBRO";
+        if (!string.Equals(rolPrincipal, "SUPERADMIN", StringComparison.OrdinalIgnoreCase)
+            && usuario.Club is not null
+            && !usuario.Club.EstaOperativo)
+        {
+            throw new Sportify.Application.Exceptions.ClubSuspendedException(usuario.Club.Nombre, usuario.Club.MotivoSuspension);
+        }
 
         // Al cambiar la contraseña las demás sesiones no se renuevan: terminan antes de una hora
         if (!_jwtTokenService.MatchesCredential(usuario, sesion.Credencial))
@@ -117,9 +133,13 @@ public class AuthService : IAuthService
     {
         // Obtiene el primer rol del usuario
         var rol = usuario.UsuarioRoles?.FirstOrDefault()?.Rol?.Nombre ?? "MIEMBRO";
+        var esSuperAdmin = string.Equals(rol, "SUPERADMIN", StringComparison.OrdinalIgnoreCase);
         var token = _jwtTokenService.GenerateToken(usuario, rol, limiteUtc);
 
-        var modalidad = Sportify.Domain.Rules.SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
+        var modalidad = Sportify.Domain.Rules.SportifyCategoryRules.ResolveModalityFromSede(
+            usuario.SedeId,
+            usuario.Sede?.Nombre,
+            usuario.Sede?.CodigoOficial);
         var (numDoc, esProv) = Sportify.Domain.Rules.SportifyCategoryRules.NormalizeOrGenerateProvisionalDocument(usuario.NumeroDocumento, usuario.Id);
 
         return new LoginResponseDto
@@ -130,13 +150,15 @@ public class AuthService : IAuthService
             Usuario = new UsuarioInfoDto
             {
                 Id = usuario.Id,
+                ClubId = esSuperAdmin ? null : usuario.ClubId,
+                ClubNombre = esSuperAdmin ? null : usuario.Club?.Nombre,
                 Nombre = usuario.Nombre,
                 Apellido = usuario.Apellido,
                 Correo = usuario.Correo,
                 Rol = rol,
                 TipoDocumento = string.IsNullOrWhiteSpace(usuario.TipoDocumento) ? "CC" : usuario.TipoDocumento,
                 NumeroDocumento = numDoc,
-                RequiereActualizarDocumento = usuario.RequiereActualizarDocumento || esProv,
+                RequiereActualizarDocumento = !esSuperAdmin && (usuario.RequiereActualizarDocumento || esProv),
                 Modalidad = modalidad,
                 Categoria = usuario.Categoria,
                 PreferenciaTema = Sportify.Domain.Rules.SportifyCategoryRules.StoredThemePreferenceOrSystem(usuario.PreferenciaTema)

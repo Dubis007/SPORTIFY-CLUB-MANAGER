@@ -62,6 +62,7 @@ public static class DependencyInjection
         // Infrastructure Adapters & Services
         services.AddSingleton<ISensitiveDataProtector, AesSensitiveDataProtector>();
         services.AddScoped<ITenantRlsContext, TenantRlsContext>();
+        services.AddScoped<IClubAccessEvaluator, ClubAccessEvaluator>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IPdfReportRenderer, QuestPdfReportRenderer>();
         services.AddScoped<IFileStorageService, FileStorageService>();
