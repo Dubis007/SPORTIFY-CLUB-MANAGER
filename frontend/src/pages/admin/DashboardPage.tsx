@@ -260,7 +260,7 @@ export default function DashboardPage() {
             Dashboard Ejecutivo
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Analítica anual de 12 meses, alertas accionables y sincronización en vivo con Microservicio 2 (:5102)
+            Ingresos mensuales, alertas accionables y analítica financiera y operativa del club
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs">
@@ -777,49 +777,53 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Banda de Inteligencia Analítica (Microservicio 2 :5102) */}
+          {/* Banda de Analítica Financiera y Operativa (Microservicio 2 :5102) */}
           <div className="bg-slate-900/95 rounded-xl border border-slate-800 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-                  <Server size={18} />
+                  <Server size={18} aria-hidden="true" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-sm font-bold text-slate-100">
-                      Motor Analítico Desacoplado · Microservicio 2 (Puerto 5102)
+                      Analítica Financiera y Operativa
                     </h2>
-                    <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                      {ms2Report ? 'LIVE SYNC · ZOD' : ms2Loading ? 'SINCRONIZANDO' : 'STANDBY'}
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-bold rounded border ${
+                        ms2Report
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                      }`}
+                    >
+                      {ms2Report
+                        ? 'Sincronizado'
+                        : ms2Loading
+                          ? 'Consultando analítica...'
+                          : 'Sin conexión con la analítica'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Agregación financiera asíncrona sincronizada con /api/dashboard/metrics y lista para QuestPDF
+                    Proyección de cierre mensual, eficiencia de cobranza y asistencia deportiva calculadas con datos reales del club
                   </p>
                 </div>
               </div>
-              {ms2Report && (
-                <span className="text-[11px] text-slate-400 font-mono">
-                  ID Reporte: {ms2Report.reportId}
-                </span>
-              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/90">
                 <span className="text-xs text-slate-400 flex items-center gap-1.5">
-                  <TrendingUp size={14} className="text-blue-400" /> Proyección Cierre Mensual
+                  <TrendingUp size={14} aria-hidden="true" className="text-blue-400" /> Proyección Cierre Mensual
                 </span>
                 <p className="text-xl font-bold text-slate-100 mt-1">
-                  {copFormatter.format(
-                    ms2Report?.financialSummary.projectedMonthlyRevenue ??
-                      stats.ingresosMesCOP
-                  )}
+                  {ms2Report
+                    ? copFormatter.format(ms2Report.financialSummary.projectedMonthlyRevenue)
+                    : 'Sin datos'}
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/90">
                 <span className="text-xs text-slate-400 flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-emerald-400" /> Eficiencia de Cobranza
+                  <CheckCircle2 size={14} aria-hidden="true" className="text-emerald-400" /> Eficiencia de Cobranza
                 </span>
                 <p className="text-xl font-bold text-emerald-400 mt-1">
                   {ms2Report ? `${ms2Report.financialSummary.collectionEfficiencyPct}%` : 'Sin datos'}
@@ -827,7 +831,7 @@ export default function DashboardPage() {
               </div>
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/90">
                 <span className="text-xs text-slate-400 flex items-center gap-1.5">
-                  <Users size={14} className="text-blue-400" /> Asistencia Deportiva Promedio
+                  <Users size={14} aria-hidden="true" className="text-blue-400" /> Asistencia Deportiva Promedio
                 </span>
                 <p className="text-xl font-bold text-slate-100 mt-1">
                   {ms2Report ? `${ms2Report.sportsOperations.averageAttendancePct}%` : 'Sin datos'}

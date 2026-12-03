@@ -694,7 +694,13 @@ export default function AccountantDashboard() {
                 Resumen de recaudo aprobado, pagos en revisión y proyección mensual del club
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <span
+              className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+                ms2Report
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+              }`}
+            >
               {ms2Report ? 'Sincronizado' : 'Sin conexión con la analítica'}
             </span>
           </div>

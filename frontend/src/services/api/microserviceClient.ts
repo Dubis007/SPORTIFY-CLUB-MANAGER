@@ -1,10 +1,16 @@
 import axios from 'axios';
+import { getStoredToken } from '../../utils/sessionStore';
 
 const metaEnv = (import.meta as unknown as { env?: Record<string, string> }).env;
 const MS1_BASE_URL = metaEnv?.VITE_MS1_AUTH_URL || 'http://localhost:5101';
-const MS2_BASE_URL = metaEnv?.VITE_MS2_REPORTS_URL || 'http://localhost:5102';
+const MS2_BASE_URL = (metaEnv?.VITE_MS2_REPORTS_URL || 'http://localhost:5102').replace(/\/+$/, '');
 const rawCoreUrl = (metaEnv?.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const CORE_API_URL = rawCoreUrl.endsWith('/api') ? rawCoreUrl : `${rawCoreUrl}/api`;
+
+const getAuthHeaders = (): Record<string, string> | undefined => {
+  const token = getStoredToken();
+  return token ? { Authorization: `Bearer ${token}` } : undefined;
+};
 
 export interface MicroserviceHealthStatus {
   coreApi: { online: boolean; status: string; latencyMs: number };
@@ -190,8 +196,8 @@ export const microserviceClient = {
   },
 
   /**
-   * MS2 (:5102) - Obtiene agregación analítica financiera y operativa validada con Zod.
-   * Sin datos de la API, MS2 responde con cifras de ejemplo (ANALYTICAL_CACHE): no se muestran como si fueran del club.
+   * MS2 (:5102) - Obtiene agregación analítica financiera y operativa real usando la sesión JWT vigente.
+   * Si MS2 no responde, rechaza la sesión o no entrega datos en vivo (`CORE_API_LIVE`), devuelve `null`.
    */
   async getAnalyticalAggregation(params?: {
     periodPreset?: 'CURRENT_MONTH' | 'LAST_QUARTER' | 'YEAR_TO_DATE' | 'ALL_TIME';
@@ -207,7 +213,6 @@ export const microserviceClient = {
     }>;
   }): Promise<AnalyticalAggregateResponse | null> {
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('sportify_token');
       const response = await axios.post<AnalyticalAggregateResponse>(
         `${MS2_BASE_URL}/reports/aggregate`,
         {
@@ -226,27 +231,26 @@ export const microserviceClient = {
           rawPayments: params?.rawPayments,
         },
         {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          headers: getAuthHeaders(),
           timeout: 3000,
         }
       );
-      return response.data.dataSource === 'CORE_API_LIVE' ? response.data : null;
+      return response.data?.dataSource === 'CORE_API_LIVE' ? response.data : null;
     } catch {
       return null;
     }
   },
 
   /**
-   * MS2 (:5102) - Obtiene KPIs ejecutivos procesados asíncronamente
+   * MS2 (:5102) - Obtiene KPIs ejecutivos reales usando la sesión JWT vigente.
    */
   async getExecutiveKpis(
     role: 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO' = 'ADMIN'
   ): Promise<ExecutiveKpiResponse | null> {
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('sportify_token');
       const response = await axios.get<ExecutiveKpiResponse>(`${MS2_BASE_URL}/reports/kpis`, {
         params: { role, currency: 'COP', includeTrends: true },
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: getAuthHeaders(),
         timeout: 2500,
       });
       return response.data;

@@ -14,12 +14,16 @@ const viewModel = vi.hoisted(() => ({
   refresh: () => {},
 }));
 
+const getAnalyticalAggregationMock = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null)
+);
+
 vi.mock('../../viewmodels/useAdminDashboardViewModel', () => ({
   useAdminDashboardViewModel: () => viewModel,
   REFRESH_INTERVAL_MS: 30_000,
 }));
 vi.mock('../../services/api/microserviceClient', () => ({
-  microserviceClient: { getAnalyticalAggregation: async () => null },
+  microserviceClient: { getAnalyticalAggregation: getAnalyticalAggregationMock },
 }));
 vi.mock('../../services/users/userService', () => ({ userService: { getUpcomingBirthdays: async () => [] } }));
 vi.mock('../../services/api/apiClient', () => ({ apiClient: { get: vi.fn() } }));
@@ -243,5 +247,73 @@ describe('DashboardPage · alertas operativas accionables y panel desplegable', 
     // Cerrar el panel desplegable
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar panel de detalle de alerta' }));
     expect(screen.queryByTestId('dashboard-alert-detail-panel')).not.toBeInTheDocument();
+  });
+});
+
+describe('DashboardPage · analítica real de Microservicio 2 (:5102)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    viewModel.error = null;
+    viewModel.stats = { ...STATS, ingresosMesCOP: 500000 };
+  });
+
+  it('muestra la analítica real sin textos de relleno ni ID técnico del reporte', async () => {
+    getAnalyticalAggregationMock.mockResolvedValueOnce({
+      reportId: 'RPT-999999',
+      generatedAt: '2026-12-02T10:00:00Z',
+      dataSource: 'CORE_API_LIVE',
+      financialSummary: {
+        currency: 'COP',
+        approvedRevenue: 820000,
+        pendingPaymentsCount: 1,
+        rejectedPaymentsCount: 0,
+        estimatedPendingRevenue: 120000,
+        projectedMonthlyRevenue: 940000,
+        collectionEfficiencyPct: 87.2,
+      },
+      membershipSummary: {
+        totalMemberships: 10,
+        activeCount: 9,
+        expiredCount: 1,
+        pendingCount: 0,
+        retentionRatePct: 90,
+      },
+      sportsOperations: {
+        scheduledTrainings: 4,
+        activeCompetitions: 2,
+        averageAttendancePct: 78.5,
+      },
+      monthlySeries: [],
+      questPdfMetadata: {
+        documentTitle: 'Informe',
+        issuer: 'MS2',
+        readyForQuestPdf: true,
+      },
+    });
+
+    abrir();
+
+    expect(await screen.findByText('Sincronizado')).toBeInTheDocument();
+    expect(screen.getByText(/940\.000/)).toBeInTheDocument();
+    expect(screen.getByText('87.2%')).toBeInTheDocument();
+    expect(screen.getByText('78.5%')).toBeInTheDocument();
+    expect(screen.queryByText(/LIVE SYNC/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/STANDBY/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/RPT-999999/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ID Reporte/i)).not.toBeInTheDocument();
+  });
+
+  it('si MS2 no responde muestra Sin conexión con la analítica y no inventa la proyección copiando ingresos del mes', async () => {
+    getAnalyticalAggregationMock.mockResolvedValueOnce(null);
+    viewModel.stats = { ...STATS, ingresosMesCOP: 777000 };
+    abrir();
+
+    expect(await screen.findByText('Sin conexión con la analítica')).toBeInTheDocument();
+    expect(screen.getAllByText('Sin datos')).toHaveLength(3);
+    expect(screen.queryByText(/LIVE SYNC|STANDBY/i)).not.toBeInTheDocument();
+    // La proyección no copia los $777.000 de ingresosMesCOP
+    const proyeccionCard = screen.getByText('Proyección Cierre Mensual').closest('div')!;
+    expect(proyeccionCard).toHaveTextContent('Sin datos');
+    expect(proyeccionCard).not.toHaveTextContent(/777\.000/);
   });
 });
