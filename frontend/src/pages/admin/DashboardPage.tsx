@@ -151,15 +151,19 @@ export default function DashboardPage() {
     }
   };
 
-  const activeRevenueSeries =
-    revenueWindow === '12M' && stats?.ingresosUltimos12Meses?.length
-      ? stats.ingresosUltimos12Meses
-      : stats?.ingresosPorMes ?? [];
+  const revenueSeries12M = stats?.ingresosUltimos12Meses ?? stats?.ingresosPorMes ?? [];
+  const revenueSeries6M =
+    stats?.ingresosPorMes && stats.ingresosPorMes.length > 0
+      ? stats.ingresosPorMes
+      : revenueSeries12M.slice(-6);
+  const activeRevenueSeries = revenueWindow === '12M' ? revenueSeries12M : revenueSeries6M;
 
   const ingresosData = activeRevenueSeries.map((m) => ({
+    key: `${m.anio}-${String(m.mes).padStart(2, '0')}`,
     mes: monthLabel(m.anio, m.mes),
-    total: m.totalCOP,
+    total: Number(m.totalCOP ?? 0),
   }));
+  const hasApprovedRevenue = ingresosData.some((m) => m.total > 0);
   const usuariosData = (stats?.nuevosUsuariosPorMes ?? []).map((m) => ({
     mes: monthLabel(m.anio, m.mes),
     cantidad: m.cantidad,
@@ -192,12 +196,12 @@ export default function DashboardPage() {
       alertas.deportistasEnMora +
       alertas.pagosPendientesRevision;
 
+  // El total anual siempre cuadra con la suma real de la serie de 12 meses
   const ingresosAnualesCOP =
-    stats?.ingresosAnualesCOP ??
-    (stats?.ingresosUltimos12Meses ?? stats?.ingresosPorMes ?? []).reduce(
-      (acc, cur) => acc + cur.totalCOP,
-      0
-    );
+    revenueSeries12M.length > 0
+      ? revenueSeries12M.reduce((acc, cur) => acc + Number(cur.totalCOP ?? 0), 0)
+      : stats?.ingresosAnualesCOP ?? 0;
+  const ingresosPeriodoCOP = ingresosData.reduce((acc, cur) => acc + cur.total, 0);
 
   return (
     <div className="space-y-6">
@@ -582,10 +586,12 @@ export default function DashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
                   <h2 className="text-base font-bold text-slate-100">
-                    Evolución Histórica de Ingresos Aprobados
+                    Ingresos por mes
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Tendencia {revenueWindow === '12M' ? 'anual (últimos 12 meses)' : 'semestral (últimos 6 meses)'} en Pesos Colombianos (COP) · Acumulado 12M: {copFormatter.format(ingresosAnualesCOP)}
+                    {revenueWindow === '12M'
+                      ? `Últimos 12 meses en Pesos Colombianos (COP) · Total anual: ${copFormatter.format(ingresosAnualesCOP)}`
+                      : `Últimos 6 meses en Pesos Colombianos (COP) · Total 6M: ${copFormatter.format(ingresosPeriodoCOP)} · Total anual (12M): ${copFormatter.format(ingresosAnualesCOP)}`}
                   </p>
                 </div>
                 <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-1 text-xs">
@@ -615,35 +621,83 @@ export default function DashboardPage() {
                   </button>
                 </div>
               </div>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={ingresosData}
-                    margin={{ top: 8, right: 8, left: 8, bottom: 0 }}
-                    barCategoryGap="24%"
+              {!hasApprovedRevenue ? (
+                <div
+                  data-testid="revenue-empty-state"
+                  className="rounded-xl border border-slate-800 bg-slate-950/80 px-5 py-8 text-center"
+                >
+                  <DollarSign size={24} aria-hidden="true" className="mx-auto text-slate-500 mb-2" />
+                  <p className="text-sm font-semibold text-slate-100">
+                    No hay pagos aprobados en este periodo
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Los últimos {revenueWindow === '12M' ? '12' : '6'} meses registran{' '}
+                    {copFormatter.format(0)} en pagos aprobados.
+                  </p>
+                  {ingresosData.length > 0 && (
+                    <ul
+                      role="list"
+                      aria-label="Meses sin ingresos aprobados"
+                      className="mt-4 flex flex-wrap justify-center gap-2 text-[11px] text-slate-400"
+                    >
+                      {ingresosData.map((item) => (
+                        <li
+                          key={item.key}
+                          className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1"
+                        >
+                          <span className="font-semibold text-slate-300">{item.mes}</span>:{' '}
+                          {copFormatter.format(item.total)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="h-72">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={ingresosData}
+                        margin={{ top: 8, right: 8, left: 8, bottom: 0 }}
+                        barCategoryGap="24%"
+                      >
+                        <CartesianGrid vertical={false} stroke={GRID_COLOR} />
+                        <XAxis
+                          dataKey="mes"
+                          interval={0}
+                          tickLine={false}
+                          axisLine={{ stroke: GRID_COLOR }}
+                          tick={{ fill: AXIS_TEXT, fontSize: 12 }}
+                        />
+                        <YAxis
+                          domain={[0, 'auto']}
+                          tickLine={false}
+                          axisLine={false}
+                          width={60}
+                          tick={{ fill: AXIS_TEXT, fontSize: 12 }}
+                          tickFormatter={(v) => `$${copCompact.format(Number(v))}`}
+                        />
+                        <Tooltip
+                          {...tooltipStyle}
+                          formatter={(v) => [copFormatter.format(Number(v)), 'Ingresos']}
+                        />
+                        <Bar dataKey="total" fill={SERIES_COLOR} radius={[6, 6, 0, 0]} maxBarSize={48} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <ul
+                    role="list"
+                    aria-label="Detalle mensual de ingresos aprobados"
+                    className="sr-only"
                   >
-                    <CartesianGrid vertical={false} stroke={GRID_COLOR} />
-                    <XAxis
-                      dataKey="mes"
-                      tickLine={false}
-                      axisLine={{ stroke: GRID_COLOR }}
-                      tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                    />
-                    <YAxis
-                      tickLine={false}
-                      axisLine={false}
-                      width={60}
-                      tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                      tickFormatter={(v) => `$${copCompact.format(Number(v))}`}
-                    />
-                    <Tooltip
-                      {...tooltipStyle}
-                      formatter={(v) => [copFormatter.format(Number(v)), 'Ingresos']}
-                    />
-                    <Bar dataKey="total" fill={SERIES_COLOR} radius={[6, 6, 0, 0]} maxBarSize={48} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+                    {ingresosData.map((item) => (
+                      <li key={item.key}>
+                        {item.mes}: {copFormatter.format(item.total)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
 
             <div className="bg-slate-900/90 rounded-xl border border-slate-800 p-6">
