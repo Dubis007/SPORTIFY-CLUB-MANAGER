@@ -1547,8 +1547,8 @@ Además, sobre `1bba1bf2`:
 
 ### L.6 Pendientes
 
-1. **Publicación.** Hay **36 commits locales** sobre `origin` (`0d20d4e6`), sin cargar: por la respuesta 16, nada se carga hasta tener todo listo (`git push` lo hará el responsable junto con su limpieza final del sembrador de demostración).
-2. **Dependencias del frontend.** Para que la aplicación de desarrollo use el lockfile de `8cdc7c6d`, hay que detener `npm run dev` y ejecutar `npm ci` en `frontend`: sus `node_modules` siguen con `react-router` 7.18.4.
+1. **Publicación.** Hay **39 commits locales** sobre `origin` (`0d20d4e6`), sin cargar: por la respuesta 16, nada se carga hasta tener todo listo (`git push` lo hará el responsable junto con su limpieza final del sembrador de demostración).
+2. **Dependencias del frontend (Resuelto — 3 de diciembre de 2026):** `frontend/node_modules` y `frontend/package-lock.json` quedaron sincronizados con `react-router@7.18.7` y **ESLint 10 (`10.16.0`)** + plugins compatibles (`@eslint/js@10.0.1`, `typescript-eslint@8.74.0`, `eslint-plugin-react-hooks@7.1.1`, `eslint-plugin-react-refresh@0.5.8`, `globals@17.15.0`) y flat config nativa (`defineConfig` + `globalIgnores`) (`7a57dc92`, `775b8c21`), con `0` vulnerabilidades en `npm audit`.
 3. **Antes del próximo despliegue en Render:** `JwtSettings__Secret` y `EncryptionSettings__MasterKey` (H.4).
 4. **Docker:** las imágenes todavía no se construyen (respuesta 17).
 5. **Resueltos de la sección 8.1 (100 % cerrada — diciembre 2026):**
@@ -1584,11 +1584,11 @@ Los scripts se copiaron tal como corrieron, como en la evidencia del 24 de novie
 
 No hay llaves reales: las de `prod-check` se generan al azar en cada ejecución y no se guardan.
 
-### L.8 Estado operativo vigente (cierre Full Stack — 2 de diciembre de 2026)
+### L.8 Estado operativo vigente (cierre Full Stack — 3 de diciembre de 2026)
 
-- **Rama:** `Requerimientos_en_Automatico`, con **36 commits** sobre `origin` (`0d20d4e6`) listos para `git push` del responsable.
-- **Integración de respuestas finales y fallos (diciembre 2026):** commits de Backend (`b72fd8f3`..`72beedef`), Frontend (`b6db0de3`..`9df24af3`), foco en doble confirmación (`4cef99ff`), reglas/permisos (`a0c5b43`, `579e44e`), cierre de Punto 5 planes (`6dcfe338`, `889a58c5`), cierre de Punto 10 contraste J.5.2 (`1b92a099`), guía de instalación (`e850e06`) y este plan.
-- **Pruebas automatizadas:** **1.178 en verde**: **719** del backend (`Release`, excluyendo `DemoClubSeederTests` no confirmado), **408** del frontend (`61` archivos con Vitest a 2 procesos) y **51** de los microservicios (`5` suites). `typecheck` (frontend y microservicios), `eslint` (`0` errores, `103` advertencias) y `build` correctos. Sin dependencias vulnerables: NuGet (`5` proyectos, transitivos incluidos) y `npm audit` (frontend y microservicios) en **0**.
+- **Rama:** `Requerimientos_en_Automatico`, con **39 commits** sobre `origin` (`0d20d4e6`) listos para `git push` del responsable.
+- **Integración de respuestas finales, fallos y ESLint 10 (diciembre 2026):** commits de Backend (`b72fd8f3`..`72beedef`), Frontend (`b6db0de3`..`9df24af3`), foco en doble confirmación (`4cef99ff`), reglas/permisos (`a0c5b43`, `579e44e`), cierre de Punto 5 planes (`6dcfe338`, `889a58c5`), cierre de Punto 10 contraste J.5.2 (`1b92a099`), guía de instalación (`e850e06`), migración a ESLint 10 con flat config nativa (`7a57dc92`, `775b8c21`) y este plan.
+- **Pruebas automatizadas:** **1.178 en verde**: **719** del backend (`Release`, excluyendo `DemoClubSeederTests` no confirmado), **408** del frontend (`61` archivos con Vitest a 2 procesos) y **51** de los microservicios (`5` suites). `typecheck` (frontend y microservicios), `eslint@10.16.0` (`0` errores, `103` advertencias) y `build` correctos. Sin dependencias vulnerables: NuGet (`5` proyectos, transitivos incluidos) y `npm audit` (frontend y microservicios) en **0**.
 - **Verificación integrada en copia aislada (`5200`/`5201`/`5202`/`5273`, `sportify_e2e` sin capturas):** todos los flujos `a`–`k` y `P5 + P10` (`5/5` + prueba de *backfill* sobre base existente) en verde (`0` `pageErrors`, `0` `5xx`), incluido estado vacío de gráfica de ingresos, escenario MS2 apagado (`2/2` estado honesto en Admin y Contador), 17 pruebas de `<dialog>` en oscuro y claro y **64 revisiones `axe-core` WCAG 2.0/2.1/2.2 A y AA con 0 violaciones** (incluyendo diálogo `warning` y botón «Aprobar» en oscuro y claro). Scripts adaptados dentro de `Evidencias_Prueba_Navegador_2026-11-25\scripts\` en verde: `40-concurrencia` (`10/10`), `41-saldo-favor` (`31/31`) y `20-security-api` (todas las vulnerabilidades cerradas y matrices `M1`/`C1` confirmadas).
 - **Bases de datos:** `sportify_db` sin tocar. `sportify_e2e` se borró al terminar y los procesos aislados se detuvieron sin tocar la aplicación de desarrollo (`5000`/`5173`).
 - **Árbol de trabajo:** todo este ciclo quedó confirmado en commits atómicos. Los 4 archivos locales del sembrador demo (`Program.cs`, `package.json`, `DemoClubSeeder.cs`, `DemoClubSeederTests.cs`) y los 2 stashes de GitHub Desktop siguen intactos.
