@@ -38,6 +38,7 @@ export const useAccountantViewModel = () => {
   const approvePayment = (id: number): Promise<Payment | null> =>
     runOnce(async () => {
       try {
+        setError(null);
         const updated = await paymentService.approve(id);
         replacePayment(updated);
         fetchSummary();

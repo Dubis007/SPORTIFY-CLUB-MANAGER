@@ -193,4 +193,24 @@ describe('useAdminPaymentsViewModel', () => {
     vi.mocked(paymentService.getReceiptFile).mockRejectedValueOnce({ response: { status: 404 } });
     expect(await result.current.getReceiptPreview(102)).toBeNull();
   });
+
+  it('si el servidor responde 400 al aprobar un pago sin comprobante, muestra el motivo exacto', async () => {
+    vi.mocked(paymentService.approve).mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: { message: 'No se puede aprobar un pago sin comprobante adjunto.' },
+      },
+    });
+
+    const { result } = renderHook(() => useAdminPaymentsViewModel());
+    await waitFor(() => expect(result.current.payments).toHaveLength(2));
+
+    let approved: Payment | null = samplePayments[0];
+    await act(async () => {
+      approved = await result.current.approvePayment(101);
+    });
+
+    expect(approved).toBeNull();
+    expect(result.current.error).toBe('No se puede aprobar un pago sin comprobante adjunto.');
+  });
 });
