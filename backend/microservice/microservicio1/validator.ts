@@ -9,13 +9,25 @@ export const CredentialsSchema = z.object({
   deviceFingerprint: z.string().min(3).max(256).optional(),
 });
 
+export const SportifyRoleEnum = z.enum([
+  'SUPERADMIN',
+  'ADMIN',
+  'CONTADOR',
+  'ENTRENADOR',
+  'MIEMBRO',
+]);
+
+export type SportifyRole = z.infer<typeof SportifyRoleEnum>;
+
 /**
  * Esquema Zod para validación de estructura de Claims JWT (soporta estándar RFC 7519 y claims de .NET Core)
  */
 export const JwtClaimsSchema = z.object({
   sub: z.string().min(1, 'El identificador de sujeto (sub) es obligatorio'),
   email: z.email('El claim email no es válido'),
-  role: z.enum(['ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO']),
+  role: SportifyRoleEnum,
+  clubId: z.number().int().positive().optional(),
+  clubNombre: z.string().max(150).optional(),
   iss: z.string().default('SportifyApi'),
   aud: z.string().default('SportifyClients'),
   exp: z.number().int().positive('El claim de expiración (exp) debe ser un timestamp positivo'),
@@ -32,7 +44,7 @@ export const TokenVerifyRequestSchema = z.object({
     .min(20, 'El token JWT proporcionado es demasiado corto')
     .regex(/^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/, 'Estructura de segmentos JWT (Header.Payload.Signature) inválida'),
   requiredRoles: z
-    .array(z.enum(['ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO']))
+    .array(SportifyRoleEnum)
     .optional(),
   // La verificación criptográfica de la firma es obligatoria: nunca se permite deshabilitarla
   validateSignature: z
@@ -57,13 +69,18 @@ export const RefreshTokenSchema = z.object({
 export const AuditSessionRequestSchema = z.object({
   userId: z.string().min(1, 'El ID de usuario es obligatorio'),
   email: z.email('Correo electrónico inválido'),
-  role: z.enum(['ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO']),
+  role: SportifyRoleEnum,
+  clubId: z.number().int().positive().optional(),
   sessionId: z.string().min(4).default(() => `sess_${Date.now()}`),
   token: z.string().optional(),
   userAgent: z.string().max(512).default('Sportify-ERP-Client/1.0'),
   ipAddress: z.string().default('127.0.0.1'),
   maxConcurrentSessions: z.number().int().min(1).max(10).default(2),
   revokeStaleSessions: z.boolean().default(true),
+});
+
+export const RevokeClubSessionsSchema = z.object({
+  clubId: z.number().int().positive('El clubId debe ser un entero positivo'),
 });
 
 export type CredentialsInput = z.infer<typeof CredentialsSchema>;

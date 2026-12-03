@@ -5,6 +5,7 @@ import {
   verifyJwtToken,
   auditAndSanitizeSession,
   getAuthServiceTelemetry,
+  revokeClubSessions,
   resolveJwtSecret,
 } from '../microservicio1/microservicio.js';
 import { CredentialsSchema, TokenVerifyRequestSchema } from '../microservicio1/validator.js';
@@ -203,5 +204,43 @@ describe('Microservicio 1 — Validación JWT y Control de Sesiones Concurrentes
       () => TokenVerifyRequestSchema.parse({ token, validateSignature: false }),
       /obligatoria/
     );
+  });
+
+  it('soporta rol SUPERADMIN, aísla telemetría por club_id y revoca sesiones de un club suspendido', async () => {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const superToken = signTestJwt({
+      sub: '5',
+      email: 'superadmin@sportify.com',
+      role: 'SUPERADMIN',
+      exp,
+    });
+    const superCheck = verifyJwtToken({ token: superToken, requiredRoles: ['SUPERADMIN'] });
+    assert.equal(superCheck.valid, true);
+    assert.equal(superCheck.claims?.role, 'SUPERADMIN');
+    assert.equal(superCheck.claims?.clubId, undefined);
+
+    const panterasToken = signTestJwt({
+      sub: '31',
+      email: 'admin.panteras@sportify.test',
+      role: 'ADMIN',
+      club_id: '33',
+      club_nombre: 'Panteras',
+      exp,
+    });
+    await auditAndSanitizeSession({
+      userId: '31',
+      email: 'admin.panteras@sportify.test',
+      role: 'ADMIN',
+      sessionId: 'sess_panteras_1',
+      token: panterasToken,
+    });
+
+    const panterasTelemetry = getAuthServiceTelemetry(33);
+    assert.equal(panterasTelemetry.clubIdScope, 33);
+    assert.equal(panterasTelemetry.totalActiveSessions, 1);
+
+    const revoked = revokeClubSessions(33);
+    assert.equal(revoked.revokedCount, 1);
+    assert.equal(getAuthServiceTelemetry(33).totalActiveSessions, 0);
   });
 });

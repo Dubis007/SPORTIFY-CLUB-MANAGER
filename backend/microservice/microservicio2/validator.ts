@@ -62,7 +62,7 @@ export const ExportParamsSchema = z.object({
   includeBreakdown: z.boolean().default(true),
   includeProjections: z.boolean().default(true),
   requestedByRole: z
-    .enum(['ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO'])
+    .enum(['SUPERADMIN', 'ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO'])
     .default('ADMIN'),
 });
 
@@ -110,7 +110,7 @@ export const ReportAggregateRequestSchema = z.object({
  * Esquema Zod para consultas rápidas de KPIs en /reports/kpis
  */
 export const KpiQuerySchema = z.object({
-  role: z.enum(['ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO']).default('ADMIN'),
+  role: z.enum(['SUPERADMIN', 'ADMIN', 'CONTADOR', 'ENTRENADOR', 'MIEMBRO']).default('ADMIN'),
   currency: z.enum(['COP', 'USD']).default('COP'),
   // En la dirección llega como texto: con z.coerce.boolean(), "false" se tomaba como verdadero
   includeTrends: z.union([z.boolean(), z.stringbool()]).default(true),

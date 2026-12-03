@@ -4,7 +4,9 @@ import {
   verifyJwtToken,
   auditAndSanitizeSession,
   getAuthServiceTelemetry,
+  revokeClubSessions,
 } from './microservicio.js';
+import { RevokeClubSessionsSchema, type SportifyRole } from './validator.js';
 import {
   applyCorsHeaders,
   BadRequestError,
@@ -21,7 +23,7 @@ import {
 
 function requireSignedSession(
   token: string | undefined,
-  requiredRoles?: Array<'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO'>
+  requiredRoles?: Array<SportifyRole>
 ) {
   if (!token) {
     throw new UnauthorizedError('Se requiere una sesión autenticada (Bearer token).');
@@ -73,7 +75,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   }
 
   try {
-    const { pathname } = parseUrl(req);
+    const url = parseUrl(req);
+    const { pathname } = url;
 
     // 1. Endpoint GET /health (público para CI y despliegue)
     if (req.method === 'GET' && pathname === '/health') {
@@ -96,8 +99,15 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // 3. Endpoint GET/POST /auth/audit-session (exige sesión firmada)
     if (pathname === '/auth/audit-session') {
       if (req.method === 'GET') {
-        requireSignedSession(extractBearerToken(req), ['ADMIN']);
-        sendJson(req, res, 200, getAuthServiceTelemetry(), allowedOrigins);
+        const claims = requireSignedSession(extractBearerToken(req), ['SUPERADMIN', 'ADMIN']);
+        const rawQueryClub = url.searchParams.get('clubId');
+        const queryClubId =
+          claims.role === 'SUPERADMIN' && rawQueryClub && Number.isInteger(Number(rawQueryClub)) && Number(rawQueryClub) > 0
+            ? Number(rawQueryClub)
+            : claims.role === 'SUPERADMIN'
+              ? undefined
+              : claims.clubId;
+        sendJson(req, res, 200, getAuthServiceTelemetry(queryClubId), allowedOrigins);
         return;
       }
       if (req.method === 'POST') {
@@ -112,6 +122,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         if (
           typeof body.userId === 'string' &&
           body.userId.length > 0 &&
+          claims.role !== 'SUPERADMIN' &&
           claims.role !== 'ADMIN' &&
           body.userId !== claims.sub
         ) {
@@ -122,6 +133,15 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         sendJson(req, res, 200, auditResult, allowedOrigins);
         return;
       }
+    }
+
+    // 4. Endpoint POST /auth/revoke-club-sessions (exclusivo SUPERADMIN al suspender un club)
+    if (req.method === 'POST' && pathname === '/auth/revoke-club-sessions') {
+      requireSignedSession(extractBearerToken(req), ['SUPERADMIN']);
+      const body = await readJsonBody(req, maxBodyBytes);
+      const parsed = RevokeClubSessionsSchema.parse(body);
+      sendJson(req, res, 200, revokeClubSessions(parsed.clubId), allowedOrigins);
+      return;
     }
 
     sendJson(

@@ -20,7 +20,7 @@ import {
 
 const SECRET = resolveJwtSecret();
 
-function signJwt(role: 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO' = 'ADMIN', expOffsetSeconds = 3600): string {
+function signJwt(role: 'SUPERADMIN' | 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO' = 'ADMIN', expOffsetSeconds = 3600): string {
   const segment = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
   const signingInput = `${segment({ alg: 'HS256', typ: 'JWT' })}.${segment({
     sub: '1',
@@ -230,5 +230,41 @@ describe('Microservicio 2 — Agregación Analítica Real, KPIs Ejecutivos y Val
 
     const health = getReportingHealth();
     assert.equal(health.status, 'Healthy');
+  });
+
+  it('permite rol SUPERADMIN y reenvía X-Sportify-Club-Id a la API principal en modo soporte', async () => {
+    let capturedSupportHeader: string | null = null;
+    globalThis.fetch = (async (_input, init) => {
+      const hdrs = new Headers(init?.headers as HeadersInit | undefined);
+      capturedSupportHeader = hdrs.get('X-Sportify-Club-Id');
+      return new Response(
+        JSON.stringify({
+          miembrosActivos: 7,
+          membresiasVencidas: 1,
+          membresiasPendientes: 0,
+          ingresosTotalesAprobados: 490000,
+          pagosPendientesRevision: 0,
+          montoPendienteRevision: 0,
+          pagosRechazados: 0,
+          entrenamientosProgramados: 3,
+          competenciasActivas: 1,
+          tasaAsistenciaPromedio: 92,
+          ingresosPorMes: [{ anio: 2026, mes: 12, totalCOP: 490000 }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const report = await processAnalyticalAggregation(
+      {},
+      `Bearer ${signJwt('SUPERADMIN')}`,
+      new Date(),
+      3
+    );
+
+    assert.equal(capturedSupportHeader, '3');
+    assert.equal(report.requestedByRole, 'SUPERADMIN');
+    assert.equal(report.clubIdScope, 3);
+    assert.equal(report.financialSummary.approvedRevenue, 490000);
   });
 });

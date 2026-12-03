@@ -61,7 +61,8 @@ export interface ActiveSessionRecord {
   sessionId: string;
   userId: string;
   email: string;
-  role: 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO';
+  role: 'SUPERADMIN' | 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO';
+  clubId?: number;
   userAgent: string;
   ipAddress: string;
   startedAt: string;
@@ -133,11 +134,17 @@ function normalizeDotNetClaims(rawPayload: Record<string, unknown>): Record<stri
     rawPayload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
 
   const role = typeof rawRole === 'string' ? rawRole.toUpperCase() : rawRole;
+  const rawClubId = rawPayload.club_id ?? rawPayload.clubId;
+  const parsedClubId = rawClubId !== undefined && rawClubId !== null && rawClubId !== '' ? Number(rawClubId) : undefined;
+  const clubId = parsedClubId !== undefined && Number.isInteger(parsedClubId) && parsedClubId > 0 ? parsedClubId : undefined;
+  const rawClubNombre = rawPayload.club_nombre ?? rawPayload.clubNombre;
 
   return {
     sub: sub !== undefined ? String(sub) : undefined,
     email: email !== undefined ? String(email) : undefined,
     role,
+    clubId,
+    clubNombre: typeof rawClubNombre === 'string' && rawClubNombre.trim().length > 0 ? rawClubNombre.trim() : undefined,
     iss: rawPayload.iss ?? 'SportifyApi',
     aud: rawPayload.aud ?? 'SportifyClients',
     exp: typeof rawPayload.exp === 'number' ? rawPayload.exp : Number(rawPayload.exp),
@@ -244,10 +251,14 @@ export async function auditAndSanitizeSession(rawInput: unknown): Promise<Sessio
   const defaultExpiry = new Date(now.getTime() + 2 * 60 * 60 * 1000); // 2 horas
 
   let expiresAtIso = defaultExpiry.toISOString();
+  let resolvedClubId = input.clubId;
   if (input.token) {
     const tokenCheck = verifyJwtToken({ token: input.token, validateSignature: true });
     if (tokenCheck.claims) {
       expiresAtIso = new Date(tokenCheck.claims.exp * 1000).toISOString();
+      if (tokenCheck.claims.clubId) {
+        resolvedClubId = tokenCheck.claims.clubId;
+      }
     }
   }
 
@@ -267,6 +278,7 @@ export async function auditAndSanitizeSession(rawInput: unknown): Promise<Sessio
   if (currentSession) {
     currentSession.lastSeenAt = now.toISOString();
     currentSession.expiresAt = expiresAtIso;
+    currentSession.clubId = resolvedClubId ?? currentSession.clubId;
     currentSession.status = 'ACTIVE';
   } else {
     currentSession = {
@@ -274,6 +286,7 @@ export async function auditAndSanitizeSession(rawInput: unknown): Promise<Sessio
       userId: input.userId,
       email: input.email,
       role: input.role,
+      clubId: resolvedClubId,
       userAgent: input.userAgent,
       ipAddress: input.ipAddress,
       startedAt: now.toISOString(),
@@ -327,11 +340,38 @@ export async function auditAndSanitizeSession(rawInput: unknown): Promise<Sessio
 }
 
 /**
- * Obtiene métricas globales del motor de sesiones de microservicio1
+ * Revoca en cascada todas las sesiones en memoria asociadas a un club suspendido por SUPERADMIN
  */
-export function getAuthServiceTelemetry() {
+export function revokeClubSessions(clubId: number) {
+  let revokedCount = 0;
+  for (const [userId, sessions] of sessionStore.entries()) {
+    for (const s of sessions) {
+      if (s.status === 'ACTIVE' && s.clubId === clubId) {
+        s.status = 'REVOKED';
+        revokedCount++;
+      }
+    }
+    sessionStore.set(
+      userId,
+      sessions.filter((s) => s.status === 'ACTIVE')
+    );
+  }
+
+  return {
+    clubId,
+    revokedCount,
+    auditedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Obtiene métricas del motor de sesiones de microservicio1 (global o aisladas por clubId)
+ */
+export function getAuthServiceTelemetry(clubId?: number) {
   let totalActiveSessions = 0;
+  let activeUsersCount = 0;
   const rolesDistribution: Record<string, number> = {
+    SUPERADMIN: 0,
     ADMIN: 0,
     CONTADOR: 0,
     ENTRENADOR: 0,
@@ -339,11 +379,16 @@ export function getAuthServiceTelemetry() {
   };
 
   for (const sessions of sessionStore.values()) {
+    let userHasMatchingActiveSession = false;
     for (const s of sessions) {
-      if (s.status === 'ACTIVE') {
+      if (s.status === 'ACTIVE' && (clubId === undefined || s.clubId === clubId)) {
         totalActiveSessions++;
         rolesDistribution[s.role] = (rolesDistribution[s.role] || 0) + 1;
+        userHasMatchingActiveSession = true;
       }
+    }
+    if (userHasMatchingActiveSession) {
+      activeUsersCount++;
     }
   }
 
@@ -352,7 +397,8 @@ export function getAuthServiceTelemetry() {
     status: 'Healthy',
     port: Number(process.env.MS1_PORT || 5101),
     uptimeSeconds: Math.floor(process.uptime()),
-    activeUsersCount: sessionStore.size,
+    clubIdScope: clubId ?? null,
+    activeUsersCount: clubId === undefined ? sessionStore.size : activeUsersCount,
     totalActiveSessions,
     rolesDistribution,
     timestamp: new Date().toISOString(),

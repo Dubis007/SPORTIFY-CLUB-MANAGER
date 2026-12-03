@@ -18,7 +18,7 @@ import {
 resolveJwtSecret();
 
 const CORE_API_URL = (process.env.CORE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
-const ALLOWED_REPORT_ROLES: Array<'ADMIN' | 'CONTADOR'> = ['ADMIN', 'CONTADOR'];
+const ALLOWED_REPORT_ROLES: Array<'SUPERADMIN' | 'ADMIN' | 'CONTADOR'> = ['SUPERADMIN', 'ADMIN', 'CONTADOR'];
 const COLOMBIA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
 
 interface CoreMonthlyRevenueItem {
@@ -140,7 +140,8 @@ export function requireAuthorizedSession(authToken?: string): { token: string; c
 
 async function fetchCoreMetrics(
   token: string,
-  bounds: ResolvedDateBounds = {}
+  bounds: ResolvedDateBounds = {},
+  supportClubId?: number
 ): Promise<CoreMetricsSnapshot> {
   const url = new URL(`${CORE_API_URL}/api/dashboard/metrics`);
   if (bounds.startDate) url.searchParams.set('startDate', bounds.startDate);
@@ -149,13 +150,18 @@ async function fetchCoreMetrics(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2000);
 
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+  if (supportClubId !== undefined && Number.isInteger(supportClubId) && supportClubId > 0) {
+    headers['X-Sportify-Club-Id'] = String(supportClubId);
+  }
+
   let res: Response;
   try {
     res = await fetch(url.toString(), {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
       signal: controller.signal,
     });
   } catch {
@@ -239,12 +245,14 @@ function matchesDateBounds(fechaPago: string | undefined, bounds: ResolvedDateBo
 export async function processAnalyticalAggregation(
   rawInput: unknown,
   authToken?: string,
-  referenceNow: Date = new Date()
+  referenceNow: Date = new Date(),
+  supportClubId?: number
 ) {
   const { token, claims } = requireAuthorizedSession(authToken);
+  const effectiveSupportClubId = claims.role === 'SUPERADMIN' ? supportClubId : undefined;
   const input: ReportAggregateRequest = ReportAggregateRequestSchema.parse(rawInput ?? {});
   const effectiveBounds = resolveDateRangeBounds(input.dateRange, referenceNow);
-  const snapshot = await fetchCoreMetrics(token, effectiveBounds);
+  const snapshot = await fetchCoreMetrics(token, effectiveBounds, effectiveSupportClubId);
 
   let approvedTotal = snapshot.ingresosTotalesAprobados;
   let pendingCount = snapshot.pagosPendientesRevision;
@@ -326,6 +334,7 @@ export async function processAnalyticalAggregation(
     generatedAt: new Date().toISOString(),
     dataSource: 'CORE_API_LIVE' as const,
     requestedByRole: claims.role,
+    clubIdScope: claims.role === 'SUPERADMIN' ? (effectiveSupportClubId ?? null) : (claims.clubId ?? null),
     filtersApplied: {
       dateRange: {
         ...input.dateRange,
@@ -382,10 +391,15 @@ function computeRealIncomeMoM(series: CoreMonthlyRevenueItem[]): string {
 /**
  * Calcula los indicadores clave de rendimiento (KPIs) ejecutivos en tiempo real desde la API Core.
  */
-export async function computeExecutiveKpis(rawQuery: unknown, authToken?: string) {
+export async function computeExecutiveKpis(
+  rawQuery: unknown,
+  authToken?: string,
+  supportClubId?: number
+) {
   const { token, claims } = requireAuthorizedSession(authToken);
+  const effectiveSupportClubId = claims.role === 'SUPERADMIN' ? supportClubId : undefined;
   const query: KpiQueryInput = KpiQuerySchema.parse(rawQuery ?? {});
-  const snapshot = await fetchCoreMetrics(token);
+  const snapshot = await fetchCoreMetrics(token, {}, effectiveSupportClubId);
 
   const totalMembers =
     snapshot.miembrosActivos +
@@ -405,6 +419,7 @@ export async function computeExecutiveKpis(rawQuery: unknown, authToken?: string
     service: 'microservicio2-analytical-reports',
     source: 'CORE_API_LIVE' as const,
     roleContext: claims.role,
+    clubIdScope: claims.role === 'SUPERADMIN' ? (effectiveSupportClubId ?? null) : (claims.clubId ?? null),
     currency: query.currency,
     generatedAt: new Date().toISOString(),
     kpis: {

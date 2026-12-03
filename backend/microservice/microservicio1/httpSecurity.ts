@@ -73,7 +73,7 @@ export function applyCorsHeaders(
 ): boolean {
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Client-Role');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Client-Role, X-Sportify-Club-Id');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   const rawOrigin = req.headers.origin;

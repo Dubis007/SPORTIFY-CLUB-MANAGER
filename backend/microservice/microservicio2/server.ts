@@ -40,6 +40,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   }
 
   const authHeader = req.headers.authorization;
+  const rawSupportHeader = req.headers['x-sportify-club-id'];
+  const rawSupportStr = Array.isArray(rawSupportHeader) ? rawSupportHeader[0] : rawSupportHeader;
+  const supportClubId =
+    rawSupportStr && Number.isInteger(Number(rawSupportStr)) && Number(rawSupportStr) > 0
+      ? Number(rawSupportStr)
+      : undefined;
 
   try {
     const url = parseUrl(req);
@@ -51,11 +57,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       return;
     }
 
-    // 2. Endpoint POST/GET /reports/aggregate (exige sesión firmada ADMIN/CONTADOR)
+    // 2. Endpoint POST/GET /reports/aggregate (exige sesión firmada SUPERADMIN/ADMIN/CONTADOR)
     if (pathname === '/reports/aggregate') {
       if (req.method === 'POST') {
         const body = await readJsonBody(req, maxBodyBytes);
-        const report = await processAnalyticalAggregation(body, authHeader);
+        const report = await processAnalyticalAggregation(body, authHeader, new Date(), supportClubId);
         sendJson(req, res, 200, report, allowedOrigins);
         return;
       }
@@ -76,13 +82,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
             paymentStatus: url.searchParams.get('paymentStatus') || 'ALL',
           },
         };
-        const report = await processAnalyticalAggregation(queryPayload, authHeader);
+        const report = await processAnalyticalAggregation(queryPayload, authHeader, new Date(), supportClubId);
         sendJson(req, res, 200, report, allowedOrigins);
         return;
       }
     }
 
-    // 3. Endpoint GET/POST /reports/kpis (exige sesión firmada ADMIN/CONTADOR)
+    // 3. Endpoint GET/POST /reports/kpis (exige sesión firmada SUPERADMIN/ADMIN/CONTADOR)
     if (pathname === '/reports/kpis') {
       if (req.method === 'GET') {
         const queryObj = {
@@ -90,13 +96,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
           currency: url.searchParams.get('currency') || 'COP',
           includeTrends: url.searchParams.get('includeTrends') || 'true',
         };
-        const kpis = await computeExecutiveKpis(queryObj, authHeader);
+        const kpis = await computeExecutiveKpis(queryObj, authHeader, supportClubId);
         sendJson(req, res, 200, kpis, allowedOrigins);
         return;
       }
       if (req.method === 'POST') {
         const body = await readJsonBody(req, maxBodyBytes);
-        const kpis = await computeExecutiveKpis(body, authHeader);
+        const kpis = await computeExecutiveKpis(body, authHeader, supportClubId);
         sendJson(req, res, 200, kpis, allowedOrigins);
         return;
       }
