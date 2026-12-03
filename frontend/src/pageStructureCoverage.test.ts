@@ -42,4 +42,12 @@ describe('Estructura de las pantallas', () => {
     expect(errors.length).toBeGreaterThan(18);
     expect(errors.filter(({ attributes }) => !attributes.includes('role="alert"')).map(({ file }) => file)).toEqual([]);
   });
+
+  it('las listas sin viñetas conservan role="list" para Safari y VoiceOver', () => {
+    const lists = sources.flatMap(({ file, code }) =>
+      [...code.matchAll(/<([uo]l)\b([^>]*)>/g)].map((match) => ({ file, attrs: match[2] }))
+    );
+    expect(lists.length).toBeGreaterThanOrEqual(11);
+    expect(lists.filter(({ attrs }) => !attrs.includes('role="list"')).map(({ file }) => file)).toEqual([]);
+  });
 });

@@ -260,7 +260,7 @@ export default function MemberDashboard() {
                   No tienes membresías registradas.
                 </p>
               ) : (
-                <ul className="divide-y divide-slate-800">
+                <ul role="list" className="divide-y divide-slate-800">
                   {paymentsData.memberships.map((m) => {
                     const debt = debtByMembership.get(m.id) ?? null;
                     // Al cancelar se cobran los periodos que ya terminaron y la deuda deja de crecer
@@ -352,7 +352,7 @@ export default function MemberDashboard() {
                   No tienes pagos registrados.
                 </p>
               ) : (
-                <ul className="divide-y divide-slate-800">
+                <ul role="list" className="divide-y divide-slate-800">
                   {paymentsData.payments.map((p) => (
                     <li key={p.id} className="p-5 hover:bg-slate-800/40 transition-colors">
                       <div className="flex justify-between items-start mb-1">
@@ -426,7 +426,7 @@ export default function MemberDashboard() {
                 No tienes convocatorias pendientes por responder.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-800">
+              <ul role="list" className="divide-y divide-slate-800">
                 {pendingInvitations.map((c) => (
                   <li
                     key={c.inscripcionId}
@@ -477,7 +477,7 @@ export default function MemberDashboard() {
                 </p>
               ) : (
                 <ScrollRegion labelledBy="member-competitions-title" className="flex-1 max-h-80">
-                  <ul className="divide-y divide-slate-800">
+                  <ul role="list" className="divide-y divide-slate-800">
                     {myCompetitions.map((c: any, i: number) => (
                       <li key={i} className="p-4 hover:bg-slate-800/40">
                         <div className="flex justify-between items-start mb-1.5">
@@ -510,7 +510,7 @@ export default function MemberDashboard() {
                 </p>
               ) : (
                 <ScrollRegion labelledBy="member-upcoming-trainings-title" className="flex-1 max-h-80">
-                  <ul className="divide-y divide-slate-800">
+                  <ul role="list" className="divide-y divide-slate-800">
                     {activitiesData.upcomingTrainings?.slice(0, 5).map((t: any, i: number) => (
                       <li key={i} className="p-4 hover:bg-slate-800/40">
                         <h3 className="font-bold text-slate-100 text-sm mb-1">{t.titulo}</h3>
@@ -541,7 +541,7 @@ export default function MemberDashboard() {
                 No tienes registros de asistencia todavía.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-800">
+              <ul role="list" className="divide-y divide-slate-800">
                 {activitiesData.attendances?.map((a: any, i: number) => {
                   const badge = getAttendanceBadge(a.estado);
                   return (

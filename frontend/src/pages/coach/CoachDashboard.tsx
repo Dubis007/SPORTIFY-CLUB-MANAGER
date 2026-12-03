@@ -209,7 +209,7 @@ export default function CoachDashboard() {
                 </Link>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-800/80">
+              <ul role="list" className="divide-y divide-slate-800/80">
                 {upcomingTrainings.slice(0, 5).map((training) => (
                   <li
                     key={training.id}
@@ -278,7 +278,7 @@ export default function CoachDashboard() {
                 </Link>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-800/80">
+              <ul role="list" className="divide-y divide-slate-800/80">
                 {evaluations.slice(0, 5).map((evaluation) => (
                   <li key={evaluation.id} className="p-4 hover:bg-slate-800/40 transition-colors">
                     <div className="flex justify-between items-start gap-2 mb-1.5">
