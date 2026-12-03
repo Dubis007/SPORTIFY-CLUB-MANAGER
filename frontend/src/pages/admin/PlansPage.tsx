@@ -402,8 +402,8 @@ export default function PlansPage() {
                 </div>
               </div>
               {editingUsage > 0 && (
-                <p id="plan-form-usage-note" className="text-xs text-amber-300">
-                  Lo usan {editingUsage} membresía(s): un cambio de precio o de duración también se aplica a sus cuotas sin pagar.
+                <p id="plan-form-usage-note" className="text-xs text-slate-300">
+                  Lo usan {editingUsage} membresía(s): cambiar precio o duración solo aplicará a las nuevas membresías que se asignen con este plan; las existentes conservan sus condiciones pactadas.
                 </p>
               )}
               <div>

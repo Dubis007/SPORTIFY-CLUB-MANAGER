@@ -244,10 +244,10 @@ describe('formularios de sedes y planes', () => {
     expect(plans.deletePlan).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Desactivar plan Plan Premium' })).not.toHaveAttribute('aria-disabled');
 
-    // Al editarlo se avisa que el precio y la duración también rigen las cuotas que esas membresías deben
+    // Al editarlo se aclara que el cambio solo aplica a membresías nuevas (condiciones pactadas hacia adelante)
     fireEvent.click(screen.getByRole('button', { name: 'Editar plan Plan Premium' }));
     expect(screen.getByLabelText('Precio (COP)')).toHaveAccessibleDescription(
-      'Lo usan 4 membresía(s): un cambio de precio o de duración también se aplica a sus cuotas sin pagar.',
+      'Lo usan 4 membresía(s): cambiar precio o duración solo aplicará a las nuevas membresías que se asignen con este plan; las existentes conservan sus condiciones pactadas.',
     );
   });
 
