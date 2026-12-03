@@ -6,7 +6,10 @@ import AdminPaymentsPage from './AdminPaymentsPage';
 const viewModel = vi.hoisted(() => ({
   payments: [] as unknown[],
   summary: { pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 },
-  options: { members: [], memberships: [] },
+  options: {
+    members: [] as Array<{ id: number; nombre: string; apellido: string }>,
+    memberships: [] as unknown[],
+  },
   filters: {},
   applyFilters: () => {},
   loading: false,
