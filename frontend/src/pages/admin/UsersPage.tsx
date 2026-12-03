@@ -282,7 +282,7 @@ export default function UsersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    let success = false;
+    let success: boolean;
     const parsedSedeId = formData.sedeId ? Number(formData.sedeId) : null;
     const parsedBirthDate = formData.fechaNacimiento || null;
     const isAthlete = formData.rolNombre === UserRole.MIEMBRO;
