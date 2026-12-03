@@ -47,6 +47,9 @@ describe('RegistrationsPage — convocatoria de deportistas a torneos', () => {
     render(<RegistrationsPage />);
     await screen.findByText('Mario Miembro');
     fireEvent.click(screen.getByRole('button', { name: /Convocar Deportista/ }));
+    const dialogo = screen.getByRole('dialog', { name: 'Convocar Deportista' });
+    expect(dialogo.tagName).toBe('DIALOG');
+    expect(screen.getByRole('combobox', { name: 'Deportista' })).toHaveAttribute('autofocus');
 
     const [memberSelect, competitionSelect] = screen.getAllByRole('combobox');
     fireEvent.change(memberSelect, { target: { value: '5' } });
@@ -64,6 +67,9 @@ describe('RegistrationsPage — convocatoria de deportistas a torneos', () => {
     await screen.findByText('Mario Miembro');
 
     fireEvent.click(screen.getByRole('button', { name: /Convocar Deportista/ }));
+    const dialogo = screen.getByRole('dialog', { name: 'Convocar Deportista' });
+    expect(dialogo.tagName).toBe('DIALOG');
+    expect(screen.getByRole('combobox', { name: 'Deportista' })).toHaveAttribute('autofocus');
 
     expect(screen.getByText(/hasta que el\s+deportista la acepte o la rechace/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Estado')).not.toBeInTheDocument();

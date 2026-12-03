@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
@@ -21,6 +21,7 @@ import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
 import { clubDateLimits } from '../../utils/clubDates';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const STATUS_LABELS: Record<string, string> = {
   ACTIVA: 'Activa',
@@ -102,6 +103,8 @@ interface MembershipsPageProps {
 export default function MembershipsPage({ embedded = false }: MembershipsPageProps = {}) {
   const Heading = embedded ? 'h2' : 'h1';
   const captionId = useId();
+  const modalTitleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const { user: sessionUser } = useAuth();
   const isAdmin = !sessionUser || sessionUser.rol === UserRole.ADMIN;
 
@@ -122,6 +125,16 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
   const [savingStatusId, setSavingStatusId] = useState<number | null>(null);
   const [statusErrors, setStatusErrors] = useState<Record<number, string | null>>({});
   const { requestConfirm, confirmDialogProps } = useConfirmDialog();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isModalOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isModalOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isModalOpen]);
 
   const [formData, setFormData] = useState({
     usuarioId: 0,
@@ -453,18 +466,29 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
         </div>
       )}
 
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={modalTitleId}
+        onClose={() => {
+          if (isModalOpen && !dialogRef.current?.open) {
+            setIsModalOpen(false);
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {isModalOpen && (
+          <>
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-              <h2 className="text-lg font-bold text-slate-100">Asignar Nueva Membresía</h2>
+              <h1 id={modalTitleId} className="text-lg font-bold text-slate-100">
+                Asignar Nueva Membresía
+              </h1>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
                 className="text-slate-400 hover:text-slate-200 p-1"
                 aria-label="Cerrar"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -473,6 +497,7 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
                   Deportista
                 </label>
                 <select
+                  ref={markAutofocus}
                   id="membership-form-usuario"
                   required
                   value={formData.usuarioId}
@@ -556,9 +581,9 @@ export default function MembershipsPage({ embedded = false }: MembershipsPagePro
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
       <ConfirmDialogModal {...confirmDialogProps} />
     </div>

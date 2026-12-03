@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
@@ -15,9 +15,12 @@ import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
 import FormError from '../../components/common/FormError';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 export default function RegistrationsPage() {
   const captionId = useId();
+  const modalTitleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const {
     registrations,
     options,
@@ -37,6 +40,16 @@ export default function RegistrationsPage() {
     competenciaId: '',
     estado: 'PENDIENTE',
   });
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (showModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!showModal && dialog.open) {
+      dialog.close();
+    }
+  }, [showModal]);
 
   const handleAddNew = () => {
     clearFormError();
@@ -225,20 +238,29 @@ export default function RegistrationsPage() {
         </div>
       )}
 
-      {showModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={modalTitleId}
+        onClose={() => {
+          if (showModal && !dialogRef.current?.open) {
+            setShowModal(false);
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {showModal && (
+          <>
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-              <h2 className="text-lg font-bold text-slate-100">
+              <h1 id={modalTitleId} className="text-lg font-bold text-slate-100">
                 {editingRegistration ? 'Actualizar Inscripción' : 'Convocar Deportista'}
-              </h2>
+              </h1>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
                 className="text-slate-400 hover:text-slate-200 p-1"
                 aria-label="Cerrar"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -250,6 +272,7 @@ export default function RegistrationsPage() {
                   Deportista
                 </label>
                 <select
+                  ref={editingRegistration ? undefined : markAutofocus}
                   id="registration-deportista"
                   required
                   disabled={!!editingRegistration}
@@ -299,6 +322,7 @@ export default function RegistrationsPage() {
                     Estado
                   </label>
                   <select
+                    ref={markAutofocus}
                     id="registration-status"
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                     value={formData.estado}
@@ -335,9 +359,9 @@ export default function RegistrationsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
       <ConfirmDialogModal {...confirmDialogProps} />
     </div>

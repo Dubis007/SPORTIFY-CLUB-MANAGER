@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import TableRegion from '../../components/common/TableRegion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,12 +22,15 @@ import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
 import FormError from '../../components/common/FormError';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 type CompetitionFormValues = z.input<typeof competitionSchema>;
 type CompetitionFormInputs = z.output<typeof competitionSchema>;
 
 export default function CompetitionsPage() {
   const captionId = useId();
+  const modalTitleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const {
     competitions,
     loading,
@@ -49,6 +52,23 @@ export default function CompetitionsPage() {
   } = useForm<CompetitionFormValues, unknown, CompetitionFormInputs>({
     resolver: zodResolver(competitionSchema),
   });
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (showModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!showModal && dialog.open) {
+      dialog.close();
+    }
+  }, [showModal]);
+
+  const closeModal = () => {
+    setShowModal(false);
+    reset();
+  };
+
+  const { ref: nombreRegisterRef, ...nombreField } = register('nombre');
 
   const fieldA11y = (name: keyof CompetitionFormValues) => ({
     'aria-invalid': errors[name] ? ('true' as const) : ('false' as const),
@@ -276,24 +296,30 @@ export default function CompetitionsPage() {
         </div>
       )}
 
-      {/* Modal Conciso */}
-      {showModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      {/* Diálogo nativo para crear/editar competencia */}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={modalTitleId}
+        onClose={() => {
+          if (showModal && !dialogRef.current?.open) {
+            closeModal();
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {showModal && (
+          <>
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-              <h2 className="text-lg font-bold text-slate-100">
+              <h1 id={modalTitleId} className="text-lg font-bold text-slate-100">
                 {editingComp ? 'Editar Competencia' : 'Nueva Competencia'}
-              </h2>
+              </h1>
               <button
                 type="button"
-                onClick={() => {
-                  setShowModal(false);
-                  reset();
-                }}
+                onClick={closeModal}
                 className="text-slate-400 hover:text-slate-200 p-1"
                 aria-label="Cerrar"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
@@ -311,7 +337,11 @@ export default function CompetitionsPage() {
                   className={`w-full bg-slate-950 border ${
                     errors.nombre ? 'border-rose-500' : 'border-slate-800'
                   } rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500`}
-                  {...register('nombre')}
+                  {...nombreField}
+                  ref={(el) => {
+                    nombreRegisterRef(el);
+                    markAutofocus(el);
+                  }}
                 />
                 <FieldError id="competition-nombre-error" message={errors.nombre?.message} />
               </div>
@@ -412,10 +442,7 @@ export default function CompetitionsPage() {
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowModal(false);
-                    reset();
-                  }}
+                  onClick={closeModal}
                   className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
                 >
                   Cancelar
@@ -429,9 +456,9 @@ export default function CompetitionsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
       <ConfirmDialogModal {...confirmDialogProps} />
     </div>

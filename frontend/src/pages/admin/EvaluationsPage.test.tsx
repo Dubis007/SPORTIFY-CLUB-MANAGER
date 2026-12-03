@@ -76,6 +76,9 @@ describe('EvaluationsPage — Regla Excluyente 1 de 2 (Catálogo 10 Observacione
     expect(await screen.findByText('Catálogo #3')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Nueva Observación/i }));
+    const dialogo = screen.getByRole('dialog', { name: 'Nueva Observación Post-Competencia' });
+    expect(dialogo.tagName).toBe('DIALOG');
+    expect(screen.getByLabelText(/Participación \/ Deportista/i)).toHaveAttribute('autofocus');
 
     // La regla 1 de 2 es un grupo de radios nativos: se anuncia cuál está marcada
     const regla = screen.getByRole('group', { name: /Regla Excluyente 1 de 2/i });

@@ -148,7 +148,10 @@ describe('MembershipsPage: estado de la membresía', () => {
     await renderWith(membership());
 
     fireEvent.click(screen.getByRole('button', { name: 'Asignar Membresía' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Asignar Nueva Membresía' });
+    expect(dialogo.tagName).toBe('DIALOG');
     await screen.findByRole('option', { name: /Mario Gómez \(miembro@sportify\.com\)/ });
+    expect(screen.getByLabelText('Deportista')).toHaveAttribute('autofocus');
     fireEvent.change(screen.getByLabelText('Deportista'), { target: { value: '4' } });
     fireEvent.change(screen.getByLabelText('Plan de Membresía'), { target: { value: '2' } });
     const inicio = screen.getByLabelText('Fecha de Inicio');
@@ -172,7 +175,10 @@ describe('MembershipsPage: estado de la membresía', () => {
     await renderWith(membership());
 
     fireEvent.click(screen.getByRole('button', { name: 'Asignar Membresía' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Asignar Nueva Membresía' });
+    expect(dialogo.tagName).toBe('DIALOG');
     await screen.findByRole('option', { name: /Mario Gómez \(miembro@sportify\.com\)/ });
+    expect(screen.getByLabelText('Deportista')).toHaveAttribute('autofocus');
     fireEvent.change(screen.getByLabelText('Deportista'), { target: { value: '4' } });
     fireEvent.change(screen.getByLabelText('Plan de Membresía'), { target: { value: '2' } });
     fireEvent.submit(screen.getByLabelText('Deportista').closest('form')!);

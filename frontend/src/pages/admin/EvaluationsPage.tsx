@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import TableRegion from '../../components/common/TableRegion';
 import toast from 'react-hot-toast';
 import {
@@ -19,9 +19,12 @@ import ConfirmDialogModal, {
   useConfirmDialog,
 } from '../../components/common/ConfirmDialogModal';
 import FormError from '../../components/common/FormError';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 export default function EvaluationsPage() {
   const captionId = useId();
+  const modalTitleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const {
     evaluations,
     options,
@@ -43,6 +46,16 @@ export default function EvaluationsPage() {
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingEvaluation, setEditingEvaluation] = useState<Evaluation | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (showModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!showModal && dialog.open) {
+      dialog.close();
+    }
+  }, [showModal]);
 
   // Regla Excluyente 1 de 2 (XOR): PREDETERMINADA (1 de las 10 oficiales) O PROPIA (texto libre)
   const [observationMode, setObservationMode] = useState<'PREDETERMINADA' | 'PROPIA'>(
@@ -310,20 +323,29 @@ export default function EvaluationsPage() {
         </div>
       )}
 
-      {showModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={modalTitleId}
+        onClose={() => {
+          if (showModal && !dialogRef.current?.open) {
+            setShowModal(false);
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {showModal && (
+          <>
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-              <h2 className="text-lg font-bold text-slate-100">
+              <h1 id={modalTitleId} className="text-lg font-bold text-slate-100">
                 {editingEvaluation ? 'Editar Observación Post-Competencia' : 'Nueva Observación Post-Competencia'}
-              </h2>
+              </h1>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
                 className="text-slate-400 hover:text-slate-200 p-1"
                 aria-label="Cerrar"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -335,6 +357,7 @@ export default function EvaluationsPage() {
                   Participación / Deportista
                 </label>
                 <select
+                  ref={editingEvaluation ? undefined : markAutofocus}
                   id="evaluation-inscripcion-select"
                   required
                   disabled={!!editingEvaluation}
@@ -371,6 +394,7 @@ export default function EvaluationsPage() {
                     Puntaje (0 - 10)
                   </label>
                   <input
+                    ref={editingEvaluation ? markAutofocus : undefined}
                     id="evaluation-puntaje"
                     type="number"
                     step="0.1"
@@ -519,9 +543,9 @@ export default function EvaluationsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
       <ConfirmDialogModal {...confirmDialogProps} />
     </div>
