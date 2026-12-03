@@ -116,6 +116,37 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
     expect(principal).toContainElement(screen.getByText('ESTADO: ACTIVO'));
   });
 
+  it('muestra CLUB SUSPENDIDO TEMPORALMENTE en la verificación pública QR cuando el club está suspendido en cascada', async () => {
+    vi.mocked(carnetService.verifyPublicQr).mockResolvedValue({
+      nombreCompleto: 'Camila Pantera',
+      rol: 'MIEMBRO',
+      modalidad: 'CLUB',
+      categoria: 'INFANTIL',
+      clubNombre: 'Club Panteras',
+      clubSuspendido: true,
+      estadoCarnet: 'CLUB_SUSPENDIDO',
+      motivoEstado: 'Club suspendido temporalmente por licencia vencida.',
+      aptoBeneficiosComerciales: false,
+      tieneFoto: false,
+      fotoUrl: null,
+      verificadoEnColombia: '2026-12-03T16:00:00',
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/carnet/verify/tok-suspended']}>
+        <Routes>
+          <Route path="/carnet/verify/:qrToken" element={<PublicCarnetVerifyPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('CLUB SUSPENDIDO TEMPORALMENTE')).toBeInTheDocument();
+    expect(screen.getByText('Organización: Club Panteras')).toBeInTheDocument();
+    expect(
+      screen.getByText('Club suspendido temporalmente por licencia vencida.')
+    ).toBeInTheDocument();
+  });
+
   it('muestra el contador y detalle del Panel Unificado de Alertas In-App (vencimientos, mora y cumpleaños)', async () => {
     vi.mocked(alertsService.getMyAlertsPanel).mockResolvedValue({
       rolSolicitante: 'ENTRENADOR',

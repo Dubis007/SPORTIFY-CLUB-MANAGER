@@ -2,7 +2,8 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import toast from 'react-hot-toast';
 import { sanitizePayloadObject } from '../../utils/xssSanitizer';
 import { normalizeApiErrorData } from '../../utils/apiError';
-import { clearSession, getStoredToken } from '../../utils/sessionStore';
+import { clearSession, getStoredToken, readStoredSession } from '../../utils/sessionStore';
+import { readSupportClub } from '../../utils/supportClubStore';
 import {
   getStoredCsrfToken,
   isCsrfRejection,
@@ -66,6 +67,14 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
+  const currentUser = readStoredSession().user;
+  if (currentUser && String(currentUser.rol).toUpperCase() === 'SUPERADMIN') {
+    const supportClub = readSupportClub();
+    if (supportClub && !String(config.url ?? '').startsWith('/api/superadmin')) {
+      config.headers['X-Sportify-Club-Id'] = String(supportClub.id);
+    }
+  }
+
   // La API lo exige en las peticiones mutadoras (POST, PUT, PATCH, DELETE)
   if (isStateChangingMethod(config.method)) {
     const csrfToken = getStoredCsrfToken();
@@ -120,13 +129,21 @@ apiClient.interceptors.response.use(
       return apiClient.request({ ...config, csrfRetried: true });
     }
 
-    if (status === 401 && !CREDENTIAL_URLS.includes(config?.url ?? '')) {
-      // Varias peticiones pueden fallar a la vez con el token vencido: redirigir una sola vez
+    const isClubSuspended =
+      status === 403 &&
+      !CREDENTIAL_URLS.includes(config?.url ?? '') &&
+      error.response?.data?.code === 'CLUB_SUSPENDED' &&
+      String(readStoredSession().user?.rol ?? '').toUpperCase() !== 'SUPERADMIN';
+
+    if ((status === 401 || isClubSuspended) && !CREDENTIAL_URLS.includes(config?.url ?? '')) {
+      // Varias peticiones pueden fallar a la vez con el token vencido o club suspendido: redirigir una sola vez
       if (!handlingUnauthorized) {
         handlingUnauthorized = true;
         if (onUnauthorized) {
-          // Al no renovarla, la API dice por qué: cambió la contraseña, se desactivó la cuenta…
-          onUnauthorized(config?.url === RENEW_URL ? error.response.data?.message : undefined);
+          // Al no renovarla o suspender el club, la API dice por qué
+          onUnauthorized(
+            isClubSuspended || config?.url === RENEW_URL ? error.response?.data?.message : undefined
+          );
         } else {
           clearSession();
           window.location.href = '/login';

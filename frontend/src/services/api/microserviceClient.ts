@@ -1,12 +1,22 @@
 import axios from 'axios';
-import { getStoredToken } from '../../utils/sessionStore';
+import { getStoredToken, readStoredSession } from '../../utils/sessionStore';
+import { readSupportClub } from '../../utils/supportClubStore';
 
 const metaEnv = (import.meta as unknown as { env?: Record<string, string> }).env;
 const MS2_BASE_URL = (metaEnv?.VITE_MS2_REPORTS_URL || 'http://localhost:5102').replace(/\/+$/, '');
 
 const getAuthHeaders = (): Record<string, string> | undefined => {
   const token = getStoredToken();
-  return token ? { Authorization: `Bearer ${token}` } : undefined;
+  if (!token) return undefined;
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  const currentUser = readStoredSession().user;
+  if (currentUser && String(currentUser.rol).toUpperCase() === 'SUPERADMIN') {
+    const supportClub = readSupportClub();
+    if (supportClub) {
+      headers['X-Sportify-Club-Id'] = String(supportClub.id);
+    }
+  }
+  return headers;
 };
 
 export interface AnalyticalAggregateResponse {
@@ -76,7 +86,7 @@ export const microserviceClient = {
   async getAnalyticalAggregation(params?: {
     periodPreset?: 'CURRENT_MONTH' | 'LAST_QUARTER' | 'YEAR_TO_DATE' | 'ALL_TIME';
     paymentStatus?: 'ALL' | 'APROBADO' | 'PENDIENTE' | 'RECHAZADO';
-    requestedByRole?: 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO';
+    requestedByRole?: 'SUPERADMIN' | 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO';
     rawPayments?: Array<{
       id: number;
       membresiaId: number;
@@ -119,7 +129,7 @@ export const microserviceClient = {
    * MS2 (:5102) - Obtiene KPIs ejecutivos reales usando la sesión JWT vigente.
    */
   async getExecutiveKpis(
-    role: 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO' = 'ADMIN'
+    role: 'SUPERADMIN' | 'ADMIN' | 'CONTADOR' | 'ENTRENADOR' | 'MIEMBRO' = 'ADMIN'
   ): Promise<ExecutiveKpiResponse | null> {
     try {
       const response = await axios.get<ExecutiveKpiResponse>(`${MS2_BASE_URL}/reports/kpis`, {

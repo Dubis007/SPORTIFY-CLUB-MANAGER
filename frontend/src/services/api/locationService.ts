@@ -2,6 +2,8 @@
 
 export interface LocationDto {
   id: number;
+  clubId?: number;
+  codigoOficial?: string | null;
   nombre: string;
   direccion: string;
   ciudad: string;

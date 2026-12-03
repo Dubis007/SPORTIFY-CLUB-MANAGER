@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '../models';
+import { clearSupportClub, setSupportClub } from '../utils/supportClubStore';
 import { ProtectedRoute } from './ProtectedRoute';
-import { AdminRouteGuard, RoleRoute } from './RoleRoute';
+import { AdminRouteGuard, RoleRoute, SuperAdminRouteGuard } from './RoleRoute';
 
 const mockUseAuth = vi.fn();
 
@@ -12,6 +13,10 @@ vi.mock('../context/AuthContext', () => ({
 }));
 
 describe('Control de Acceso y Route Guards (ProtectedRoute, RoleRoute y AdminRouteGuard)', () => {
+  beforeEach(() => {
+    clearSupportClub();
+  });
+
   it('bloquea a un usuario normal (MIEMBRO) cuando intenta entrar a /admin/dashboard y lo redirige a /member/dashboard', () => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
@@ -94,5 +99,55 @@ describe('Control de Acceso y Route Guards (ProtectedRoute, RoleRoute y AdminRou
     );
 
     expect(screen.getByText('Panel Secreto Admin')).toBeInTheDocument();
+  });
+
+  it('redirige a SUPERADMIN hacia /superadmin si abre /admin/dashboard sin haber elegido un club de soporte, y le permite operar al elegirlo', () => {
+    mockUseAuth.mockReturnValue({
+      isAuthenticated: true,
+      token: 'jwt-superadmin-token',
+      user: {
+        id: 100,
+        nombre: 'Super',
+        apellido: 'Admin',
+        correo: 'superadmin@sportify.com',
+        rol: UserRole.SUPERADMIN,
+      },
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/admin/dashboard']}>
+        <Routes>
+          <Route element={<ProtectedRoute />}>
+            <Route element={<SuperAdminRouteGuard />}>
+              <Route path="/superadmin" element={<div>Consola Global SuperAdmin</div>} />
+            </Route>
+            <Route element={<AdminRouteGuard />}>
+              <Route path="/admin/dashboard" element={<div>Panel Operativo Club</div>} />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Consola Global SuperAdmin')).toBeInTheDocument();
+    unmount();
+
+    setSupportClub({ id: 2, nombre: 'Club Hormigueros', codigo: 'hormigueros' });
+    render(
+      <MemoryRouter initialEntries={['/admin/dashboard']}>
+        <Routes>
+          <Route element={<ProtectedRoute />}>
+            <Route element={<SuperAdminRouteGuard />}>
+              <Route path="/superadmin" element={<div>Consola Global SuperAdmin</div>} />
+            </Route>
+            <Route element={<AdminRouteGuard />}>
+              <Route path="/admin/dashboard" element={<div>Panel Operativo Club</div>} />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Panel Operativo Club')).toBeInTheDocument();
   });
 });

@@ -3,6 +3,10 @@ import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, setUnauthorizedHandler } from './apiClient';
 import { getStoredCsrfToken, setStoredCsrfToken } from '../../utils/csrfTokenManager';
+import { UserRole } from '../../models';
+import { saveSession } from '../../utils/sessionStore';
+import { clearSupportClub, setSupportClub } from '../../utils/supportClubStore';
+import { testToken } from '../../test/sessionTokens';
 
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn() } }));
 
@@ -163,5 +167,66 @@ describe('apiClient — token anti-CSRF obligatorio', () => {
       response: { data: { message: 'Credenciales inválidas' } },
     });
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('envía X-Sportify-Club-Id solo cuando SUPERADMIN opera en un club y no hacia /api/superadmin', async () => {
+    const clubHeaders: Array<string | undefined> = [];
+    server = (config) => {
+      clubHeaders.push(config.headers['X-Sportify-Club-Id'] as string | undefined);
+      return { status: 200, data: [] };
+    };
+
+    saveSession(testToken(), {
+      id: 99,
+      nombre: 'Super',
+      apellido: 'Admin',
+      correo: 'superadmin@sportify.com',
+      rol: UserRole.SUPERADMIN,
+      activo: true,
+    });
+    setSupportClub({ id: 2, nombre: 'Club Hormigueros', codigo: 'hormigueros' });
+
+    await apiClient.get('/api/users');
+    await apiClient.get('/api/superadmin/overview');
+
+    saveSession(testToken(), {
+      id: 1,
+      nombre: 'Admin',
+      apellido: 'Local',
+      correo: 'admin@sportify.com',
+      rol: UserRole.ADMIN,
+      activo: true,
+    });
+    await apiClient.get('/api/users');
+    clearSupportClub();
+
+    expect(clubHeaders).toEqual(['2', undefined, undefined]);
+  });
+
+  it('cierra la sesión pasando el motivo en español cuando la API responde 403 CLUB_SUSPENDED a un rol de club', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    saveSession(testToken(), {
+      id: 4,
+      nombre: 'Andrea',
+      apellido: 'Admin',
+      correo: 'admin.panteras@sportify.test',
+      rol: UserRole.ADMIN,
+      activo: true,
+    });
+    server = () => ({
+      status: 403,
+      data: {
+        code: 'CLUB_SUSPENDED',
+        detail: 'El servicio del club Club Panteras se encuentra suspendido temporalmente.',
+      },
+    });
+
+    await expect(apiClient.get('/api/dashboard/metrics')).rejects.toMatchObject({
+      response: { status: 403 },
+    });
+    expect(onUnauthorized).toHaveBeenCalledWith(
+      'El servicio del club Club Panteras se encuentra suspendido temporalmente.'
+    );
   });
 });

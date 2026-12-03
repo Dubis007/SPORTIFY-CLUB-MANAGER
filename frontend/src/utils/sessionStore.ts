@@ -1,5 +1,6 @@
 import type { LoginResponse, User } from '../models';
 import { clearStoredCsrfToken, isJwtTokenValid, setStoredCsrfToken } from './csrfTokenManager';
+import { clearSupportClub } from './supportClubStore';
 
 /**
  * Sesión guardada en el navegador. La comparten todas las pestañas: cuando una la renueva, la cierra o entra otra persona,
@@ -68,6 +69,7 @@ function removeSession(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   clearStoredCsrfToken();
+  clearSupportClub();
 }
 
 /** Avisa cuando la sesión guardada cambia, en esta pestaña o en otra. Devuelve cómo dejar de escuchar. */

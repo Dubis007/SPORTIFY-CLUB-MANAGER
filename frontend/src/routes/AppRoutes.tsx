@@ -1,10 +1,12 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from '../pages/auth/LoginPage';
 import { ProtectedRoute } from './ProtectedRoute';
-import { AdminRouteGuard, RoleRoute } from './RoleRoute';
+import { AdminRouteGuard, RoleRoute, SuperAdminRouteGuard } from './RoleRoute';
 import { useAuth } from '../context/AuthContext';
 import { UserRole, ROLE_HOME_ROUTES } from '../models';
 import AdminLayout from '../layouts/AdminLayout';
+import SuperAdminLayout from '../layouts/SuperAdminLayout';
+import SuperAdminPage from '../pages/superadmin/SuperAdminPage';
 import CompetitionsPage from '../pages/admin/CompetitionsPage';
 import TrainingsPage from '../pages/admin/TrainingsPage';
 import RegistrationsPage from '../pages/admin/RegistrationsPage';
@@ -49,7 +51,15 @@ export default function AppRoutes() {
       <Route path="/" element={<Navigate to={getHomeRedirect()} replace />} />
 
       <Route element={<ProtectedRoute />}>
-        {/* Rutas Admin protegidas con AdminRouteGuard */}
+        {/* Consola SaaS Global de SuperAdmin */}
+        <Route element={<SuperAdminRouteGuard />}>
+          <Route element={<SuperAdminLayout />}>
+            <Route path="/superadmin" element={<SuperAdminPage />} />
+            <Route path="/superadmin/audit-logs" element={<AuditLogsPage />} />
+          </Route>
+        </Route>
+
+        {/* Rutas Admin protegidas con AdminRouteGuard (también accesibles por SUPERADMIN en Modo Soporte) */}
         <Route element={<AdminRouteGuard />}>
           <Route element={<AdminLayout />}>
             <Route path="/admin/dashboard" element={<DashboardPage />} />

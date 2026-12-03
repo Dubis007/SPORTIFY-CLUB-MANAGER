@@ -6,11 +6,14 @@ import {
   Menu,
   X,
   CheckCircle2,
+  ShieldAlert,
+  ArrowLeft,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AlertsPopoverButton from '../components/alerts/AlertsPopoverButton';
 import ThemePopoverButton from '../components/theme/ThemePopoverButton';
+import { clearSupportClub, readSupportClub, subscribeToSupportClub } from '../utils/supportClubStore';
 // Se importa como recurso del código: si el archivo falta, la compilación falla en lugar de mostrar un logo roto
 import sportifyLogo from '../assets/sportify-logo.svg';
 
@@ -27,6 +30,7 @@ interface EnterpriseErpLayoutProps {
   roleSubtitle: string;
   roleAccentLabel: string;
   navItems: ErpNavItem[];
+  hideClubAlerts?: boolean;
 }
 
 /** Desde md (768 px) el menú es la barra lateral fija; con menos ancho es un panel que se abre encima de la página. */
@@ -40,10 +44,21 @@ export default function EnterpriseErpLayout({
   roleSubtitle,
   roleAccentLabel,
   navItems,
+  hideClubAlerts = false,
 }: EnterpriseErpLayoutProps) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const [supportClub, setSupportClubState] = useState(readSupportClub);
+  useEffect(() => subscribeToSupportClub(() => setSupportClubState(readSupportClub())), []);
+  const isSuperAdmin = String(user?.rol ?? '').toUpperCase() === 'SUPERADMIN';
+  const isOperatingInSupportMode = isSuperAdmin && supportClub !== null && !location.pathname.startsWith('/superadmin');
+
+  const handleExitSupportMode = () => {
+    clearSupportClub();
+    navigate('/superadmin');
+  };
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Sin matchMedia (pruebas en jsdom) se queda la barra lateral de escritorio
@@ -179,9 +194,15 @@ export default function EnterpriseErpLayout({
               </div>
               <div className="min-w-0">
                 <span className="font-bold text-sm tracking-wider text-slate-100 block truncate">
-                  SPORTIFY CLUB
+                  {isOperatingInSupportMode && supportClub
+                    ? supportClub.nombre.toUpperCase()
+                    : user?.clubNombre
+                      ? user.clubNombre.toUpperCase()
+                      : 'SPORTIFY CLUB'}
                 </span>
-                <p className="text-[11px] text-slate-300 font-medium truncate">{roleTitle}</p>
+                <p className="text-[11px] text-slate-300 font-medium truncate">
+                  {isOperatingInSupportMode ? 'Soporte SuperAdmin' : roleTitle}
+                </p>
               </div>
             </div>
             <button
@@ -289,7 +310,7 @@ export default function EnterpriseErpLayout({
             <div className="flex items-center gap-2 pl-2">
               <ThemePopoverButton />
 
-              <AlertsPopoverButton />
+              {!hideClubAlerts && <AlertsPopoverButton />}
 
               <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-200">
                 <UserIcon size={15} aria-hidden="true" />
@@ -313,6 +334,30 @@ export default function EnterpriseErpLayout({
             </div>
           </div>
         </header>
+
+        {isOperatingInSupportMode && supportClub && (
+          <div
+            role="status"
+            data-testid="superadmin-support-banner"
+            className="bg-amber-500/15 border-b border-amber-500/40 px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+              <ShieldAlert size={16} className="text-amber-400 shrink-0" aria-hidden="true" />
+              <span>
+                Modo Soporte Operativo SuperAdmin · Operando en el club:{' '}
+                <strong className="font-bold text-slate-100">{supportClub.nombre}</strong> ({supportClub.codigo})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleExitSupportMode}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors"
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              Volver a Consola SuperAdmin
+            </button>
+          </div>
+        )}
 
         {/* Área de Contenido Principal */}
         <main

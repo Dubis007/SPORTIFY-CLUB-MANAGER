@@ -21,6 +21,8 @@ export type TipoPago = 'MENSUALIDAD_TOTAL' | 'ABONO_PARCIAL' | 'COMPETENCIA' | '
 
 export interface User {
   id: number;
+  clubId?: number | null;
+  clubNombre?: string | null;
   nombre: string;
   apellido: string;
   correo: string;
@@ -389,12 +391,15 @@ export interface MedicalRecordDto extends SaveMedicalRecordDto {
 
 export interface VirtualCarnet {
   usuarioId: number;
+  clubId?: number | null;
+  clubNombre?: string | null;
   nombreCompleto: string;
   rol: string;
   modalidad: string;
   categoria?: string | null;
-  estadoCarnet: 'ACTIVO' | 'INACTIVO' | string;
+  estadoCarnet: 'ACTIVO' | 'INACTIVO' | 'CLUB_SUSPENDIDO' | string;
   motivoEstado: string;
+  clubSuspendido?: boolean;
   autorizadoEntrenarEnMora: boolean;
   tieneFoto: boolean;
   fotoUrl?: string | null;
@@ -404,11 +409,14 @@ export interface VirtualCarnet {
 }
 
 export interface PublicCarnetVerification {
+  clubNombre?: string | null;
   nombreCompleto: string;
   rol: string;
   modalidad: string;
   categoria?: string | null;
-  estadoCarnet: 'ACTIVO' | 'INACTIVO' | string;
+  estadoCarnet: 'ACTIVO' | 'INACTIVO' | 'CLUB_SUSPENDIDO' | string;
+  motivoEstado?: string;
+  clubSuspendido?: boolean;
   aptoBeneficiosComerciales: boolean;
   tieneFoto: boolean;
   fotoUrl?: string | null;
@@ -417,6 +425,7 @@ export interface PublicCarnetVerification {
 
 export interface AuditLogItem {
   id: number;
+  clubId?: number | null;
   usuarioId?: number | null;
   usuarioNombre: string;
   usuarioCorreo: string;
@@ -433,6 +442,7 @@ export interface AuditLogItem {
 }
 
 export interface AuditLogFilter {
+  clubId?: number;
   rol?: string;
   usuarioId?: number;
   accion?: string;
@@ -576,4 +586,154 @@ export interface DashboardStats {
   nuevosUsuariosPorMes: UsuariosMensual[];
   alertasAccionables?: DashboardAlerts;
   generadoEn: string;
+}
+
+export interface ClubAdminAccount {
+  id: number;
+  clubId: number;
+  nombreCompleto: string;
+  correo: string;
+  activo: boolean;
+  creadoEn: string;
+}
+
+export interface ClubLicenseSummary {
+  id: number;
+  nombre: string;
+  codigo: string;
+  nit?: string | null;
+  correoContacto?: string | null;
+  telefonoContacto?: string | null;
+  ciudad: string;
+  planLicencia: 'MENSUAL' | 'SEMESTRAL' | 'ANUAL' | string;
+  valorLicenciaCOP: number;
+  estadoLicencia: 'ACTIVO' | 'SUSPENDIDO_PAGO' | 'INACTIVO' | string;
+  estadoComercial: 'ACTIVO' | 'POR_VENCER' | 'EN_PERIODO_GRACIA' | 'MORA_VENCIDA' | 'SUSPENDIDO_PAGO' | 'INACTIVO' | string;
+  activo: boolean;
+  estaOperativo: boolean;
+  fechaInicioLicencia: string;
+  fechaVencimientoLicencia: string;
+  diasGracia: number;
+  motivoSuspension?: string | null;
+  creadoEn: string;
+  adminsActivos: number;
+  totalUsuarios: number;
+  deportistasActivos: number;
+  sedesCount: number;
+  ingresosDeportivosAprobadosCOP: number;
+  totalPagadoLicenciasCOP: number;
+  admins: ClubAdminAccount[];
+}
+
+export interface SuperAdminPlatformOverview {
+  totalClubes: number;
+  clubesActivos: number;
+  clubesPorVencer: number;
+  clubesEnGracia: number;
+  clubesSuspendidos: number;
+  totalUsuariosPlataforma: number;
+  totalDeportistasPlataforma: number;
+  recaudoLicenciasMesActualCOP: number;
+  recaudoLicenciasHistoricoCOP: number;
+  generadoEnColombia: string;
+  clubes: ClubLicenseSummary[];
+}
+
+export interface CreateClubInput {
+  nombre: string;
+  codigo?: string;
+  nit?: string;
+  correoContacto?: string;
+  telefonoContacto?: string;
+  ciudad: string;
+  planLicencia: 'MENSUAL' | 'SEMESTRAL' | 'ANUAL';
+  valorLicenciaCOP: number;
+  fechaVencimientoLicencia?: string;
+  diasGracia: number;
+  adminNombre: string;
+  adminApellido: string;
+  adminCorreo: string;
+  adminContrasena: string;
+  adminTipoDocumento?: string;
+  adminNumeroDocumento?: string;
+  planEscuelaPrecioCOP: number;
+  planClubPrecioCOP: number;
+}
+
+export interface UpdateClubLicenseInput {
+  nombre: string;
+  nit?: string;
+  correoContacto?: string;
+  telefonoContacto?: string;
+  ciudad: string;
+  planLicencia: 'MENSUAL' | 'SEMESTRAL' | 'ANUAL';
+  valorLicenciaCOP: number;
+  fechaVencimientoLicencia: string;
+  diasGracia: number;
+}
+
+export interface SetClubCascadeStatusInput {
+  activo: boolean;
+  estadoLicencia?: 'ACTIVO' | 'SUSPENDIDO_PAGO' | 'INACTIVO';
+  motivo?: string;
+}
+
+export interface ClubCascadeStatusResult {
+  clubId: number;
+  clubNombre: string;
+  activo: boolean;
+  estadoLicencia: string;
+  motivoSuspension?: string | null;
+  usuariosAfectadosEnCascada: number;
+  adminsEnClub: number;
+  mensaje: string;
+}
+
+export interface CreateClubAdminInput {
+  nombre: string;
+  apellido: string;
+  correo: string;
+  contrasena: string;
+  tipoDocumento?: string;
+  numeroDocumento?: string;
+}
+
+export interface SetClubAdminStatusInput {
+  activo: boolean;
+  suspenderTodoElClubEnCascada: boolean;
+  motivo?: string;
+}
+
+export interface LicensePayment {
+  id: number;
+  clubId: number;
+  clubNombre: string;
+  montoCOP: number;
+  planLicencia: string;
+  periodoCubierto: string;
+  metodoPago: string;
+  referencia?: string | null;
+  fechaPago: string;
+  fechaVencimientoAnterior?: string | null;
+  nuevaFechaVencimiento: string;
+  observaciones?: string | null;
+  registradoPorId?: number | null;
+  registradoPorNombre: string;
+}
+
+export interface RegisterLicensePaymentInput {
+  montoCOP: number;
+  planLicencia: 'MENSUAL' | 'SEMESTRAL' | 'ANUAL';
+  periodoCubierto: string;
+  metodoPago: string;
+  referencia?: string;
+  nuevaFechaVencimiento?: string;
+  reactivarClubAutomaticamente: boolean;
+  observaciones?: string;
+}
+
+export interface SupportClubSession {
+  id: number;
+  nombre: string;
+  codigo: string;
 }

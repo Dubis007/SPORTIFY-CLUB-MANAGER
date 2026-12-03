@@ -12,6 +12,8 @@ import {
 import { AlertsPanelResponse } from '../../models';
 import { alertsService } from '../../services/api/alertsService';
 import { formatColombiaDateTime } from '../../utils/colombiaTime';
+import { readStoredSession } from '../../utils/sessionStore';
+import { readSupportClub } from '../../utils/supportClubStore';
 
 const ALERTS_PANEL_ID = 'inapp-alerts-panel';
 const ALERTS_TITLE_ID = 'inapp-alerts-title';
@@ -54,6 +56,14 @@ export default function AlertsPopoverButton() {
   useEffect(() => {
     let active = true;
     if (typeof alertsService.getMyAlertsPanel !== 'function') return;
+    try {
+      const currentUser = readStoredSession().user;
+      if (currentUser && String(currentUser.rol).toUpperCase() === 'SUPERADMIN' && !readSupportClub()) {
+        return;
+      }
+    } catch {
+      // Si el navegador bloquea el acceso a Web Storage, se continúa con la consulta normal
+    }
 
     alertsService
       .getMyAlertsPanel()

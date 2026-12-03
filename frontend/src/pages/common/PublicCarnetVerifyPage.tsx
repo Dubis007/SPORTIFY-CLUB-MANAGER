@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   CheckCircle2,
   XCircle,
+  AlertTriangle,
   ShieldCheck,
   User as UserIcon,
   Clock,
@@ -47,7 +48,9 @@ export default function PublicCarnetVerifyPage() {
     };
   }, [qrToken]);
 
-  const isActive = verification?.estadoCarnet === 'ACTIVO';
+  const isClubSuspended =
+    verification?.estadoCarnet === 'CLUB_SUSPENDIDO' || Boolean(verification?.clubSuspendido);
+  const isActive = verification?.estadoCarnet === 'ACTIVO' && !isClubSuspended;
   const photoUrl =
     qrToken && verification?.tieneFoto
       ? carnetService.resolvePhotoUrl(qrToken, true)
@@ -99,7 +102,12 @@ export default function PublicCarnetVerifyPage() {
 
             <div>
               <h2 className="text-xl font-bold text-slate-100">{verification.nombreCompleto}</h2>
-              <div className="flex items-center justify-center gap-2 mt-1.5">
+              {verification.clubNombre && (
+                <p className="text-xs font-semibold text-slate-300 mt-0.5">
+                  Organización: {verification.clubNombre}
+                </p>
+              )}
+              <div className="flex items-center justify-center gap-2 mt-1.5 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-lg bg-blue-500/15 text-blue-300 border border-blue-500/30 text-xs font-bold">
                   {verification.rol}
                 </span>
@@ -115,20 +123,36 @@ export default function PublicCarnetVerifyPage() {
             </div>
 
             <div
+              data-testid="public-carnet-status-card"
               className={`p-4 rounded-2xl border ${
-                isActive
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
-                  : 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+                isClubSuspended
+                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                  : isActive
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                    : 'bg-rose-500/15 border-rose-500/40 text-rose-200'
               }`}
             >
               <div className="flex items-center justify-center gap-2 text-lg font-extrabold">
-                {isActive ? <CheckCircle2 size={22} /> : <XCircle size={22} />}
-                <span>ESTADO: {verification.estadoCarnet}</span>
+                {isClubSuspended ? (
+                  <AlertTriangle size={22} aria-hidden="true" />
+                ) : isActive ? (
+                  <CheckCircle2 size={22} aria-hidden="true" />
+                ) : (
+                  <XCircle size={22} aria-hidden="true" />
+                )}
+                <span>
+                  {isClubSuspended
+                    ? 'CLUB SUSPENDIDO TEMPORALMENTE'
+                    : `ESTADO: ${verification.estadoCarnet}`}
+                </span>
               </div>
               <p className="text-xs mt-1">
-                {verification.aptoBeneficiosComerciales
-                  ? 'Apto para convenios, descuentos comerciales e ingreso deportivo.'
-                  : 'Inactivo para convenios comerciales en este momento.'}
+                {isClubSuspended
+                  ? verification.motivoEstado ||
+                    'El servicio de este club se encuentra suspendido temporalmente. Carnet sin vigencia operativa.'
+                  : verification.aptoBeneficiosComerciales
+                    ? 'Apto para convenios, descuentos comerciales e ingreso deportivo.'
+                    : 'Inactivo para convenios comerciales en este momento.'}
               </p>
             </div>
 
