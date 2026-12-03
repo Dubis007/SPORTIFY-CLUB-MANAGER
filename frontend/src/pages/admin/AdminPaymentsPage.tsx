@@ -30,6 +30,7 @@ import PaymentFiltersBar from '../../components/payments/PaymentFiltersBar';
 import PaymentReviewButtons from '../../components/payments/PaymentReviewButtons';
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 import { MIN_PAYMENT_COP } from '../../services/api/paymentService';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const MAX_PAYMENT_COP = 999_999_999;
 
@@ -81,7 +82,17 @@ export default function AdminPaymentsPage() {
   const [activeTab, setActiveTab] = useState<'pagos' | 'manual' | 'liquidacion' | 'mora'>('pagos');
   const [rejectingPayment, setRejectingPayment] = useState<Payment | null>(null);
   const [comentario, setComentario] = useState('');
+  const rejectDialogRef = useRef<HTMLDialogElement>(null);
   const { openDocument, viewerProps } = useDocumentViewer();
+
+  useEffect(() => {
+    const dialog = rejectDialogRef.current;
+    if (!dialog) return;
+    if (rejectingPayment && !dialog.open) dialog.showModal();
+    else if (!rejectingPayment && dialog.open) dialog.close();
+  }, [rejectingPayment]);
+
+  const closeRejectDialog = () => rejectDialogRef.current?.close();
   const [competitions, setCompetitions] = useState<Competition[]>([]);
 
   const [manualPayment, setManualPayment] = useState({
@@ -673,19 +684,32 @@ export default function AdminPaymentsPage() {
 
       {activeTab === 'mora' && <OverduePortfolioPanel />}
 
-      {rejectingPayment && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reject-payment-title"
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50"
-        >
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
-            <h2 id="reject-payment-title" className="text-lg font-bold text-rose-400 flex items-center gap-2 mb-3">
-              <AlertTriangle size={22} aria-hidden="true" /> Rechazar Pago #{rejectingPayment.id}
-            </h2>
+      <dialog
+        ref={rejectDialogRef}
+        aria-labelledby="reject-payment-title"
+        onClose={() => {
+          if (rejectingPayment && !rejectDialogRef.current?.open) setRejectingPayment(null);
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {rejectingPayment && (
+          <>
+            <div className="flex items-center justify-between mb-3">
+              <h1 id="reject-payment-title" className="text-lg font-bold text-rose-400 flex items-center gap-2">
+                <AlertTriangle size={22} aria-hidden="true" /> Rechazar Pago #{rejectingPayment.id}
+              </h1>
+              <button
+                type="button"
+                onClick={closeRejectDialog}
+                aria-label="Cerrar rechazo de pago"
+                className="text-slate-400 hover:text-slate-200 p-1"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
             <form onSubmit={handleReject} className="space-y-4">
               <textarea
+                ref={markAutofocus}
                 required
                 aria-label="Motivo del rechazo del pago"
                 maxLength={300}
@@ -699,7 +723,7 @@ export default function AdminPaymentsPage() {
               <div className="flex justify-end gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setRejectingPayment(null)}
+                  onClick={closeRejectDialog}
                   className="px-4 py-2 text-xs font-semibold bg-slate-800 text-slate-200 rounded-xl"
                 >
                   Cancelar
@@ -713,9 +737,9 @@ export default function AdminPaymentsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
       <DocumentViewerModal {...viewerProps} />
     </div>

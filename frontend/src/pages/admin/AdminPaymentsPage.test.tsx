@@ -84,4 +84,24 @@ describe('AdminPaymentsPage', () => {
     registrar.mockRestore();
     viewModel.options = { members: [], memberships: [] };
   });
+
+  it('el modal de rechazo usa <dialog> nativo con autofocus en el motivo y devuelve el foco al cancelar', async () => {
+    viewModel.payments = [
+      { id: 55, nombreUsuario: 'Ana', montoCOP: 20000, estado: 'PENDIENTE', fechaPago: '2026-11-20T08:00:00', tieneComprobante: true },
+    ];
+    render(<AdminPaymentsPage />);
+    const rejectBtn = screen.getByRole('button', { name: 'Rechazar pago #55 de Ana' });
+    rejectBtn.focus();
+    fireEvent.click(rejectBtn);
+
+    const dialog = screen.getByRole('dialog', { name: /Rechazar Pago #55/ });
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(dialog).not.toHaveAttribute('aria-modal');
+    expect(screen.getByLabelText('Motivo del rechazo del pago')).toHaveAttribute('autofocus');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(rejectBtn).toHaveFocus();
+    viewModel.payments = [];
+  });
 });

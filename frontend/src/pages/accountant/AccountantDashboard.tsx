@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import TableRegion from '../../components/common/TableRegion';
 import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -41,6 +41,7 @@ import PaymentReviewButtons from '../../components/payments/PaymentReviewButtons
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 import VirtualCarnetCard from '../../components/carnet/VirtualCarnetCard';
 import ChangePasswordForm from '../../components/profile/ChangePasswordForm';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 const manualPaymentSchema = z.object({
   usuarioId: z.string().min(1, 'Debes seleccionar un miembro'),
@@ -97,7 +98,17 @@ export default function AccountantDashboard() {
 
   const [rejectingPayment, setRejectingPayment] = useState<Payment | null>(null);
   const [comentario, setComentario] = useState('');
+  const rejectDialogRef = useRef<HTMLDialogElement>(null);
   const { openDocument, viewerProps } = useDocumentViewer();
+
+  useEffect(() => {
+    const dialog = rejectDialogRef.current;
+    if (!dialog) return;
+    if (rejectingPayment && !dialog.open) dialog.showModal();
+    else if (!rejectingPayment && dialog.open) dialog.close();
+  }, [rejectingPayment]);
+
+  const closeRejectDialog = () => rejectDialogRef.current?.close();
   const [ms2Report, setMs2Report] = useState<AnalyticalAggregateResponse | null>(null);
 
   const {
@@ -750,18 +761,32 @@ export default function AccountantDashboard() {
         </div>
       )}
 
-      {/* Modal de Rechazo */}
-      {rejectingPayment && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="accountant-reject-title"
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50"
-        >
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
-            <div className="flex items-center gap-3 mb-3 text-rose-400">
-              <AlertTriangle size={22} aria-hidden="true" />
-              <h2 id="accountant-reject-title" className="text-lg font-bold text-slate-100">Rechazar Pago #{rejectingPayment.id}</h2>
+      {/* Modal de Rechazo (<dialog> nativo) */}
+      <dialog
+        ref={rejectDialogRef}
+        aria-labelledby="accountant-reject-title"
+        onClose={() => {
+          if (rejectingPayment && !rejectDialogRef.current?.open) setRejectingPayment(null);
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+      >
+        {rejectingPayment && (
+          <>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-3 text-rose-400">
+                <AlertTriangle size={22} aria-hidden="true" />
+                <h1 id="accountant-reject-title" className="text-lg font-bold text-slate-100">
+                  Rechazar Pago #{rejectingPayment.id}
+                </h1>
+              </div>
+              <button
+                type="button"
+                onClick={closeRejectDialog}
+                aria-label="Cerrar rechazo de pago"
+                className="text-slate-400 hover:text-slate-200 p-1"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
             </div>
             <p className="text-xs text-slate-300 mb-4">
               Especifica la causal de rechazo para el comprobante de{' '}
@@ -769,6 +794,7 @@ export default function AccountantDashboard() {
             </p>
             <form onSubmit={handleReject} className="space-y-4">
               <textarea
+                ref={markAutofocus}
                 required
                 aria-label="Causal de rechazo del comprobante"
                 minLength={10}
@@ -782,7 +808,7 @@ export default function AccountantDashboard() {
               <div className="flex justify-end gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setRejectingPayment(null)}
+                  onClick={closeRejectDialog}
                   className="px-4 py-2 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl"
                 >
                   Cancelar
@@ -796,9 +822,9 @@ export default function AccountantDashboard() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </dialog>
 
       <DocumentViewerModal {...viewerProps} />
     </div>

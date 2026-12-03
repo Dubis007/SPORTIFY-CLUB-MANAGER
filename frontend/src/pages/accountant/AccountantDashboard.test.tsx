@@ -175,7 +175,7 @@ describe('AccountantDashboard · ingreso manual', () => {
 });
 
 describe('AccountantDashboard · rechazo', () => {
-  it('el motivo de un rechazo cancelado no queda escrito para el siguiente', () => {
+  it('el motivo de un rechazo cancelado no queda escrito para el siguiente y usa <dialog> nativo', async () => {
     viewModel.payments = [21, 22].map((id) => ({
       id, nombreUsuario: `Deportista ${id}`, tipoPago: 'ABONO_PARCIAL', montoCOP: 20000, estado: 'PENDIENTE', fechaPago: '2026-11-20T08:00:00',
     }));
@@ -183,8 +183,13 @@ describe('AccountantDashboard · rechazo', () => {
     const motivo = () => screen.getByLabelText('Causal de rechazo del comprobante');
 
     fireEvent.click(screen.getAllByRole('button', { name: /Rechazar/ })[0]);
+    const dialog1 = screen.getByRole('dialog', { name: /Rechazar Pago #21/ });
+    expect(dialog1.tagName).toBe('DIALOG');
+    expect(dialog1).not.toHaveAttribute('aria-modal');
+    expect(motivo()).toHaveAttribute('autofocus');
     fireEvent.change(motivo(), { target: { value: 'No corresponde a la fecha' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getAllByRole('button', { name: /Rechazar/ })[1]);
 
     expect(screen.getByRole('dialog', { name: /Rechazar Pago #22/ })).toBeInTheDocument();
