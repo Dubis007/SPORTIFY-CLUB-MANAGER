@@ -37,21 +37,28 @@ describe('listas de planes y sedes', () => {
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 
-  it('activar o desactivar una sede muestra el motivo si el servidor lo rechaza', async () => {
+  it('activar o desactivar una sede muestra el motivo si el servidor lo rechaza y devuelve el traslado al desactivar oficial', async () => {
     vi.mocked(locationService.getAll).mockResolvedValue([]);
     vi.mocked(locationService.setStatus)
-      .mockRejectedValueOnce(rechazo("'CLUB' es una modalidad oficial del club y siempre está habilitada."))
-      .mockResolvedValueOnce(undefined);
+      .mockRejectedValueOnce(rechazo('No se puede desactivar la última modalidad oficial activa.'))
+      .mockResolvedValueOnce({
+        id: 1,
+        nombre: 'ESCUELA',
+        activo: false,
+        deportistasTrasladados: 6,
+        sedeDestinoId: 2,
+        sedeDestinoNombre: 'CLUB',
+      });
     const { result } = renderHook(() => useLocationsViewModel());
 
-    let ok: boolean | undefined;
-    await act(async () => { ok = await result.current.setLocationStatus(2, false); });
-    expect(ok).toBe(false);
-    expect(result.current.error).toMatch(/siempre está habilitada/);
+    let res: unknown;
+    await act(async () => { res = await result.current.setLocationStatus(2, false); });
+    expect(res).toBe(false);
+    expect(result.current.error).toMatch(/última modalidad oficial activa/);
 
-    await act(async () => { ok = await result.current.setLocationStatus(3, true); });
-    expect(ok).toBe(true);
-    expect(locationService.setStatus).toHaveBeenLastCalledWith(3, true);
+    await act(async () => { res = await result.current.setLocationStatus(1, false); });
+    expect(res).toEqual(expect.objectContaining({ deportistasTrasladados: 6, sedeDestinoNombre: 'CLUB' }));
+    expect(locationService.setStatus).toHaveBeenLastCalledWith(1, false);
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 

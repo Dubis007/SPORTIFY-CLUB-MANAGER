@@ -67,7 +67,7 @@ export function useConfirmDialog() {
     setLoading(true);
     try {
       await state.onConfirm();
-      setState(null);
+      setState((current) => (current === state ? null : current));
     } finally {
       setLoading(false);
     }

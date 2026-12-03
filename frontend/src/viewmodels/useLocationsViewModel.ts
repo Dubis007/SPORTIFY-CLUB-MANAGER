@@ -1,5 +1,9 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
-import { locationService, LocationDto } from '../services/api/locationService';
+import {
+  locationService,
+  type LocationDto,
+  type LocationStatusResultDto,
+} from '../services/api/locationService';
 import { serverReason } from '../utils/apiError';
 
 export const useLocationsViewModel = () => {
@@ -45,11 +49,14 @@ export const useLocationsViewModel = () => {
     }
   };
 
-  const setLocationStatus = async (id: number, activo: boolean) => {
+  const setLocationStatus = async (
+    id: number,
+    activo: boolean
+  ): Promise<LocationStatusResultDto | true | false> => {
     try {
-      await locationService.setStatus(id, activo);
+      const result = await locationService.setStatus(id, activo);
       fetchLocations();
-      return true;
+      return result ?? true;
     } catch (err) {
       setError(serverReason(err) ?? 'Error al cambiar el estado de la sede');
       return false;

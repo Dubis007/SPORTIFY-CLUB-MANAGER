@@ -11,7 +11,7 @@ const locations = {
   clearFormError: vi.fn(),
   createLocation: vi.fn(async () => true),
   updateLocation: vi.fn(),
-  setLocationStatus: vi.fn(async () => true),
+  setLocationStatus: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => true),
   deleteLocation: vi.fn(async () => true),
   downloadReport: vi.fn(),
 };
@@ -75,22 +75,64 @@ describe('formularios de sedes y planes', () => {
     });
   });
 
-  it('las modalidades oficiales no se pueden desactivar ni eliminar', async () => {
+  it('ESCUELA y CLUB no se eliminan, se desactivan con doble confirmación indicando traslado y se reactivan directo', async () => {
     locations.locations = [
-      { ...sedeBase, id: 2, nombre: 'CLUB', activo: true, esModalidadOficial: true },
+      { ...sedeBase, id: 1, nombre: 'ESCUELA', activo: true, esModalidadOficial: true, deportistasVinculados: 6 },
+      { ...sedeBase, id: 2, nombre: 'CLUB', activo: true, esModalidadOficial: true, deportistasVinculados: 4 },
       { ...sedeBase, id: 3, nombre: 'Sede Norte', activo: true },
     ];
+    locations.setLocationStatus.mockResolvedValueOnce({
+      id: 1,
+      nombre: 'ESCUELA',
+      activo: false,
+      deportistasTrasladados: 6,
+      sedeDestinoId: 2,
+      sedeDestinoNombre: 'CLUB',
+    });
     render(<LocationsPage />);
-    expect(screen.queryByRole('button', { name: 'Desactivar sede CLUB' })).not.toBeInTheDocument();
+
+    expect(screen.queryByRole('button', { name: 'Eliminar sede ESCUELA' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Eliminar sede CLUB' })).not.toBeInTheDocument();
-    expect(screen.getByText('Modalidad oficial: siempre habilitada y no se puede eliminar.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Desactivar sede Sede Norte' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Eliminar sede Sede Norte' })).not.toHaveAttribute('aria-disabled');
+
+    // Doble confirmación al desactivar ESCUELA
+    fireEvent.click(screen.getByRole('button', { name: 'Desactivar sede ESCUELA' }));
+    const paso1 = await screen.findByRole('alertdialog', { name: 'Desactivar modalidad oficial ESCUELA' });
+    expect(paso1).toHaveAccessibleDescription(/pasarán automáticamente a CLUB/);
+    fireEvent.click(within(paso1).getByRole('button', { name: 'Continuar' }));
+
+    const paso2 = await screen.findByRole('alertdialog', { name: 'Confirmar traslado desde ESCUELA' });
+    expect(paso2).toHaveAccessibleDescription(/6 deportistas pasarán automáticamente a CLUB/);
+    expect(locations.setLocationStatus).not.toHaveBeenCalled();
+
+    fireEvent.click(within(paso2).getByRole('button', { name: 'Sí, desactivar y trasladar' }));
+    await waitFor(() => expect(locations.setLocationStatus).toHaveBeenCalledWith(1, false));
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar sede CLUB' }));
     expect(screen.getByRole('dialog', { name: 'Editar Sede' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.getByText(/modalidad oficial del club: siempre está habilitada/)).toBeInTheDocument();
+    expect(screen.getByText(/se cambia desde los botones Activar o Desactivar/)).toBeInTheDocument();
+    locations.locations = [];
+  });
+
+  it('no deja desactivar la última sede oficial activa y permite reactivar directo la inactiva', async () => {
+    locations.locations = [
+      { ...sedeBase, id: 1, nombre: 'ESCUELA', activo: false, esModalidadOficial: true, deportistasVinculados: 0 },
+      { ...sedeBase, id: 2, nombre: 'CLUB', activo: true, esModalidadOficial: true, deportistasVinculados: 10 },
+    ];
+    render(<LocationsPage />);
+
+    const desactivarClub = screen.getByRole('button', { name: 'Desactivar sede CLUB' });
+    expect(desactivarClub).toHaveAttribute('aria-disabled', 'true');
+    expect(desactivarClub).toHaveAccessibleDescription(/última sede oficial activa/i);
+    fireEvent.click(desactivarClub);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(locations.setLocationStatus).not.toHaveBeenCalled();
+
+    // Activar ESCUELA es directo sin confirmación modal
+    fireEvent.click(screen.getByRole('button', { name: 'Activar sede ESCUELA' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(locations.setLocationStatus).toHaveBeenCalledWith(1, true));
     locations.locations = [];
   });
 

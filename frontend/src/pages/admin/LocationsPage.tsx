@@ -81,7 +81,7 @@ export default function LocationsPage() {
       direccion: loc.direccion,
       ciudad: loc.ciudad,
       telefono: loc.telefono || '',
-      activo: loc.esModalidadOficial || loc.activo,
+      activo: loc.activo,
     });
     setShowModal(true);
   };
@@ -109,8 +109,71 @@ export default function LocationsPage() {
     headingRef.current?.focus();
   }, [confirmDialogProps.isOpen]);
 
-  const handleStatusToggle = (location: LocationDto) => {
+  const activeOfficialCount = locations.filter((l) => l.esModalidadOficial && l.activo).length;
+  const getOtherOfficial = (loc: LocationDto) =>
+    locations.find((l) => l.esModalidadOficial && l.id !== loc.id);
+
+  const handleStatusToggle = async (location: LocationDto) => {
     const deactivate = location.activo;
+
+    if (location.esModalidadOficial) {
+      // No se permite desactivar la última sede oficial activa
+      if (deactivate && activeOfficialCount <= 1) return;
+
+      // Reactivar una modalidad oficial inactiva es directo desde la tarjeta
+      if (!deactivate) {
+        const res = await setLocationStatus(location.id, true);
+        if (res) toast.success(`Sede ${location.nombre} activada.`);
+        return;
+      }
+
+      const otherOfficial = getOtherOfficial(location);
+      const targetName = otherOfficial?.nombre ?? (location.id === 1 ? 'CLUB' : 'ESCUELA');
+      const athletesToMove = location.deportistasVinculados ?? location.usuariosActivos ?? 0;
+
+      // Doble confirmación: primero se avisa el traslado; en la segunda se indica cuántos deportistas pasan a la otra sede
+      requestConfirm({
+        title: `Desactivar modalidad oficial ${location.nombre}`,
+        description: `Al desactivar ${location.nombre}, todos sus deportistas pasarán automáticamente a ${targetName} y se recalculará su categoría. Podrás reactivarla desde esta misma pantalla.`,
+        confirmLabel: 'Continuar',
+        variant: 'warning',
+        onConfirm: () => {
+          const transferSummary =
+            athletesToMove === 0
+              ? `No hay deportistas vinculados a ${location.nombre} por trasladar a ${targetName}.`
+              : athletesToMove === 1
+                ? `1 deportista pasará automáticamente a ${targetName} con categoría recalculada.`
+                : `${athletesToMove} deportistas pasarán automáticamente a ${targetName} con categoría recalculada.`;
+
+          requestConfirm({
+            title: `Confirmar traslado desde ${location.nombre}`,
+            description: `${transferSummary} ¿Confirmas desactivar ${location.nombre}?`,
+            confirmLabel: 'Sí, desactivar y trasladar',
+            variant: 'danger',
+            onConfirm: async () => {
+              const res = await setLocationStatus(location.id, false);
+              if (res) {
+                const moved =
+                  typeof res === 'object' && res !== null && 'deportistasTrasladados' in res
+                    ? res.deportistasTrasladados
+                    : athletesToMove;
+                const dest =
+                  typeof res === 'object' && res !== null && res.sedeDestinoNombre
+                    ? res.sedeDestinoNombre
+                    : targetName;
+                toast.success(
+                  moved > 0
+                    ? `Sede ${location.nombre} desactivada. Se trasladaron ${moved} deportista(s) a ${dest}.`
+                    : `Sede ${location.nombre} desactivada.`
+                );
+              }
+            },
+          });
+        },
+      });
+      return;
+    }
+
     requestConfirm({
       title: deactivate ? 'Desactivar sede' : 'Activar sede',
       description: deactivate
@@ -119,8 +182,8 @@ export default function LocationsPage() {
       confirmLabel: deactivate ? 'Desactivar' : 'Activar',
       variant: deactivate ? 'warning' : 'primary',
       onConfirm: async () => {
-        const ok = await setLocationStatus(location.id, !deactivate);
-        if (ok) toast.success(deactivate ? 'Sede desactivada.' : 'Sede activada.');
+        const res = await setLocationStatus(location.id, !deactivate);
+        if (res) toast.success(deactivate ? 'Sede desactivada.' : 'Sede activada.');
       },
     });
   };
@@ -207,6 +270,10 @@ export default function LocationsPage() {
           {locations.map((loc) => {
             const history = describeHistory(loc);
             const deleteReasonId = `location-${loc.id}-delete-reason`;
+            const deactivateReasonId = `location-${loc.id}-deactivate-reason`;
+            const isLastActiveOfficial = Boolean(
+              loc.esModalidadOficial && loc.activo && activeOfficialCount <= 1
+            );
             return (
               <div
                 key={loc.id}
@@ -251,8 +318,15 @@ export default function LocationsPage() {
 
                 <div className="pt-3 border-t border-slate-800 space-y-2.5">
                   {loc.esModalidadOficial ? (
-                    <p className="text-[11px] text-slate-400">
-                      Modalidad oficial: siempre habilitada y no se puede eliminar.
+                    <p
+                      id={isLastActiveOfficial ? deactivateReasonId : undefined}
+                      className="text-[11px] text-slate-400"
+                    >
+                      {isLastActiveOfficial
+                        ? 'Es la última sede oficial activa: activa primero la otra sede oficial antes de desactivarla. No se puede eliminar.'
+                        : loc.activo
+                          ? 'Modalidad oficial: no se puede eliminar. Al desactivarla, sus deportistas pasan a la otra sede oficial.'
+                          : 'Modalidad oficial inactiva: puedes reactivarla en cualquier momento.'}
                     </p>
                   ) : (
                     history && (
@@ -270,36 +344,36 @@ export default function LocationsPage() {
                     >
                       <Edit2 size={13} aria-hidden="true" /> Editar
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleStatusToggle(loc)}
+                      aria-label={`${loc.activo ? 'Desactivar' : 'Activar'} sede ${loc.nombre}`}
+                      aria-disabled={isLastActiveOfficial ? true : undefined}
+                      aria-describedby={isLastActiveOfficial ? deactivateReasonId : undefined}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${
+                        loc.activo
+                          ? 'text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/25'
+                          : 'text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/25'
+                      }`}
+                    >
+                      {loc.activo ? (
+                        <PowerOff size={13} aria-hidden="true" />
+                      ) : (
+                        <Power size={13} aria-hidden="true" />
+                      )}
+                      {loc.activo ? 'Desactivar' : 'Activar'}
+                    </button>
                     {!loc.esModalidadOficial && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleStatusToggle(loc)}
-                          aria-label={`${loc.activo ? 'Desactivar' : 'Activar'} sede ${loc.nombre}`}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors ${
-                            loc.activo
-                              ? 'text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/25'
-                              : 'text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/25'
-                          }`}
-                        >
-                          {loc.activo ? (
-                            <PowerOff size={13} aria-hidden="true" />
-                          ) : (
-                            <Power size={13} aria-hidden="true" />
-                          )}
-                          {loc.activo ? 'Desactivar' : 'Activar'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(loc)}
-                          aria-label={`Eliminar sede ${loc.nombre}`}
-                          aria-disabled={history ? true : undefined}
-                          aria-describedby={history ? deleteReasonId : undefined}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 rounded-lg transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-rose-500/10"
-                        >
-                          <Trash2 size={13} aria-hidden="true" /> Eliminar
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(loc)}
+                        aria-label={`Eliminar sede ${loc.nombre}`}
+                        aria-disabled={history ? true : undefined}
+                        aria-describedby={history ? deleteReasonId : undefined}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 rounded-lg transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-rose-500/10"
+                      >
+                        <Trash2 size={13} aria-hidden="true" /> Eliminar
+                      </button>
                     )}
                   </div>
                 </div>
@@ -404,7 +478,7 @@ export default function LocationsPage() {
               </div>
               {editingLocation?.esModalidadOficial ? (
                 <p className="text-xs text-slate-300 pt-1">
-                  Es una modalidad oficial del club: siempre está habilitada.
+                  El estado de las modalidades oficiales se cambia desde los botones Activar o Desactivar de la tarjeta.
                 </p>
               ) : (
                 <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">

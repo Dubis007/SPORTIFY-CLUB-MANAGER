@@ -8,13 +8,27 @@ export interface LocationDto {
   telefono?: string;
   activo: boolean;
   usuariosActivos?: number;
+  /** Total de deportistas (rol MIEMBRO, activos e inactivos) asignados a la sede */
+  deportistasVinculados?: number;
   empleados?: number;
   /** Usuarios de cualquier rol o estado con la sede asignada */
   usuariosVinculados?: number;
   /** Entrenamientos de la sede, incluidos los borrados */
   entrenamientosVinculados?: number;
-  /** ESCUELA y CLUB: siempre están habilitadas y no se eliminan */
+  /** ESCUELA y CLUB: no se eliminan; se desactivan con doble confirmación trasladando deportistas */
   esModalidadOficial?: boolean;
+  deportistasTrasladados?: number | null;
+  sedeDestinoId?: number | null;
+  sedeDestinoNombre?: string | null;
+}
+
+export interface LocationStatusResultDto {
+  id: number;
+  nombre: string;
+  activo: boolean;
+  deportistasTrasladados: number;
+  sedeDestinoId?: number | null;
+  sedeDestinoNombre?: string | null;
 }
 
 export const locationService = {
@@ -33,12 +47,13 @@ export const locationService = {
     return response.data;
   },
 
-  setStatus: async (id: number, activo: boolean): Promise<void> => {
-    await apiClient.patch(`/api/locations/${id}/status`, activo, {
+  setStatus: async (id: number, activo: boolean): Promise<LocationStatusResultDto | undefined> => {
+    const response = await apiClient.patch<LocationStatusResultDto>(`/api/locations/${id}/status`, activo, {
       headers: {
         'Content-Type': 'application/json',
       },
     });
+    return response.data;
   },
 
   /** Borrado definitivo: el servidor lo rechaza si la sede tiene usuarios o entrenamientos */
