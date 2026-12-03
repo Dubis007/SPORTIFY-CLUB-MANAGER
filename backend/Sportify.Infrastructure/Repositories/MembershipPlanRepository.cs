@@ -23,7 +23,7 @@ public class MembershipPlanRepository : IMembershipPlanRepository
 
     public async Task<PlanMembresia?> GetByIdAsync(int id)
     {
-        return await _context.PlanesMembresia.FindAsync(id);
+        return await _context.PlanesMembresia.FirstOrDefaultAsync(p => p.Id == id);
     }
 
     public async Task<PlanMembresia> AddAsync(PlanMembresia plan)
@@ -39,10 +39,15 @@ public class MembershipPlanRepository : IMembershipPlanRepository
         await _context.SaveChangesAsync();
     }
 
-    // Sin los filtros globales: la clave foránea cuenta las membresías de todos los titulares y sedes
+    // Sin los filtros globales de titularidad/sede, pero acotado al club actual si RLS está activo
     public async Task<IReadOnlyDictionary<int, int>> CountMembershipsByPlanAsync()
     {
-        return await _context.Membresias.IgnoreQueryFilters()
+        var clubId = _context.IsRlsActive ? _context.CurrentClubId : null;
+        var query = _context.Membresias.IgnoreQueryFilters().AsQueryable();
+        if (clubId.HasValue)
+            query = query.Where(m => m.ClubId == clubId.Value);
+
+        return await query
             .GroupBy(m => m.PlanMembresiaId)
             .Select(g => new { PlanId = g.Key, Total = g.Count() })
             .ToDictionaryAsync(x => x.PlanId, x => x.Total);

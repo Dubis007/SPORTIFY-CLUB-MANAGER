@@ -34,7 +34,7 @@ public class LocationService : ILocationService
         var sede = await _repository.GetByIdAsync(id);
         if (sede == null) return null;
 
-        var desactivaOficial = !dto.Activo && SportifyCategoryRules.IsOfficialSede(sede.Id);
+        var desactivaOficial = !dto.Activo && SportifyCategoryRules.IsOfficialSede(sede);
         Sede? destino = null;
         if (desactivaOficial)
             destino = await RequireOtherOfficialSedeActiveAsync(sede);
@@ -61,7 +61,7 @@ public class LocationService : ILocationService
         var sede = await _repository.GetByIdAsync(id);
         if (sede == null) return null;
 
-        if (!activo && SportifyCategoryRules.IsOfficialSede(sede.Id))
+        if (!activo && SportifyCategoryRules.IsOfficialSede(sede))
         {
             var destino = await RequireOtherOfficialSedeActiveAsync(sede);
             if (!sede.Activo)
@@ -105,7 +105,7 @@ public class LocationService : ILocationService
         var sede = await _repository.GetByIdAsync(id);
         if (sede == null) return false;
 
-        if (SportifyCategoryRules.IsOfficialSede(sede.Id))
+        if (SportifyCategoryRules.IsOfficialSede(sede))
         {
             throw new InvalidOperationException(
                 $"'{sede.Nombre}' es una modalidad oficial del club: de ella salen las categorías, la promoción y los carnets, así que no se puede eliminar.");
@@ -129,11 +129,17 @@ public class LocationService : ILocationService
 
     private async Task<Sede> RequireOtherOfficialSedeActiveAsync(Sede sede)
     {
-        var destinoId = SportifyCategoryRules.GetOtherOfficialSedeId(sede.Id);
-        var destino = await _repository.GetByIdAsync(destinoId);
+        var otroCodigo = SportifyCategoryRules.GetOtherOfficialCode(sede);
+        var destino = await _repository.GetOfficialSedeByCodeAsync(sede.ClubId, otroCodigo);
+        if (destino is null && sede.ClubId <= Club.DefaultClubId && SportifyCategoryRules.IsOfficialSede(sede.Id))
+        {
+            var destinoId = SportifyCategoryRules.GetOtherOfficialSedeId(sede.Id);
+            destino = await _repository.GetByIdAsync(destinoId);
+        }
+
         if (destino is null || !destino.Activo)
         {
-            var nombreDestino = destino?.Nombre ?? (destinoId == SportifyCategoryRules.ClubSedeId ? "CLUB" : "ESCUELA");
+            var nombreDestino = destino?.Nombre ?? otroCodigo;
             throw new InvalidOperationException(
                 $"No se puede desactivar '{sede.Nombre}' porque '{nombreDestino}' está inactiva. " +
                 "Siempre debe permanecer activa al menos una sede oficial (ESCUELA o CLUB).");
@@ -154,6 +160,8 @@ public class LocationService : ILocationService
     private static LocationDto MapToDto(Sede s) => new()
     {
         Id = s.Id,
+        ClubId = s.ClubId,
+        CodigoOficial = s.CodigoOficial,
         Nombre = s.Nombre,
         Direccion = s.Direccion,
         Ciudad = s.Ciudad,

@@ -23,12 +23,14 @@ public class Usuario
     public bool SolicitaCambioClave { get; set; } = false;
     public int IntentosFallidos { get; set; } = 0;
     public DateTime? BloqueadoHasta { get; set; }
+    public int? ClubId { get; set; } = Club.DefaultClubId;
     public int? SedeId { get; set; }
     public DateTime? FechaNacimiento { get; set; }
     public DateTime CreadoEn { get; set; } = ColombiaClock.Now;
     public DateTime ActualizadoEn { get; set; } = ColombiaClock.Now;
 
     // Navigation properties
+    public virtual Club? Club { get; set; }
     public virtual Sede? Sede { get; set; }
     public virtual ICollection<UsuarioRol> UsuarioRoles { get; set; } = new List<UsuarioRol>();
     public virtual ICollection<Membresia> Membresias { get; set; } = new List<Membresia>();

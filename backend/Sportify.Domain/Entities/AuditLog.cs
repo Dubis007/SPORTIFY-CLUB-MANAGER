@@ -8,6 +8,7 @@ namespace Sportify.Domain.Entities;
 public class AuditLog
 {
     public int Id { get; set; }
+    public int? ClubId { get; set; }
     public int? UsuarioId { get; set; }
     public string UsuarioNombre { get; set; } = string.Empty;
     public string UsuarioCorreo { get; set; } = string.Empty;

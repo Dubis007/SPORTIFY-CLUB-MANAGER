@@ -23,7 +23,7 @@ public class CompetitionRepository : ICompetitionRepository
 
     public async Task<Competencia?> GetByIdAsync(int id)
     {
-        return await _context.Competencias.FindAsync(id);
+        return await _context.Competencias.FirstOrDefaultAsync(c => c.Id == id);
     }
 
     public async Task AddAsync(Competencia competencia)

@@ -39,6 +39,11 @@ public class AuditLogRepository : IAuditLogRepository
 
     public static IQueryable<AuditLog> ApplyFilter(IQueryable<AuditLog> query, AuditLogFilterDto filter)
     {
+        if (filter.ClubId.HasValue)
+        {
+            query = query.Where(a => a.ClubId == filter.ClubId.Value);
+        }
+
         if (!string.IsNullOrWhiteSpace(filter.Rol))
         {
             var rol = filter.Rol.Trim().ToUpperInvariant();

@@ -7,6 +7,7 @@ public interface ILocationRepository
 {
     Task<IEnumerable<LocationDto>> GetAllWithStatsAsync();
     Task<Sede?> GetByIdAsync(int id);
+    Task<Sede?> GetOfficialSedeByCodeAsync(int clubId, string codigoOficial);
     Task<Sede> AddAsync(Sede sede);
     Task UpdateAsync(Sede sede);
 

@@ -98,7 +98,7 @@ public class RegistrationRepository : IRegistrationRepository
 
     public async Task<InscripcionCompetencia?> GetByIdAsync(int id)
     {
-        return await _context.InscripcionesCompetencia.FindAsync(id);
+        return await _context.InscripcionesCompetencia.FirstOrDefaultAsync(i => i.Id == id);
     }
 
     public async Task AddAsync(InscripcionCompetencia inscripcion)

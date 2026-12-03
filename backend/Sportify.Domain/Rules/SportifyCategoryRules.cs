@@ -14,6 +14,30 @@ public static class SportifyCategoryRules
     /// <summary>De ESCUELA y CLUB salen las categorías, la promoción y los carnets: nunca se eliminan ni pueden quedar ambas inactivas.</summary>
     public static bool IsOfficialSede(int sedeId) => sedeId is EscuelaSedeId or ClubSedeId;
 
+    /// <summary>Comprueba si un código oficial de sede corresponde a una modalidad institucional (ESCUELA o CLUB).</summary>
+    public static bool IsOfficialCode(string? codigoOficial) =>
+        string.Equals(codigoOficial, ModalidadEscuela, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(codigoOficial, ModalidadClub, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Determina si la entidad Sede representa una modalidad oficial del club (por CodigoOficial en multi-club,
+    /// o por Id heredado 1/2 en el club por defecto cuando CodigoOficial no fue informado).
+    /// </summary>
+    public static bool IsOfficialSede(Sede sede) =>
+        IsOfficialCode(sede.CodigoOficial) ||
+        (string.IsNullOrWhiteSpace(sede.CodigoOficial) && sede.ClubId <= Club.DefaultClubId && IsOfficialSede(sede.Id));
+
+    /// <summary>Devuelve el código oficial opuesto (ESCUELA ↔ CLUB) para una sede oficial.</summary>
+    public static string GetOtherOfficialCode(Sede sede)
+    {
+        if (string.Equals(sede.CodigoOficial, ModalidadEscuela, StringComparison.OrdinalIgnoreCase))
+            return ModalidadClub;
+        if (string.Equals(sede.CodigoOficial, ModalidadClub, StringComparison.OrdinalIgnoreCase))
+            return ModalidadEscuela;
+
+        return GetOtherOfficialSedeId(sede.Id) == ClubSedeId ? ModalidadClub : ModalidadEscuela;
+    }
+
     /// <summary>Devuelve el identificador de la otra sede oficial (ESCUELA ↔ CLUB).</summary>
     public static int GetOtherOfficialSedeId(int sedeId) => sedeId switch
     {
@@ -27,7 +51,7 @@ public static class SportifyCategoryRules
     /// </summary>
     public static void TransferAthleteToSede(Usuario athlete, Sede destino, DateTime nowColombia)
     {
-        var modalidadDestino = ResolveModalityFromSede(destino.Id, destino.Nombre);
+        var modalidadDestino = ResolveModalityFromSede(destino.Id, destino.Nombre, destino.CodigoOficial);
         athlete.SedeId = destino.Id;
         athlete.Sede = destino;
         athlete.Categoria = ValidateAndResolveCategory(modalidadDestino, null, athlete.FechaNacimiento, nowColombia.Date);
@@ -200,7 +224,7 @@ public static class SportifyCategoryRules
         if (!string.IsNullOrWhiteSpace(usuario.Categoria))
             return usuario.Categoria.ToUpperInvariant();
 
-        return ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre) == ModalidadClub
+        return ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre, usuario.Sede?.CodigoOficial) == ModalidadClub
             ? ResolveClubCategoryByBirthDate(usuario.FechaNacimiento)
             : "PRINCIPIANTE";
     }
@@ -210,8 +234,16 @@ public static class SportifyCategoryRules
         string.IsNullOrWhiteSpace(categoriaSesion) ||
         string.Equals(categoriaSesion, categoriaDeportista, StringComparison.OrdinalIgnoreCase);
 
-    public static string ResolveModalityFromSede(int? sedeId, string? sedeNombre = null)
+    public static string ResolveModalityFromSede(int? sedeId, string? sedeNombre = null, string? codigoOficial = null)
     {
+        if (!string.IsNullOrWhiteSpace(codigoOficial))
+        {
+            if (string.Equals(codigoOficial, ModalidadClub, StringComparison.OrdinalIgnoreCase))
+                return ModalidadClub;
+            if (string.Equals(codigoOficial, ModalidadEscuela, StringComparison.OrdinalIgnoreCase))
+                return ModalidadEscuela;
+        }
+
         if (!string.IsNullOrWhiteSpace(sedeNombre))
         {
             if (sedeNombre.Contains("CLUB", StringComparison.OrdinalIgnoreCase))

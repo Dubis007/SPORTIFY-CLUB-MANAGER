@@ -5,6 +5,7 @@ namespace Sportify.Domain.Entities;
 public class Membresia
 {
     public int Id { get; set; }
+    public int ClubId { get; set; } = Club.DefaultClubId;
     public int UsuarioId { get; set; }
     public int PlanMembresiaId { get; set; }
 

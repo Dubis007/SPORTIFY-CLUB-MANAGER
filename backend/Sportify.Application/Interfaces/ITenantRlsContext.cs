@@ -5,12 +5,14 @@ namespace Sportify.Application.Interfaces;
 /// </summary>
 public interface ITenantRlsContext
 {
+    int? CurrentClubId { get; }
     int? CurrentTenantId { get; }
     int? CurrentUserId { get; }
     string? CurrentUserRole { get; }
     bool IsRlsEnabled { get; }
     bool IsMemberScoped { get; }
+    bool IsSuperAdmin { get; }
 
-    void EnableRls(int? tenantId, int? userId = null, string? role = null);
+    void EnableRls(int? tenantId, int? userId = null, string? role = null, int? clubId = null);
     void DisableRls();
 }

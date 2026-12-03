@@ -8,6 +8,7 @@ namespace Sportify.Domain.Entities;
 public class LiquidacionMensual
 {
     public int Id { get; set; }
+    public int ClubId { get; set; } = Club.DefaultClubId;
     public int UsuarioId { get; set; }
     public int? MembresiaId { get; set; }
     public int Anio { get; set; }

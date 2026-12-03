@@ -74,7 +74,7 @@ public class TrainingRepository : ITrainingRepository
 
     public async Task<Entrenamiento?> GetByIdAsync(int id)
     {
-        return await _context.Entrenamientos.FindAsync(id);
+        return await _context.Entrenamientos.FirstOrDefaultAsync(e => e.Id == id);
     }
 
     public async Task AddAsync(Entrenamiento entrenamiento)

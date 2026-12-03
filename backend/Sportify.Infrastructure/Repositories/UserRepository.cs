@@ -27,6 +27,7 @@ public class UserRepository : IUserRepository
     public async Task<Usuario?> GetByIdAsync(int id)
     {
         return await _context.Usuarios
+            .Include(u => u.Club)
             .Include(u => u.Sede)
             .Include(u => u.UsuarioRoles)
                 .ThenInclude(ur => ur.Rol)
@@ -40,6 +41,8 @@ public class UserRepository : IUserRepository
     {
         var normalizedEmail = (email ?? string.Empty).Trim();
         return await _context.Usuarios
+            .IgnoreQueryFilters()
+            .Include(u => u.Club)
             .Include(u => u.Sede)
             .Include(u => u.UsuarioRoles)
                 .ThenInclude(ur => ur.Rol)
@@ -53,6 +56,8 @@ public class UserRepository : IUserRepository
 
         var cleanToken = qrToken.Trim();
         return await _context.Usuarios
+            .IgnoreQueryFilters()
+            .Include(u => u.Club)
             .Include(u => u.Sede)
             .Include(u => u.UsuarioRoles)
                 .ThenInclude(ur => ur.Rol)
@@ -78,6 +83,12 @@ public class UserRepository : IUserRepository
         return await _context.Sedes.FirstOrDefaultAsync(s => s.Id == sedeId);
     }
 
+    public async Task<Sede?> GetOfficialSedeByCodeAsync(string codigoOficial)
+    {
+        var code = (codigoOficial ?? string.Empty).Trim().ToUpperInvariant();
+        return await _context.Sedes.FirstOrDefaultAsync(s => s.CodigoOficial == code);
+    }
+
     public async Task<Usuario> CreateAsync(Usuario usuario, string rolNombre = "MIEMBRO")
     {
         var role = await _context.Roles.FirstOrDefaultAsync(r => r.Nombre == rolNombre);
@@ -101,7 +112,7 @@ public class UserRepository : IUserRepository
 
     public async Task<IReadOnlyList<string>> DeleteAsync(int id)
     {
-        var usuario = await _context.Usuarios.FindAsync(id);
+        var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id == id);
         if (usuario is null)
             return [];
 
@@ -176,7 +187,7 @@ public class UserRepository : IUserRepository
 
     public async Task<bool> EmailExistsAsync(string email, int? excludeId = null)
     {
-        var query = _context.Usuarios.Where(u => u.Correo == email);
+        var query = _context.Usuarios.IgnoreQueryFilters().Where(u => u.Correo == email);
         if (excludeId.HasValue)
             query = query.Where(u => u.Id != excludeId.Value);
         return await query.AnyAsync();

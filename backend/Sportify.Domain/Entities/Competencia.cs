@@ -3,6 +3,7 @@
 public class Competencia
 {
     public int Id { get; set; }
+    public int ClubId { get; set; } = Club.DefaultClubId;
     public string Nombre { get; set; } = string.Empty;
     public string Descripcion { get; set; } = string.Empty;
     public DateTime FechaInicio { get; set; }

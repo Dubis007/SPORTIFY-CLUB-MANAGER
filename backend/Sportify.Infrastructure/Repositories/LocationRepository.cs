@@ -23,6 +23,8 @@ public class LocationRepository : ILocationRepository
             .Select(s => new LocationDto
             {
                 Id = s.Id,
+                ClubId = s.ClubId,
+                CodigoOficial = s.CodigoOficial,
                 Nombre = s.Nombre,
                 Direccion = s.Direccion,
                 Ciudad = s.Ciudad,
@@ -30,22 +32,27 @@ public class LocationRepository : ILocationRepository
                 Activo = s.Activo,
                 CreadoEn = s.CreadoEn,
                 UsuariosActivos = _context.Usuarios.Count(u => u.SedeId == s.Id && u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO")),
-                Empleados = _context.Usuarios.Count(u => u.SedeId == s.Id && u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre != "MIEMBRO"))
+                Empleados = _context.Usuarios.Count(u => u.SedeId == s.Id && u.Activo && u.UsuarioRoles.Any(ur => ur.Rol.Nombre != "MIEMBRO" && ur.Rol.Nombre != "SUPERADMIN"))
             })
             .ToListAsync();
 
-        // Sin los filtros globales: la clave foránea también cuenta a los inactivos y a los entrenamientos borrados
+        var sedeIds = sedes.Select(s => s.Id).ToList();
+        if (sedeIds.Count == 0)
+            return sedes;
+
+        // Sin los filtros globales de borrado/titularidad, pero acotado a las sedes visibles del club actual
         var usuarios = await _context.Usuarios.IgnoreQueryFilters()
-            .Where(u => u.SedeId != null)
+            .Where(u => u.SedeId != null && sedeIds.Contains(u.SedeId.Value))
             .GroupBy(u => u.SedeId)
             .Select(g => new { SedeId = g.Key, Total = g.Count() })
             .ToDictionaryAsync(x => x.SedeId!.Value, x => x.Total);
         var deportistas = await _context.Usuarios.IgnoreQueryFilters()
-            .Where(u => u.SedeId != null && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
+            .Where(u => u.SedeId != null && sedeIds.Contains(u.SedeId.Value) && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
             .GroupBy(u => u.SedeId)
             .Select(g => new { SedeId = g.Key, Total = g.Count() })
             .ToDictionaryAsync(x => x.SedeId!.Value, x => x.Total);
         var entrenamientos = await _context.Entrenamientos.IgnoreQueryFilters()
+            .Where(e => sedeIds.Contains(e.SedeId))
             .GroupBy(e => e.SedeId)
             .Select(g => new { SedeId = g.Key, Total = g.Count() })
             .ToDictionaryAsync(x => x.SedeId, x => x.Total);
@@ -62,7 +69,14 @@ public class LocationRepository : ILocationRepository
 
     public async Task<Sede?> GetByIdAsync(int id)
     {
-        return await _context.Sedes.FindAsync(id);
+        return await _context.Sedes.FirstOrDefaultAsync(s => s.Id == id);
+    }
+
+    public async Task<Sede?> GetOfficialSedeByCodeAsync(int clubId, string codigoOficial)
+    {
+        var code = (codigoOficial ?? string.Empty).Trim().ToUpperInvariant();
+        return await _context.Sedes
+            .FirstOrDefaultAsync(s => s.ClubId == clubId && s.CodigoOficial == code);
     }
 
     public async Task<Sede> AddAsync(Sede sede)
@@ -93,7 +107,7 @@ public class LocationRepository : ILocationRepository
 
         var deportistas = await _context.Usuarios
             .IgnoreQueryFilters()
-            .Where(u => u.SedeId == origen.Id && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
+            .Where(u => u.SedeId == origen.Id && u.ClubId == origen.ClubId && u.UsuarioRoles.Any(ur => ur.Rol.Nombre == "MIEMBRO"))
             .ToListAsync();
 
         var now = ColombiaClock.Now;

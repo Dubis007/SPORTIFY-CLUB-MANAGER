@@ -69,7 +69,7 @@ public class EvaluationRepository : IEvaluationRepository
 
     public async Task<EvaluacionCompetencia?> GetByIdAsync(int id)
     {
-        return await _context.EvaluacionesCompetencia.FindAsync(id);
+        return await _context.EvaluacionesCompetencia.FirstOrDefaultAsync(e => e.Id == id);
     }
 
     public async Task AddAsync(EvaluacionCompetencia evaluacion)

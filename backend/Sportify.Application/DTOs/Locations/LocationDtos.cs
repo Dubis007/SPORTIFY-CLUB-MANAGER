@@ -6,6 +6,8 @@ namespace Sportify.Application.DTOs.Locations;
 public class LocationDto
 {
     public int Id { get; set; }
+    public int ClubId { get; set; } = 1;
+    public string? CodigoOficial { get; set; }
     public string? Nombre { get; set; }
     public string? Direccion { get; set; }
     public string? Ciudad { get; set; }
@@ -20,7 +22,9 @@ public class LocationDto
     public int UsuariosVinculados { get; set; }
     /// <summary>Entrenamientos de la sede, incluidos los borrados, que la base sigue guardando.</summary>
     public int EntrenamientosVinculados { get; set; }
-    public bool EsModalidadOficial => SportifyCategoryRules.IsOfficialSede(Id);
+    public bool EsModalidadOficial =>
+        SportifyCategoryRules.IsOfficialCode(CodigoOficial) ||
+        (string.IsNullOrWhiteSpace(CodigoOficial) && ClubId <= 1 && SportifyCategoryRules.IsOfficialSede(Id));
     /// <summary>Cantidad de deportistas trasladados si la actualización desactivó una sede oficial.</summary>
     public int? DeportistasTrasladados { get; set; }
     public int? SedeDestinoId { get; set; }

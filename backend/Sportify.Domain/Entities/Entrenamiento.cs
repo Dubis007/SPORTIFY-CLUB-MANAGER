@@ -3,6 +3,7 @@ namespace Sportify.Domain.Entities;
 public class Entrenamiento
 {
     public int Id { get; set; }
+    public int ClubId { get; set; } = Club.DefaultClubId;
     public int SedeId { get; set; }
     public int EntrenadorId { get; set; } // FK a Usuario
     public string? Categoria { get; set; } // Categoría asignada al entrenamiento (ej. MENORES, TRANSICION, MAYORES, PRINCIPIANTE)

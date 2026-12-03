@@ -31,10 +31,15 @@ public static class DependencyInjection
 
         var connectionString = SecretConfigurationValidator.ResolveMySqlConnectionString(configuration);
         MembershipPlanSnapshotSchema.EnsureColumnsAndBackfill(connectionString);
+        MultiClubSchemaInitializer.EnsureSchemaAndBackfill(connectionString);
         services.AddDbContextPool<SportifyDbContext>(options =>
             options.UseMySQL(connectionString)
-                   .AddInterceptors(new ParameterizedQueryGuardInterceptor())
+                   .AddInterceptors(
+                       new ParameterizedQueryGuardInterceptor(),
+                       new MultiClubSchemaInterceptor(connectionString))
                    .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
+
+        services.AddHostedService( _ => new MultiClubBootstrapHostedService(connectionString, configuration));
 
         // Repositories
         services.AddScoped<IUserRepository, UserRepository>();

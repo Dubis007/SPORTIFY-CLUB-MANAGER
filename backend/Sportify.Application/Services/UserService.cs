@@ -92,7 +92,7 @@ public class UserService : IUserService
         // Una sede inexistente terminaba en un 500 al guardar por la clave foránea
         var sedeElegida = dto.SedeId.HasValue ? await RequireSedeAsync(dto.SedeId.Value) : null;
         var modalidad = sedeElegida is not null
-            ? SportifyCategoryRules.ResolveModalityFromSede(sedeElegida.Id, sedeElegida.Nombre)
+            ? SportifyCategoryRules.ResolveModalityFromSede(sedeElegida.Id, sedeElegida.Nombre, sedeElegida.CodigoOficial)
             : SportifyCategoryRules.ModalidadEscuela;
         // La categoría es de los deportistas: una cuenta del personal no lleva
         var esDeportista = rol == MemberRole;
@@ -170,7 +170,7 @@ public class UserService : IUserService
             usuario.PreferenciaTema = SportifyCategoryRules.NormalizeThemePreference(dto.PreferenciaTema);
         }
 
-        var modalidadAnterior = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
+        var modalidadAnterior = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre, usuario.Sede?.CodigoOficial);
         if (dto.SedeId.HasValue && dto.SedeId != usuario.SedeId)
         {
             // La sede nueva se valida y se cuelga completa: la modalidad se calcula con su nombre, no con el de la anterior
@@ -183,7 +183,7 @@ public class UserService : IUserService
         if (dto.FechaNacimiento is { } fecha && fecha.Date != usuario.FechaNacimiento?.Date)
             usuario.FechaNacimiento = SportifyCategoryRules.ValidateBirthDate(fecha);
 
-        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre, usuario.Sede?.CodigoOficial);
         if (rol is null ? IsStaff(usuario) : rol != MemberRole)
         {
             usuario.Categoria = null;
@@ -224,11 +224,10 @@ public class UserService : IUserService
 
         EnsureIsAthlete(usuario);
 
-        // Se asigna la sede CLUB que ya existe. Antes se colgaba un new Sede { Id = 2 }: EF la tomaba como
-        // modificada y el UPDATE dejaba vacías la dirección y la ciudad de la sede CLUB en cada promoción.
-        var sedeClub = await _userRepository.GetSedeByIdAsync(SportifyCategoryRules.ClubSedeId)
-            ?? throw new InvalidOperationException(
-                $"No existe la sede CLUB (Id={SportifyCategoryRules.ClubSedeId}) para promover al deportista.");
+        // Se asigna la sede CLUB que ya existe en el club actual (o fallback por Id=2 en mocks unitarios heredados).
+        var sedeClub = await _userRepository.GetOfficialSedeByCodeAsync(SportifyCategoryRules.ModalidadClub)
+            ?? await _userRepository.GetSedeByIdAsync(SportifyCategoryRules.ClubSedeId)
+            ?? throw new InvalidOperationException("No existe la sede oficial CLUB en este club para promover al deportista.");
 
         usuario.SedeId = sedeClub.Id;
         usuario.Sede = sedeClub;
@@ -267,7 +266,7 @@ public class UserService : IUserService
         {
             // Antes un id de sede inexistente terminaba en un 500 por la clave foránea
             var sede = await RequireSedeAsync(dto.SedeId.Value, usuario.SedeId);
-            var modalidadSede = SportifyCategoryRules.ResolveModalityFromSede(sede.Id, sede.Nombre);
+            var modalidadSede = SportifyCategoryRules.ResolveModalityFromSede(sede.Id, sede.Nombre, sede.CodigoOficial);
             if (modalidadSede != modalidadCategoria)
             {
                 throw new ArgumentException(
@@ -279,13 +278,22 @@ public class UserService : IUserService
         }
         else if (usuario.SedeId is null)
         {
-            usuario.SedeId = modalidadCategoria == SportifyCategoryRules.ModalidadClub
-                ? SportifyCategoryRules.ClubSedeId
-                : SportifyCategoryRules.EscuelaSedeId;
+            var sedeOficial = await _userRepository.GetOfficialSedeByCodeAsync(modalidadCategoria);
+            if (sedeOficial is not null)
+            {
+                usuario.SedeId = sedeOficial.Id;
+                usuario.Sede = sedeOficial;
+            }
+            else
+            {
+                usuario.SedeId = modalidadCategoria == SportifyCategoryRules.ModalidadClub
+                    ? SportifyCategoryRules.ClubSedeId
+                    : SportifyCategoryRules.EscuelaSedeId;
+            }
         }
         else
         {
-            var modalidadActual = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre);
+            var modalidadActual = SportifyCategoryRules.ResolveModalityFromSede(usuario.SedeId, usuario.Sede?.Nombre, usuario.Sede?.CodigoOficial);
             if (modalidadActual != modalidadCategoria)
             {
                 throw new ArgumentException(
@@ -475,7 +483,7 @@ public class UserService : IUserService
 
     private static UserDto MapToDto(Usuario u)
     {
-        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre);
+        var modalidad = SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre, u.Sede?.CodigoOficial);
         var edad = SportifyCategoryRules.CalculateAge(u.FechaNacimiento);
         var categoria = IsStaff(u)
             ? null

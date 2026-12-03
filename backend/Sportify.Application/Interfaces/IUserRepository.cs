@@ -12,6 +12,8 @@ public interface IUserRepository
     Task<string?> ReplaceCarnetQrAsync(int userId, string huella, string newToken);
     /// <summary>Sede registrada con ese id (entidad del mismo contexto, para asignarla sin crear otra instancia).</summary>
     Task<Sede?> GetSedeByIdAsync(int sedeId);
+    /// <summary>Sede oficial del club actual ("ESCUELA" o "CLUB").</summary>
+    Task<Sede?> GetOfficialSedeByCodeAsync(string codigoOficial) => Task.FromResult<Sede?>(null);
     Task<Usuario> CreateAsync(Usuario usuario, string rolNombre = "MIEMBRO");
     Task UpdateAsync(Usuario usuario);
     /// <summary>

@@ -60,7 +60,7 @@ public class MembershipRepository : IMembershipRepository
 
     public async Task<PlanMembresia?> GetPlanByIdAsync(int planId)
     {
-        return await _context.PlanesMembresia.FindAsync(planId);
+        return await _context.PlanesMembresia.FirstOrDefaultAsync(p => p.Id == planId);
     }
 
     public async Task<Membresia> AddAsync(Membresia membresia)

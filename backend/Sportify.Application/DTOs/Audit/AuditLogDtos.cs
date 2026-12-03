@@ -5,6 +5,7 @@ namespace Sportify.Application.DTOs.Audit;
 public class AuditLogDto
 {
     public int Id { get; set; }
+    public int? ClubId { get; set; }
     public int? UsuarioId { get; set; }
     public string UsuarioNombre { get; set; } = string.Empty;
     public string UsuarioCorreo { get; set; } = string.Empty;
@@ -22,6 +23,7 @@ public class AuditLogDto
 
 public class AuditLogFilterDto : PaginationParams
 {
+    public int? ClubId { get; set; }
     public string? Rol { get; set; }
     public int? UsuarioId { get; set; }
     public string? Accion { get; set; }
@@ -32,6 +34,7 @@ public class AuditLogFilterDto : PaginationParams
 
 public class CreateAuditLogDto
 {
+    public int? ClubId { get; set; }
     public int? UsuarioId { get; set; }
     public string UsuarioNombre { get; set; } = string.Empty;
     public string UsuarioCorreo { get; set; } = string.Empty;

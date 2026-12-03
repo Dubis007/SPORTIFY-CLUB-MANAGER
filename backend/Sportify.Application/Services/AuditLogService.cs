@@ -19,6 +19,7 @@ public class AuditLogService : IAuditLogService
     {
         var entity = new AuditLog
         {
+            ClubId = dto.ClubId,
             UsuarioId = dto.UsuarioId,
             UsuarioNombre = dto.UsuarioNombre ?? string.Empty,
             UsuarioCorreo = dto.UsuarioCorreo ?? string.Empty,
@@ -53,6 +54,7 @@ public class AuditLogService : IAuditLogService
     private static AuditLogDto MapToDto(AuditLog log) => new()
     {
         Id = log.Id,
+        ClubId = log.ClubId,
         UsuarioId = log.UsuarioId,
         UsuarioNombre = log.UsuarioNombre,
         UsuarioCorreo = log.UsuarioCorreo,

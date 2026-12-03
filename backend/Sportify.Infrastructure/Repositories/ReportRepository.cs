@@ -46,7 +46,7 @@ public class ReportRepository : IReportRepository
         {
             NombreCompleto = $"{u.Nombre} {u.Apellido}".Trim(),
             Correo = u.Correo,
-            Categoria = $"{SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre)} · {SportifyCategoryRules.ResolveMemberCategory(u)}",
+            Categoria = $"{SportifyCategoryRules.ResolveModalityFromSede(u.SedeId, u.Sede?.Nombre, u.Sede?.CodigoOficial)} · {SportifyCategoryRules.ResolveMemberCategory(u)}",
             FechaRegistro = u.CreadoEn
         }).ToList();
     }
