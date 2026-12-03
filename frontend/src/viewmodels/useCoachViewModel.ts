@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 export const useCoachViewModel = () => {
   const { user } = useAuth();
   const [trainings, setTrainings] = useState<Training[]>([]);
+  const [upcomingTrainings, setUpcomingTrainings] = useState<Training[] | null>(null);
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [evaluationsTotal, setEvaluationsTotal] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
@@ -16,16 +17,23 @@ export const useCoachViewModel = () => {
     setLoading(true);
     setError(null);
     try {
-      const [allTrainings, recentEvaluations] = await Promise.all([
+      const [allTrainings, serverUpcoming, recentEvaluations] = await Promise.all([
         coachService.getAllTrainings(),
+        typeof coachService.getUpcomingTrainings === 'function'
+          ? coachService.getUpcomingTrainings().catch(() => null)
+          : Promise.resolve(null),
         // Filtrado por entrenador y paginado en servidor: solo las 5 más recientes + el total
         coachService.getRecentEvaluations(user.id, 5)
       ]);
 
       // Filter by the logged-in coach
       const myTrainings = allTrainings.filter(t => t.entrenadorId === user.id);
+      const myUpcoming = serverUpcoming
+        ? serverUpcoming.filter(t => t.entrenadorId === user.id)
+        : null;
 
       setTrainings(myTrainings);
+      setUpcomingTrainings(myUpcoming);
       setEvaluations(recentEvaluations.items);
       setEvaluationsTotal(recentEvaluations.totalCount);
     } catch (err: any) {
@@ -57,6 +65,7 @@ export const useCoachViewModel = () => {
 
   return {
     trainings,
+    upcomingTrainings,
     evaluations,
     evaluationsTotal,
     loading,

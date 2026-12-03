@@ -8,6 +8,7 @@ export interface Training {
   titulo: string;
   descripcion: string;
   fechaHora: string;
+  fechaFin?: string;
   capacidadMaxima: number;
   creadoEn: string;
 }
@@ -27,6 +28,14 @@ export interface Evaluation {
 export const coachService = {
   getAllTrainings: async (): Promise<Training[]> => {
     const response = await apiClient.get<Training[]>('/api/trainings');
+    return response.data;
+  },
+
+  /** Sesiones próximas o en curso hasta su hora de fin (FechaFin >= ahoraColombia, orden ascendente). */
+  getUpcomingTrainings: async (): Promise<Training[]> => {
+    const response = await apiClient.get<Training[]>('/api/trainings', {
+      params: { onlyUpcoming: true },
+    });
     return response.data;
   },
 

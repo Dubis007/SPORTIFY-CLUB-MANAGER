@@ -17,8 +17,15 @@ import { userService } from '../../services/users/userService';
 import { UpcomingBirthday } from '../../models';
 
 export default function CoachDashboard() {
-  const { trainings, evaluations, evaluationsTotal, loading, error, downloadReport } =
-    useCoachViewModel();
+  const {
+    trainings,
+    upcomingTrainings: serverUpcomingTrainings,
+    evaluations,
+    evaluationsTotal,
+    loading,
+    error,
+    downloadReport,
+  } = useCoachViewModel();
   const [birthdays, setBirthdays] = useState<UpcomingBirthday[]>([]);
 
   useEffect(() => {
@@ -51,11 +58,19 @@ export default function CoachDashboard() {
     );
   }
 
-  // La API las entrega de la más lejana a la más cercana: aquí primero va la que sigue
-  const upcomingTrainings = trainings
-    .filter((t) => new Date(t.fechaHora) >= new Date())
-    .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
-  const pastTrainings = trainings.filter((t) => new Date(t.fechaHora) < new Date());
+  // Una sesión permanece en «Mis Próximos Entrenamientos» hasta su hora de fin (fechaFin >= ahora)
+  const now = new Date();
+  const sessionEnd = (t: { fechaHora: string; fechaFin?: string }) =>
+    new Date(t.fechaFin || t.fechaHora);
+  const upcomingTrainings =
+    serverUpcomingTrainings ??
+    trainings
+      .filter((t) => sessionEnd(t) >= now)
+      .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
+  const upcomingIds = new Set(upcomingTrainings.map((t) => t.id));
+  const pastTrainings = trainings.filter(
+    (t) => !upcomingIds.has(t.id) && sessionEnd(t) < now
+  );
 
   return (
     <div className="space-y-6">
