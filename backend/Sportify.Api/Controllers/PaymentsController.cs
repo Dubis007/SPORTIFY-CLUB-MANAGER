@@ -21,7 +21,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PagedResult<PaymentDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] PaymentFilterDto filter)
     {
@@ -30,7 +30,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpGet("summary")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PaymentSummaryDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSummary()
     {
@@ -39,7 +39,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpGet("options")]
-    [Authorize(Roles = "CONTADOR,ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,CONTADOR,ADMIN,Admin")]
     public async Task<IActionResult> GetOptions()
     {
         var options = await _paymentService.GetOptionsAsync();
@@ -51,14 +51,14 @@ public class PaymentsController : ControllerBase
     /// Visible para ADMIN, CONTADOR y el propio MIEMBRO.
     /// </summary>
     [HttpGet("overdue-portfolio")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR,MIEMBRO")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR,MIEMBRO")]
     public async Task<IActionResult> GetOverduePortfolio([FromQuery] int? usuarioId = null)
     {
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                        ?? User.FindFirst("sub")?.Value;
         int.TryParse(userIdClaim, out var currentUserId);
 
-        var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
+        var isStaff = User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
         var effectiveUserId = isStaff ? usuarioId : currentUserId;
 
         var portfolio = await _paymentService.GetOverduePortfolioAsync(effectiveUserId);
@@ -70,7 +70,7 @@ public class PaymentsController : ControllerBase
     /// Exclusivo de ADMIN y CONTADOR.
     /// </summary>
     [HttpPatch("overdue-portfolio/{usuarioId:int}/authorize-training")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     public async Task<IActionResult> AuthorizeOverdueTraining(
         int usuarioId,
         [FromBody] AuthorizeOverdueTrainingDto dto)
@@ -94,7 +94,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPost("manual")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     public async Task<IActionResult> ManualRegister([FromBody] ManualPaymentDto dto)
     {
         var aprobadorIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -107,7 +107,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPost("manual-with-receipt")]
-    [Authorize(Roles = "MIEMBRO,CONTADOR,ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,MIEMBRO,CONTADOR,ADMIN,Admin")]
     public async Task<IActionResult> ManualWithReceipt([FromForm] ManualPaymentWithReceiptDto dto)
     {
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -115,7 +115,7 @@ public class PaymentsController : ControllerBase
         if (!int.TryParse(userIdClaim, out var currentUserId))
             return this.UnauthorizedProblem();
 
-        var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
+        var isStaff = User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
         if (!isStaff)
         {
             // El deportista solo registra pagos a su nombre: el titular sale de la sesión, no del formulario
@@ -132,7 +132,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/approve")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -148,7 +148,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/reject")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Reject(int id, [FromBody] RejectPaymentDto dto)

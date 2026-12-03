@@ -8,7 +8,7 @@ namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/registrations")]
-[Authorize(Roles = "ADMIN,ENTRENADOR")]
+[Authorize(Roles = "SUPERADMIN,ADMIN,ENTRENADOR")]
 public class RegistrationsController : ControllerBase
 {
     private readonly IRegistrationService _registrationService;

@@ -38,7 +38,7 @@ public class MedicalRecordService : IMedicalRecordService
             throw new UnauthorizedAccessException("El rol CONTADOR no tiene autorización para visualizar fichas médicas.");
         }
 
-        var isAllowedViewer = role is "ADMIN" or "ENTRENADOR" ||
+        var isAllowedViewer = role is "ADMIN" or "SUPERADMIN" or "ENTRENADOR" ||
                               (role == "MIEMBRO" && requesterUserId == targetUserId);
 
         if (!isAllowedViewer)
@@ -75,8 +75,8 @@ public class MedicalRecordService : IMedicalRecordService
     {
         var role = (requesterRole ?? string.Empty).Trim().ToUpperInvariant();
 
-        // Creación y edición: exclusivamente ADMIN y el propio MIEMBRO (ENTRENADOR y CONTADOR no pueden editar)
-        var canEdit = role == "ADMIN" || (role == "MIEMBRO" && requesterUserId == targetUserId);
+        // Creación y edición: exclusivamente ADMIN (o SUPERADMIN en soporte) y el propio MIEMBRO (ENTRENADOR y CONTADOR no pueden editar)
+        var canEdit = role is "ADMIN" or "SUPERADMIN" || (role == "MIEMBRO" && requesterUserId == targetUserId);
         if (!canEdit)
         {
             throw new UnauthorizedAccessException(

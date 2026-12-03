@@ -106,6 +106,6 @@ public class MemberSelfServiceControllerTests
         var attr = typeof(RegistrationsController).GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.NotNull(attr);
-        Assert.Equal("ADMIN,ENTRENADOR", attr.Roles);
+        Assert.Equal("SUPERADMIN,ADMIN,ENTRENADOR", attr.Roles);
     }
 }

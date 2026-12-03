@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IMedicalRecordRepository, MedicalRecordRepository>();
         services.AddScoped<IAttendanceBillingRepository, AttendanceBillingRepository>();
+        services.AddScoped<ISuperAdminRepository, SuperAdminRepository>();
         services.AddScoped<IMemberAccountLock, MemberAccountLock>();
 
         // Infrastructure Adapters & Services

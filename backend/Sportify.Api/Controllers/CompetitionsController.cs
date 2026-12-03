@@ -19,7 +19,7 @@ public class CompetitionsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "ADMIN,CONTADOR,ENTRENADOR,MIEMBRO")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,CONTADOR,ENTRENADOR,MIEMBRO")]
     public async Task<IActionResult> GetAll()
     {
         var competitions = await _competitionService.GetAllAsync();
@@ -27,7 +27,7 @@ public class CompetitionsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,ENTRENADOR")]
     public async Task<IActionResult> Create([FromBody] SaveCompetitionDto dto)
     {
         var created = await _competitionService.CreateAsync(dto);
@@ -35,7 +35,7 @@ public class CompetitionsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "ADMIN,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,ENTRENADOR")]
     public async Task<IActionResult> Update(int id, [FromBody] SaveCompetitionDto dto)
     {
         var updated = await _competitionService.UpdateAsync(id, dto);
@@ -45,7 +45,7 @@ public class CompetitionsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,ENTRENADOR")]
     public async Task<IActionResult> Delete(int id)
     {
         var result = await _competitionService.DeleteAsync(id);

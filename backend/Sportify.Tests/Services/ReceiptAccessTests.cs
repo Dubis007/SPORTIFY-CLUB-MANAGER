@@ -197,7 +197,7 @@ public sealed class ReceiptAccessTests : IDisposable
 
         Assert.NotNull(attr);
         Assert.Equal(
-            new[] { "ADMIN", "CONTADOR", "MIEMBRO" },
+            new[] { "ADMIN", "CONTADOR", "MIEMBRO", "SUPERADMIN" },
             attr.Roles!.Split(',').Select(r => r.Trim()).OrderBy(r => r).ToArray());
     }
 

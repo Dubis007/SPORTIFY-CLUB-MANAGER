@@ -22,16 +22,15 @@ public class UsersController : ControllerBase
 
     /// <summary>Lista usuarios del sistema con filtros opcionales por modalidad (ESCUELA/CLUB), categoría y edad exacta.</summary>
     [HttpGet]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR,ENTRENADOR")]
     [ProducesResponseType(typeof(IEnumerable<UserDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? modalidad = null,
         [FromQuery] string? categoria = null,
         [FromQuery] int? edad = null)
     {
-        // El ADMIN ve a todos; ENTRENADOR y CONTADOR solo trabajan con deportistas, así que no reciben
-        // el correo ni el documento del personal del club
-        var soloMiembros = !(User.IsInRole("ADMIN") || User.IsInRole("Admin"));
+        // El ADMIN (y SUPERADMIN en soporte) ve a todos; ENTRENADOR y CONTADOR solo trabajan con deportistas
+        var soloMiembros = !(User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("Admin"));
         var users = await _userService.GetAllAsync(modalidad, categoria, edad, soloMiembros);
         return Ok(users);
     }
@@ -63,7 +62,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Lista los próximos cumpleaños de los integrantes activos del club para avisos en calendario y Toast.</summary>
     [HttpGet("birthdays")]
-    [Authorize(Roles = "ADMIN,ENTRENADOR,MIEMBRO,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,ENTRENADOR,MIEMBRO,CONTADOR")]
     [ProducesResponseType(typeof(IEnumerable<UpcomingBirthdayDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUpcomingBirthdays([FromQuery] int withinDays = 366)
     {
@@ -73,7 +72,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Obtiene un usuario por ID.</summary>
     [HttpGet("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(int id)
@@ -85,7 +84,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Crea un nuevo usuario.</summary>
     [HttpPost]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] CreateUserDto dto)
@@ -96,7 +95,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Actualiza los datos de un usuario.</summary>
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateUserDto dto)
@@ -107,7 +106,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Promueve un deportista de ESCUELA a CLUB (ejecutable por ADMIN y ENTRENADOR).</summary>
     [HttpPost("{id:int}/promote-to-club")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> PromoteToClub(int id, [FromBody] PromoteToClubDto? dto = null)
     {
@@ -117,7 +116,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Cambia la categoría deportiva de un miembro (ejecutable por ADMIN y ENTRENADOR, ej. menor sobresaliente a Transición).</summary>
     [HttpPatch("{id:int}/category")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> AssignCategory(int id, [FromBody] AssignCategoryDto dto)
     {
@@ -127,7 +126,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Elimina un usuario del sistema (Hard Delete exclusivo de ADMIN).</summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
@@ -138,7 +137,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Activa o desactiva un usuario (borrado lógico).</summary>
     [HttpPatch("{id:int}/status")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SetStatus(int id, [FromBody] bool activo)
@@ -150,7 +149,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Resetea la contraseña de un usuario por defecto y apaga la alarma.</summary>
     [HttpPost("{id:int}/reset-password")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ResetPassword(int id)
     {

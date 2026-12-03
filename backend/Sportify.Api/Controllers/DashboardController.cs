@@ -19,7 +19,7 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("stats")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(typeof(DashboardStatsDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStats()
     {
@@ -29,7 +29,7 @@ public class DashboardController : ControllerBase
 
     /// <summary>Detalle accionable de las alertas del dashboard (sin-asistencia, por-vencer, en-mora, pagos-pendientes).</summary>
     [HttpGet("alerts")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(typeof(DashboardAlertsDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetAlertsDetail([FromQuery] string? tipo = null)
@@ -43,7 +43,7 @@ public class DashboardController : ControllerBase
     /// Admite rango opcional startDate y endDate (YYYY-MM-DD, hora Colombia).
     /// </summary>
     [HttpGet("metrics")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,CONTADOR")]
     [ProducesResponseType(typeof(DashboardLiveMetricsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetLiveMetrics(

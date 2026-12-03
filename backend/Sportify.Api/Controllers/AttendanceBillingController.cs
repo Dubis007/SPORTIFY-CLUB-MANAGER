@@ -14,7 +14,7 @@ namespace Sportify.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/attendance-billing")]
-[Authorize(Roles = "CONTADOR,ADMIN,Admin")]
+[Authorize(Roles = "SUPERADMIN,CONTADOR,ADMIN,Admin")]
 public class AttendanceBillingController : ControllerBase
 {
     private readonly IAttendanceBillingService _service;

@@ -47,14 +47,14 @@ public class ReceiptsController : ControllerBase
     /// (el titular se toma del JWT, nunca de la petición).
     /// </summary>
     [HttpGet("{id:int}/preview")]
-    [Authorize(Roles = "CONTADOR,ADMIN,MIEMBRO")]
+    [Authorize(Roles = "SUPERADMIN,CONTADOR,ADMIN,MIEMBRO")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Preview(int id)
     {
         // Solo el personal contable consulta sin restricción; cualquier otro rol queda limitado a sus pagos
         int? restrictToUserId = null;
-        var esPersonalContable = User.IsInRole("ADMIN") || User.IsInRole("CONTADOR");
+        var esPersonalContable = User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("CONTADOR");
         if (!esPersonalContable)
         {
             restrictToUserId = GetUserIdFromToken();

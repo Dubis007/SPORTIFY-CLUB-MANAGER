@@ -108,6 +108,16 @@ public sealed class TenantRlsMiddleware
                 {
                     effectiveClubId = supportClubId;
                 }
+                else if (RequiresClubScopeForSuperAdmin(context.Request.Path.Value))
+                {
+                    var problem = ApiProblems.Create(
+                        context,
+                        StatusCodes.Status400BadRequest,
+                        "Selecciona primero un club desde la consola SuperAdmin para operar en Modo Soporte.");
+                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    await context.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json");
+                    return;
+                }
             }
 
             if (effectiveClubId.HasValue)
@@ -128,5 +138,25 @@ public sealed class TenantRlsMiddleware
         {
             rlsContext.DisableRls();
         }
+    }
+
+    private static bool RequiresClubScopeForSuperAdmin(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        string[] globalPrefixes =
+        [
+            "/api/superadmin",
+            "/api/auth",
+            "/api/profile",
+            "/api/audit-logs",
+            "/api/health",
+            "/api/microservices",
+            "/api/carnet/verify",
+            "/api/users/catalogs"
+        ];
+
+        return !globalPrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
 }

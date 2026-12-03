@@ -26,13 +26,13 @@ public class MembershipPlansController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
-        var esAdmin = User.IsInRole("ADMIN") || User.IsInRole("Admin");
+        var esAdmin = User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("Admin");
         var planes = esAdmin ? await _planService.GetAllWithUsageAsync() : await _planService.GetAllAsync();
         return Ok(planes);
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     public async Task<IActionResult> Create([FromBody] SaveMembershipPlanDto dto)
     {
         var result = await _planService.CreateAsync(dto);
@@ -40,7 +40,7 @@ public class MembershipPlansController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     public async Task<IActionResult> Update(int id, [FromBody] SaveMembershipPlanDto dto)
     {
         var result = await _planService.UpdateAsync(id, dto);
@@ -50,7 +50,7 @@ public class MembershipPlansController : ControllerBase
 
     /// <summary>Activa o desactiva un plan. Siempre queda al menos uno activo para asignar membresías.</summary>
     [HttpPatch("{id:int}/status")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -65,7 +65,7 @@ public class MembershipPlansController : ControllerBase
     /// Elimina un plan que ninguna membresía usa, si queda otro activo. Un plan con membresías solo se desactiva.
     /// </summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

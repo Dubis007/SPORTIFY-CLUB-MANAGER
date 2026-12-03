@@ -11,7 +11,7 @@ namespace Sportify.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/audit-logs")]
-[Authorize(Roles = "ADMIN,Admin")]
+[Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
 public class AuditLogsController : ControllerBase
 {
     private readonly IAuditLogService _auditLogService;

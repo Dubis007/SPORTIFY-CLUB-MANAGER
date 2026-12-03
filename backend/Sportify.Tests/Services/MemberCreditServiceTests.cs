@@ -226,8 +226,8 @@ public class MemberCreditServiceTests
     }
 
     [Theory]
-    [InlineData(nameof(MemberCreditController.Get), "ADMIN,Admin,CONTADOR,MIEMBRO")]
-    [InlineData(nameof(MemberCreditController.Apply), "ADMIN,Admin,CONTADOR")]
+    [InlineData(nameof(MemberCreditController.Get), "SUPERADMIN,ADMIN,Admin,CONTADOR,MIEMBRO")]
+    [InlineData(nameof(MemberCreditController.Apply), "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     public void Controller_SoloElPersonalAplicaElSaldo(string action, string roles)
     {
         var method = typeof(MemberCreditController).GetMethod(action)!;

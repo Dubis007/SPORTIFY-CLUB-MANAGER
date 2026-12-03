@@ -9,7 +9,7 @@ namespace Sportify.Api.Controllers;
 
 [ApiController]
 [Route("api/locations")]
-[Authorize(Roles = "ADMIN,Admin")]
+[Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
 public class LocationsController : ControllerBase
 {
     private readonly ILocationService _locationService;

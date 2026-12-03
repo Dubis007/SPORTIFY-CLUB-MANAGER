@@ -22,7 +22,7 @@ public class ReportsController : ControllerBase
 
     /// <summary>Genera reporte PDF de todos los pagos.</summary>
     [HttpGet("payments/pdf")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,CONTADOR")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPaymentsReport()
     {
@@ -33,13 +33,13 @@ public class ReportsController : ControllerBase
 
     /// <summary>Genera colilla/comprobante PDF oficial de un pago individual.</summary>
     [HttpGet("payments/{id:int}/voucher-pdf")]
-    [Authorize(Roles = "ADMIN,CONTADOR,MIEMBRO")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,CONTADOR,MIEMBRO")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPaymentVoucherPdf(int id)
     {
         int? restrictToUserId = null;
-        if (!User.IsInRole("ADMIN") && !User.IsInRole("CONTADOR"))
+        if (!User.IsInRole("SUPERADMIN") && !User.IsInRole("ADMIN") && !User.IsInRole("CONTADOR"))
         {
             var claimVal = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!int.TryParse(claimVal, out var currentUserId))
@@ -57,7 +57,7 @@ public class ReportsController : ControllerBase
 
     /// <summary>Genera reporte PDF de todos los miembros.</summary>
     [HttpGet("members/pdf")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,CONTADOR")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMembersReport()
     {
@@ -68,7 +68,7 @@ public class ReportsController : ControllerBase
 
     /// <summary>Genera reporte PDF de todas las sedes.</summary>
     [HttpGet("locations/pdf")]
-    [Authorize(Roles = "ADMIN,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,CONTADOR")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLocationsReport()
     {
@@ -79,7 +79,7 @@ public class ReportsController : ControllerBase
 
     /// <summary>Genera reporte PDF de asistencia y desempeño en competencias (Entrenador).</summary>
     [HttpGet("performance/pdf")]
-    [Authorize(Roles = "ADMIN,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,ENTRENADOR")]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPerformanceReport()
     {

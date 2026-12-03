@@ -38,7 +38,7 @@ public class MedicalRecordsController : ControllerBase
 
     /// <summary>Obtiene la ficha médica del deportista autenticado.</summary>
     [HttpGet("me")]
-    [Authorize(Roles = "MIEMBRO,ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,MIEMBRO,ADMIN,Admin,ENTRENADOR")]
     public async Task<IActionResult> GetMyMedicalRecord()
     {
         var (userId, role) = GetRequesterContext();
@@ -66,7 +66,7 @@ public class MedicalRecordsController : ControllerBase
 
     /// <summary>Crea o actualiza la ficha médica del propio miembro autenticado.</summary>
     [HttpPut("me")]
-    [Authorize(Roles = "MIEMBRO,ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,MIEMBRO,ADMIN,Admin")]
     public async Task<IActionResult> UpsertMyMedicalRecord([FromBody] SaveMedicalRecordDto dto)
     {
         var (userId, role) = GetRequesterContext();

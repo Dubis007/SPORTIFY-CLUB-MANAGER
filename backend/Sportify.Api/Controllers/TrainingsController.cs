@@ -30,7 +30,7 @@ public class TrainingsController : ControllerBase
 
     private int? GetActingCoachId()
     {
-        if (User.IsInRole("ADMIN") || User.IsInRole("Admin")) return null;
+        if (User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("Admin")) return null;
 
         var claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
         if (!int.TryParse(claim, out var userId))
@@ -44,7 +44,7 @@ public class TrainingsController : ControllerBase
     /// Con onlyUpcoming=true devuelve solo sesiones cuya FechaFin no ha pasado (incluyendo sesiones en curso).
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR,MIEMBRO")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR,MIEMBRO")]
     public async Task<IActionResult> GetAll(
         [FromQuery] int? year = null,
         [FromQuery] int? month = null,
@@ -57,7 +57,7 @@ public class TrainingsController : ControllerBase
     }
 
     [HttpGet("form-options")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     public async Task<IActionResult> GetFormOptions()
     {
         var options = await _trainingService.GetFormOptionsAsync(GetActingCoachId());
@@ -65,7 +65,7 @@ public class TrainingsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     public async Task<IActionResult> Create([FromBody] SaveTrainingDto dto)
     {
         var created = await _trainingService.CreateAsync(dto, GetActingCoachId());
@@ -73,7 +73,7 @@ public class TrainingsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     public async Task<IActionResult> Update(int id, [FromBody] SaveTrainingDto dto)
     {
         var existing = await _trainingService.UpdateAsync(id, dto, GetActingCoachId());
@@ -83,7 +83,7 @@ public class TrainingsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     public async Task<IActionResult> Delete(int id)
     {
         var deleted = await _trainingService.DeleteAsync(id);
@@ -93,7 +93,7 @@ public class TrainingsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/close")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     public async Task<IActionResult> CloseTraining(int id)
     {
         var existing = await _trainingService.CloseTrainingAsync(id);
@@ -106,7 +106,7 @@ public class TrainingsController : ControllerBase
     /// Obtiene la planilla de asistencia filtrable por una o múltiples categorías (ej. ?categorias=MENORES,TRANSICION) y/o edad.
     /// </summary>
     [HttpGet("{id:int}/attendance")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR,CONTADOR")]
     public async Task<IActionResult> GetAttendance(
         int id,
         [FromQuery] string? categorias = null,
@@ -120,7 +120,7 @@ public class TrainingsController : ControllerBase
     /// Descarga en PDF la planilla de asistencia de un entrenamiento (completa o filtrada por categorías, ej. solo menores, transición y mayores).
     /// </summary>
     [HttpGet("{id:int}/attendance/pdf")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR,CONTADOR")]
     public async Task<IActionResult> DownloadAttendancePdf(
         int id,
         [FromQuery] string? categorias = null,
@@ -137,7 +137,7 @@ public class TrainingsController : ControllerBase
     /// Busca y resume las asistencias del mes por deportista (ej. buscar "camilo" en noviembre y ver sus 15 asistencias).
     /// </summary>
     [HttpGet("attendance-summary")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR,CONTADOR,MIEMBRO")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR,CONTADOR,MIEMBRO")]
     public async Task<IActionResult> SearchMonthlyAttendance(
         [FromQuery] int? year = null,
         [FromQuery] int? month = null,
@@ -166,7 +166,7 @@ public class TrainingsController : ControllerBase
     }
 
     [HttpPost("{id:int}/attendance")]
-    [Authorize(Roles = "ADMIN,Admin,ENTRENADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,ENTRENADOR")]
     public async Task<IActionResult> MarkAttendance(int id, [FromBody] MarkAttendanceDto dto)
     {
         var result = await _trainingService.MarkAttendanceAsync(id, dto.UsuarioId, dto.Estado, dto.Observaciones);

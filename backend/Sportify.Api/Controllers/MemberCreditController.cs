@@ -11,7 +11,7 @@ namespace Sportify.Api.Controllers;
 /// <summary>Saldo a favor de los deportistas. El MIEMBRO consulta el suyo; ADMIN y CONTADOR lo consultan y lo aplican.</summary>
 [ApiController]
 [Route("api/payments/credit")]
-[Authorize(Roles = "ADMIN,Admin,CONTADOR,MIEMBRO")]
+[Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR,MIEMBRO")]
 public class MemberCreditController : ControllerBase
 {
     private readonly IMemberCreditService _creditService;
@@ -29,7 +29,7 @@ public class MemberCreditController : ControllerBase
         if (CurrentUserId is not int currentUserId)
             return this.UnauthorizedProblem();
 
-        var isStaff = User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
+        var isStaff = User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("Admin") || User.IsInRole("CONTADOR");
         if (!isStaff && usuarioId != currentUserId)
             throw new ForbiddenAccessException("Solo puedes consultar tu propio saldo a favor.");
 
@@ -38,7 +38,7 @@ public class MemberCreditController : ControllerBase
 
     /// <summary>Aplica el saldo a favor a la cuota más antigua sin pagar, hasta lo que falte de ella.</summary>
     [HttpPost("{usuarioId:int}/apply")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     [ProducesResponseType(typeof(MemberCreditDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Apply(int usuarioId)
     {

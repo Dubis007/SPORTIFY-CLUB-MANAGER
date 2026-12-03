@@ -27,7 +27,7 @@ public class MembershipsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     public async Task<IActionResult> GetAll()
     {
         var memberships = await _membershipService.GetAllMembershipsAsync();
@@ -35,10 +35,10 @@ public class MembershipsController : ControllerBase
     }
 
     [HttpGet("user/{userId:int}")]
-    [Authorize(Roles = "ADMIN,Admin,MIEMBRO")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,MIEMBRO")]
     public async Task<IActionResult> GetByUser(int userId)
     {
-        var isAdmin = User.IsInRole("ADMIN") || User.IsInRole("Admin");
+        var isAdmin = User.IsInRole("SUPERADMIN") || User.IsInRole("ADMIN") || User.IsInRole("Admin");
         if (!isAdmin)
         {
             var claimId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
@@ -51,7 +51,7 @@ public class MembershipsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     public async Task<IActionResult> Create([FromBody] CreateMembershipDto dto)
     {
         try
@@ -70,7 +70,7 @@ public class MembershipsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/status")]
-    [Authorize(Roles = "ADMIN,Admin,CONTADOR")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin,CONTADOR")]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateMembershipStatusDto dto)
     {
         var membership = await _membershipService.UpdateMembershipStatusAsync(id, dto);
@@ -81,7 +81,7 @@ public class MembershipsController : ControllerBase
     /// Diagnóstico previo a la eliminación física: informa si la membresía está al día o cuánto debe en COP.
     /// </summary>
     [HttpGet("{id:int}/delete-check")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(typeof(MembershipDeleteCheckDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetDeleteCheck(int id)
@@ -95,7 +95,7 @@ public class MembershipsController : ControllerBase
     /// Eliminación física definitiva de una membresía al día. Exclusivamente autorizada al rol ADMIN, dejando traza en AuditLog.
     /// </summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "ADMIN,Admin")]
+    [Authorize(Roles = "SUPERADMIN,ADMIN,Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

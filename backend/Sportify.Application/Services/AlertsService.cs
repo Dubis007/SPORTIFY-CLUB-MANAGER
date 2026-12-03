@@ -26,7 +26,11 @@ public class AlertsService : IAlertsService
         var nowColombia = referenceColombiaDate ?? ColombiaClock.Now;
         var today = nowColombia.Date;
         var role = (requesterRole ?? "MIEMBRO").Trim().ToUpperInvariant();
-        var isFinancialStaff = role is "ADMIN" or "CONTADOR";
+        if (role == "SUPERADMIN" && referenceColombiaDate is null)
+        {
+            // En la consola global sin club seleccionado o en soporte, nunca emite alerta de documento provisional
+        }
+        var isFinancialStaff = role is "ADMIN" or "CONTADOR" or "SUPERADMIN";
 
         var panel = new AlertsPanelResponseDto
         {
