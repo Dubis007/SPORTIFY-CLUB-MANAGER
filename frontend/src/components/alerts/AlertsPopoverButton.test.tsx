@@ -65,4 +65,30 @@ describe('AlertsPopoverButton · avisos inmediatos', () => {
     getItem.mockRestore();
     setItem.mockRestore();
   });
+
+  it('muestra el aviso de documento provisional para ENTRENADOR', async () => {
+    vi.mocked(alertsService.getMyAlertsPanel).mockResolvedValue({
+      ...panel,
+      rolSolicitante: 'ENTRENADOR',
+    });
+
+    render(<AlertsPopoverButton />);
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId('inapp-alerts-badge')).toHaveTextContent('1');
+    expect(screen.getByText('Documento Provisional Detectado')).toBeInTheDocument();
+  });
+
+  it.each(['ADMIN', 'CONTADOR'])('nunca muestra aviso ni toast de documento provisional para %s', async (rol) => {
+    vi.mocked(alertsService.getMyAlertsPanel).mockResolvedValue({
+      ...panel,
+      rolSolicitante: rol,
+      requiereActualizarDocumentoPropio: true,
+    });
+
+    render(<AlertsPopoverButton />);
+    await waitFor(() => expect(alertsService.getMyAlertsPanel).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('inapp-alerts-badge')).not.toBeInTheDocument();
+    expect(screen.queryByText('Documento Provisional Detectado')).not.toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalled();
+  });
 });

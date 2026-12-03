@@ -118,7 +118,7 @@ describe('Carnet Virtual, Verificación Pública QR y Panel de Alertas In-App', 
 
   it('muestra el contador y detalle del Panel Unificado de Alertas In-App (vencimientos, mora y cumpleaños)', async () => {
     vi.mocked(alertsService.getMyAlertsPanel).mockResolvedValue({
-      rolSolicitante: 'ADMIN',
+      rolSolicitante: 'ENTRENADOR',
       fechaHoraColombia: '2026-11-23T15:00:00',
       enVentanaPagoPrimeros15Dias: false,
       enVentanaAlertaTemprana8Al15: false,

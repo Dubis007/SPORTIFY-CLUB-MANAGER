@@ -15,6 +15,10 @@ import { formatColombiaDateTime } from '../../utils/colombiaTime';
 
 const ALERTS_PANEL_ID = 'inapp-alerts-panel';
 const ALERTS_TITLE_ID = 'inapp-alerts-title';
+const PROVISIONAL_DOCUMENT_ROLES = new Set(['MIEMBRO', 'ENTRENADOR']);
+
+const isProvisionalDocumentRole = (role?: string | null): boolean =>
+  typeof role === 'string' && PROVISIONAL_DOCUMENT_ROLES.has(role.trim().toUpperCase());
 
 // Los avisos inmediatos (cumpleaños de hoy, documento provisional) salen una vez por sesión del navegador: lo ya
 // mostrado se guarda en sessionStorage para que recargar o abrir otra pestaña de la misma sesión no lo repita
@@ -58,8 +62,13 @@ export default function AlertsPopoverButton() {
         setPanel(data);
 
         // Disparar toasts inmediatos una sola vez por sesión (Cumpleaños de hoy / Documento provisional)
+        // El aviso de documento provisional solo aplica a MIEMBRO y ENTRENADOR (nunca ADMIN ni CONTADOR).
+        const allowProvisionalToast = isProvisionalDocumentRole(data.rolSolicitante);
         const shown = readShownToasts();
         for (const item of data.toastsInmediatos ?? []) {
+          if (item.tipo === 'ACTUALIZAR_DOCUMENTO_PROVISIONAL' && !allowProvisionalToast) {
+            continue;
+          }
           const key = `${item.tipo}-${item.usuarioId ?? 0}-${item.titulo}`;
           if (!shown.has(key)) {
             shown.add(key);
@@ -89,11 +98,15 @@ export default function AlertsPopoverButton() {
     }
   };
 
+  const showProvisionalDocumentAlert =
+    Boolean(panel?.requiereActualizarDocumentoPropio) &&
+    isProvisionalDocumentRole(panel?.rolSolicitante);
+
   const totalAlerts =
     (panel?.alertasVencimiento1Semana?.length ?? 0) +
     (panel?.alertasCarteraEnMora?.length ?? 0) +
     (panel?.alertasCumpleanosCalendario7Dias?.length ?? 0) +
-    (panel?.requiereActualizarDocumentoPropio ? 1 : 0);
+    (showProvisionalDocumentAlert ? 1 : 0);
 
   return (
     <div>
@@ -169,7 +182,7 @@ export default function AlertsPopoverButton() {
         )}
 
         <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-          {panel?.requiereActualizarDocumentoPropio && (
+          {showProvisionalDocumentAlert && (
             <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-start gap-2">
               <FileWarning size={15} className="shrink-0 mt-0.5 text-amber-400" aria-hidden="true" />
               <div>
