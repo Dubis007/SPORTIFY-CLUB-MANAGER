@@ -1,24 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   LogOut,
   User as UserIcon,
-  Server,
-  Lock,
-  BarChart3,
   Menu,
   X,
   CheckCircle2,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { UserRole } from '../models';
-import {
-  microserviceClient,
-  type MicroserviceHealthStatus,
-  type SessionAuditResponse,
-} from '../services/api/microserviceClient';
 import AlertsPopoverButton from '../components/alerts/AlertsPopoverButton';
 import ThemePopoverButton from '../components/theme/ThemePopoverButton';
 // Se importa como recurso del código: si el archivo falta, la compilación falla en lugar de mostrar un logo roto
@@ -51,14 +41,10 @@ export default function EnterpriseErpLayout({
   roleAccentLabel,
   navItems,
 }: EnterpriseErpLayoutProps) {
-  const { user, token, logout } = useAuth();
+  const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
-  const isAdmin = user?.rol === UserRole.ADMIN || roleAccentLabel === 'ADMIN';
-
-  const [health, setHealth] = useState<MicroserviceHealthStatus | null>(null);
-  const [sessionAudit, setSessionAudit] = useState<SessionAuditResponse | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Sin matchMedia (pruebas en jsdom) se queda la barra lateral de escritorio
   const [isSidebar, setIsSidebar] = useState(() => sidebarQuery()?.matches ?? true);
@@ -118,33 +104,6 @@ export default function EnterpriseErpLayout({
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
   }, []);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    let mounted = true;
-
-    const runChecks = async () => {
-      const status = await microserviceClient.checkEcosystemHealth();
-      if (mounted) setHealth(status);
-
-      if (user && token) {
-        const audit = await microserviceClient.auditSession({
-          userId: String(user.id),
-          email: user.correo,
-          role: user.rol,
-          token,
-        });
-        if (mounted && audit) setSessionAudit(audit);
-      }
-    };
-
-    runChecks();
-    const interval = setInterval(runChecks, 20000);
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, [isAdmin, user, token]);
 
   const handleLogout = () => {
     logout();
@@ -289,42 +248,16 @@ export default function EnterpriseErpLayout({
             ))}
           </nav>
 
-          {/* Pie del Sidebar: Telemetría técnica solo para ADMIN; estado limpio para los demás roles */}
-          {isAdmin ? (
-            <div
-              data-testid="admin-session-telemetry"
-              className="p-3.5 m-3 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-2"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 text-slate-300 font-medium">
-                  <Lock size={13} className="text-emerald-400" aria-hidden="true" /> Control de Sesión
-                </span>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                    health?.ms1Auth.online
-                      ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
-                      : 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
-                  }`}
-                >
-                  {health?.ms1Auth.online ? 'VERIFICADA' : 'ACTIVA'}
-                </span>
-              </div>
-              <div className="text-[11px] text-slate-300 flex items-center justify-between">
-                <span>Perfil: {roleAccentLabel}</span>
-                <span>Sesiones: {sessionAudit?.activeSessionCount ?? 1}/2</span>
-              </div>
-            </div>
-          ) : (
-            <div className="p-3.5 m-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 text-slate-200 font-medium truncate">
-                <CheckCircle2 size={14} className="text-emerald-400 shrink-0" aria-hidden="true" />
-                Sesión activa
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-300 border border-blue-500/20 text-[10px] font-bold uppercase">
-                {roleAccentLabel}
-              </span>
-            </div>
-          )}
+          {/* Pie del Sidebar: estado limpio de sesión para todos los roles */}
+          <div className="p-3.5 m-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 text-slate-200 font-medium truncate">
+              <CheckCircle2 size={14} className="text-emerald-400 shrink-0" aria-hidden="true" />
+              Sesión activa
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-300 border border-blue-500/20 text-[10px] font-bold uppercase">
+              {roleAccentLabel}
+            </span>
+          </div>
         </aside>
       </div>
 
@@ -352,68 +285,6 @@ export default function EnterpriseErpLayout({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
-            {/* Estado de servicios únicamente para Administrador */}
-            {isAdmin && (
-              <div
-                data-testid="admin-nodes-health"
-                className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-950/90 border border-slate-800 text-xs"
-                title="Estado de servicios del sistema"
-              >
-                <Activity size={14} className="text-blue-400" aria-hidden="true" />
-                <span className="text-slate-300 font-medium">Servicios:</span>
-
-                <span
-                  aria-label={`Core API: ${health?.coreApi.online ? 'En línea' : 'Fuera de línea'}`}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[11px] font-medium text-slate-200"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      health?.coreApi.online ? 'bg-emerald-400' : 'bg-amber-400'
-                    }`}
-                  />
-                  Core API
-                  <span className="sr-only">
-                    {health?.coreApi.online ? '(En línea)' : '(Fuera de línea)'}
-                  </span>
-                </span>
-
-                <span
-                  aria-label={`Servicio Auth: ${health?.ms1Auth.online ? 'En línea' : 'Fuera de línea'}`}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[11px] font-medium text-slate-200"
-                >
-                  <Server size={11} className="text-blue-400" aria-hidden="true" />
-                  <span
-                    aria-hidden="true"
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      health?.ms1Auth.online ? 'bg-emerald-400' : 'bg-amber-400'
-                    }`}
-                  />
-                  Auth
-                  <span className="sr-only">
-                    {health?.ms1Auth.online ? '(En línea)' : '(Fuera de línea)'}
-                  </span>
-                </span>
-
-                <span
-                  aria-label={`Servicio Reportes: ${health?.ms2Reports.online ? 'En línea' : 'Fuera de línea'}`}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[11px] font-medium text-slate-200"
-                >
-                  <BarChart3 size={11} className="text-emerald-400" aria-hidden="true" />
-                  <span
-                    aria-hidden="true"
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      health?.ms2Reports.online ? 'bg-emerald-400' : 'bg-amber-400'
-                    }`}
-                  />
-                  Reportes
-                  <span className="sr-only">
-                    {health?.ms2Reports.online ? '(En línea)' : '(Fuera de línea)'}
-                  </span>
-                </span>
-              </div>
-            )}
-
             {/* Tema de la pantalla (claro, oscuro o según el sistema) + Panel de Alertas In-App + Identidad del Usuario */}
             <div className="flex items-center gap-2 pl-2">
               <ThemePopoverButton />

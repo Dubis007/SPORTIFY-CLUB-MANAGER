@@ -1,12 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import AdminLayout from './AdminLayout';
 import AccountantLayout from './AccountantLayout';
 import CoachLayout from './CoachLayout';
 import MemberLayout from './MemberLayout';
 import { UserRole } from '../models';
-import { microserviceClient } from '../services/api/microserviceClient';
 
 let mockCurrentUser: {
   id: number;
@@ -33,35 +32,12 @@ vi.mock('../context/AuthContext', () => ({
   }),
 }));
 
-vi.mock('../services/api/microserviceClient', () => ({
-  microserviceClient: {
-    checkEcosystemHealth: vi.fn(),
-    auditSession: vi.fn(),
-  },
-}));
-
 describe('EnterpriseErpLayout — Interfaces Independientes Centradas por Rol', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(microserviceClient.checkEcosystemHealth).mockResolvedValue({
-      coreApi: { online: true, status: 'Healthy', latencyMs: 12 },
-      ms1Auth: { online: true, status: 'Healthy', activeSessions: 1, port: 5101 },
-      ms2Reports: { online: true, status: 'Healthy', engine: 'Zod', port: 5102 },
-      checkedAt: '2026-11-07T10:00:00Z',
-    });
-    vi.mocked(microserviceClient.auditSession).mockResolvedValue({
-      userId: '1',
-      email: 'admin@sportify.com',
-      role: 'ADMIN',
-      activeSessionCount: 1,
-      revokedSessionsCount: 0,
-      revokedSessionIds: [],
-      coreApiReachable: true,
-      auditedAt: '2026-11-07T10:00:00Z',
-    });
   });
 
-  it('muestra telemetría de servicios y sesiones únicamente para el rol ADMIN sin selector de suplantación', async () => {
+  it('mantiene encabezado y pie limpios para ADMIN sin estado de servicios ni caja de control de sesión', () => {
     mockCurrentUser = {
       id: 1,
       nombre: 'Ana',
@@ -81,14 +57,13 @@ describe('EnterpriseErpLayout — Interfaces Independientes Centradas por Rol', 
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(microserviceClient.checkEcosystemHealth).toHaveBeenCalledTimes(1);
-    });
+    expect(screen.queryByTestId('admin-nodes-health')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('admin-session-telemetry')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Control de Sesión/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Core API/i)).not.toBeInTheDocument();
 
-    expect(screen.getByTestId('admin-nodes-health')).toBeInTheDocument();
-    expect(screen.getByTestId('admin-session-telemetry')).toBeInTheDocument();
-    // La telemetría de la sesión queda dentro de la región de la barra lateral, como la navegación
-    expect(screen.getByRole('complementary')).toContainElement(screen.getByTestId('admin-session-telemetry'));
+    // El estado limpio de sesión queda dentro de la región de la barra lateral, como la navegación
+    expect(screen.getByRole('complementary')).toContainElement(screen.getByText('Sesión activa'));
     expect(screen.getByText('Dashboard Ejecutivo')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 
@@ -125,7 +100,6 @@ describe('EnterpriseErpLayout — Interfaces Independientes Centradas por Rol', 
       </MemoryRouter>
     );
 
-    expect(microserviceClient.checkEcosystemHealth).not.toHaveBeenCalled();
     expect(screen.queryByTestId('admin-nodes-health')).not.toBeInTheDocument();
     expect(screen.queryByTestId('admin-session-telemetry')).not.toBeInTheDocument();
 
