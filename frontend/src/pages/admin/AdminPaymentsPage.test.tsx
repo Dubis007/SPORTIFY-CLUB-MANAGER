@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import AdminPaymentsPage from './AdminPaymentsPage';
 
 const viewModel = vi.hoisted(() => ({
@@ -27,14 +28,30 @@ const viewModel = vi.hoisted(() => ({
   downloadReport: () => {},
 }));
 
-vi.mock('../../viewmodels/useAdminPaymentsViewModel', () => ({ useAdminPaymentsViewModel: () => viewModel }));
+const useAdminPaymentsViewModelMock = vi.hoisted(() => vi.fn(() => viewModel));
+
+vi.mock('../../viewmodels/useAdminPaymentsViewModel', () => ({
+  useAdminPaymentsViewModel: useAdminPaymentsViewModelMock,
+}));
 vi.mock('../../services/competitions/competitionService', () => ({
   competitionService: { getAll: () => Promise.resolve([]) },
 }));
+vi.mock('../../components/payments/OverduePortfolioPanel', () => ({
+  default: ({ initialView }: { initialView?: string }) => (
+    <div data-testid="overdue-portfolio-panel" data-initial-view={initialView ?? 'todos'} />
+  ),
+}));
+
+const renderPage = (initialRoute = '/admin/payments') =>
+  render(
+    <MemoryRouter initialEntries={[initialRoute]}>
+      <AdminPaymentsPage />
+    </MemoryRouter>
+  );
 
 describe('AdminPaymentsPage', () => {
   it('muestra máximo 20 pagos por página', () => {
-    render(<AdminPaymentsPage />);
+    renderPage();
 
     const opciones = within(screen.getByLabelText('Filas por página')).getAllByRole('option');
     expect(opciones.map((o) => o.textContent)).toEqual(['10', '20']);
@@ -45,7 +62,7 @@ describe('AdminPaymentsPage', () => {
     viewModel.payments = [41, 42].map((id) => ({
       id, nombreUsuario: 'Ana', montoCOP: 20000, estado: 'PENDIENTE', fechaPago: '2026-11-20T08:00:00', tieneComprobante: id === 42,
     }));
-    render(<AdminPaymentsPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Aprobar pago #41 de Ana' }));
     expect(aprobar).not.toHaveBeenCalled();
@@ -60,7 +77,7 @@ describe('AdminPaymentsPage', () => {
   it('el ingreso manual exige mínimo $1.000 COP y enlaza el error al campo con aria-describedby', async () => {
     const registrar = vi.spyOn(viewModel, 'registerManualPayment');
     viewModel.options = { members: [{ id: 4, nombre: 'Ana', apellido: 'Alarcón' }], memberships: [] };
-    render(<AdminPaymentsPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: /Registrar Ingreso Manual/i }));
     const miembro = screen.getByLabelText('Miembro');
@@ -89,7 +106,7 @@ describe('AdminPaymentsPage', () => {
     viewModel.payments = [
       { id: 55, nombreUsuario: 'Ana', montoCOP: 20000, estado: 'PENDIENTE', fechaPago: '2026-11-20T08:00:00', tieneComprobante: true },
     ];
-    render(<AdminPaymentsPage />);
+    renderPage();
     const rejectBtn = screen.getByRole('button', { name: 'Rechazar pago #55 de Ana' });
     rejectBtn.focus();
     fireEvent.click(rejectBtn);
@@ -103,5 +120,16 @@ describe('AdminPaymentsPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(rejectBtn).toHaveFocus();
     viewModel.payments = [];
+  });
+
+  it('abre la pestaña de cartera prefiltrada desde los parámetros URL de alertas del dashboard', () => {
+    renderPage('/admin/payments?tab=mora&vista=en-mora');
+    expect(screen.getByTestId('overdue-portfolio-panel')).toHaveAttribute('data-initial-view', 'en-mora');
+  });
+
+  it('inicializa el filtro de estado PENDIENTE cuando llega desde la alerta de pagos pendientes', () => {
+    useAdminPaymentsViewModelMock.mockClear();
+    renderPage('/admin/payments?tab=pagos&estado=PENDIENTE');
+    expect(useAdminPaymentsViewModelMock).toHaveBeenCalledWith({ estado: 'PENDIENTE' });
   });
 });

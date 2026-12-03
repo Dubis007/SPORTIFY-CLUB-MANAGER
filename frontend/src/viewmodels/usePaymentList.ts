@@ -9,9 +9,9 @@ const DEFAULT_PAGE_SIZE = 10;
 export const PAYMENT_PAGE_SIZES = [10, 20];
 
 /** Listado paginado de pagos de administración y contabilidad. Los filtros van al servidor. */
-export const usePaymentList = () => {
+export const usePaymentList = (initialFilters?: PaymentFilters) => {
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [filters, setFilters] = useState<PaymentFilters>({});
+  const [filters, setFilters] = useState<PaymentFilters>(() => initialFilters ?? {});
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [totalCount, setTotalCount] = useState<number>(0);

@@ -21,13 +21,24 @@ const formatCurrency = (amount: number) =>
     minimumFractionDigits: 0,
   }).format(amount);
 
-export default function OverduePortfolioPanel() {
+export type OverduePortfolioViewFilter = 'todos' | 'por-vencer' | 'en-mora';
+
+interface OverduePortfolioPanelProps {
+  initialView?: OverduePortfolioViewFilter;
+}
+
+export default function OverduePortfolioPanel({ initialView = 'todos' }: OverduePortfolioPanelProps = {}) {
   const captionId = useId();
   const [items, setItems] = useState<OverduePortfolioItem[]>([]);
+  const [viewFilter, setViewFilter] = useState<OverduePortfolioViewFilter>(initialView);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [creditUserId, setCreditUserId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setViewFilter(initialView);
+  }, [initialView]);
 
   const fetchPortfolio = useCallback(async () => {
     if (typeof paymentService.getOverduePortfolio !== 'function') return;
@@ -79,6 +90,11 @@ export default function OverduePortfolioPanel() {
 
   const totalDeudaCOP = items.reduce((acc, cur) => acc + (cur.deudaAcumuladaCOP || 0), 0);
   const totalPorPagarCOP = items.reduce((acc, cur) => acc + (cur.porPagarCOP || 0), 0);
+  const visibleItems = items.filter((item) => {
+    if (viewFilter === 'por-vencer') return item.cuotasPorPagar > 0;
+    if (viewFilter === 'en-mora') return item.mesesEnMora > 0;
+    return true;
+  });
 
   return (
     <div className="space-y-5">
@@ -92,6 +108,29 @@ export default function OverduePortfolioPanel() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-1 text-xs">
+            {(
+              [
+                { key: 'todos', label: 'Todos' },
+                { key: 'por-vencer', label: 'Por pagar a tiempo' },
+                { key: 'en-mora', label: 'En mora' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                aria-pressed={viewFilter === opt.key}
+                onClick={() => setViewFilter(opt.key)}
+                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors ${
+                  viewFilter === opt.key
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <div className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
             <span className="text-slate-400">Por Pagar a Tiempo: </span>
             <strong className="text-slate-100 font-bold">{formatCurrency(totalPorPagarCOP)}</strong>
@@ -144,15 +183,19 @@ export default function OverduePortfolioPanel() {
                     </td>
                   </tr>
                 ))
-              ) : items.length === 0 ? (
+              ) : visibleItems.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="p-10 text-center text-slate-400">
                     <DollarSign size={24} className="mx-auto text-emerald-400 mb-2" />
-                    Excelente: No hay deportistas con cartera en mora ni saldos vencidos pendientes.
+                    {viewFilter === 'por-vencer'
+                      ? 'No hay deportistas con cuotas por pagar a tiempo en este momento.'
+                      : viewFilter === 'en-mora'
+                        ? 'No hay deportistas con cuotas vencidas en mora en este momento.'
+                        : 'Excelente: No hay deportistas con cartera en mora ni saldos vencidos pendientes.'}
                   </td>
                 </tr>
               ) : (
-                items.map((item) => (
+                visibleItems.map((item) => (
                   <tr key={item.usuarioId} className="hover:bg-slate-800/40 transition-colors">
                     <th scope="row" className="p-4 text-left font-normal">
                       <div className="font-bold text-slate-100 text-sm">{item.nombreCompleto}</div>

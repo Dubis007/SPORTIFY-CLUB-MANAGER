@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { paymentService, PaymentOptionsDto, ReceiptFile } from '../services/api/paymentService';
+import { paymentService, PaymentFilters, PaymentOptionsDto, ReceiptFile } from '../services/api/paymentService';
 import { Payment, PaymentSummary } from '../models';
 import { usePaymentList } from './usePaymentList';
 
-export const useAdminPaymentsViewModel = () => {
-  const list = usePaymentList();
+export const useAdminPaymentsViewModel = (initialFilters?: PaymentFilters) => {
+  const list = usePaymentList(initialFilters);
   const { page, setPage, setError, fetchPayments, replacePayment, runOnce } = list;
   const [summary, setSummary] = useState<PaymentSummary>({ pendientes: 0, totalAprobadoCOP: 0, totalPendienteCOP: 0 });
   const [options, setOptions] = useState<PaymentOptionsDto>({ members: [], memberships: [] });

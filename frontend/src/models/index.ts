@@ -506,6 +506,61 @@ export interface DashboardAlerts {
   totalAlertas?: number;
 }
 
+export type DashboardAlertType =
+  | 'sin-asistencia'
+  | 'por-vencer'
+  | 'en-mora'
+  | 'pagos-pendientes';
+
+export interface InactiveAttendanceAlertItem {
+  usuarioId: number;
+  nombreCompleto: string;
+  numeroDocumento: string;
+  modalidad: string;
+  categoria?: string | null;
+  ultimaAsistencia?: string | null;
+  diasSinAsistir?: number | null;
+}
+
+export interface DueSoonAlertItem {
+  usuarioId: number;
+  nombreCompleto: string;
+  membresiaId: number;
+  plan: string;
+  cuotasPorPagar: number;
+  porPagarCOP: number;
+  fechaLimitePago: string;
+  diasRestantes: number;
+}
+
+export interface OverdueMemberAlertItem {
+  usuarioId: number;
+  nombreCompleto: string;
+  cuotasVencidas: number;
+  deudaAcumuladaCOP: number;
+  autorizadoEntrenarEnMora: boolean;
+}
+
+export interface PendingPaymentAlertItem {
+  pagoId: number;
+  usuarioId: number;
+  nombreUsuario: string;
+  tipoPago: string;
+  montoCOP: number;
+  fechaPago: string;
+  tieneComprobante: boolean;
+}
+
+export interface DashboardAlertsDetail {
+  generadoEn: string;
+  tipoFiltro?: string | null;
+  resumen: DashboardAlerts;
+  sinAsistencia21Dias: InactiveAttendanceAlertItem[];
+  cuotasPorVencer7Dias: DueSoonAlertItem[];
+  deportistasEnMora: OverdueMemberAlertItem[];
+  pagosPendientesRevision: PendingPaymentAlertItem[];
+}
+
 export interface DashboardStats {
   usuariosActivos: number;
   membresiasActivas: number;

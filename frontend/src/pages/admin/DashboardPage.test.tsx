@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from './DashboardPage';
 import { apiClient } from '../../services/api/apiClient';
+import { dashboardService } from '../../services/api/dashboardService';
 
 const viewModel = vi.hoisted(() => ({
   stats: null as unknown,
@@ -22,6 +23,12 @@ vi.mock('../../services/api/microserviceClient', () => ({
 }));
 vi.mock('../../services/users/userService', () => ({ userService: { getUpcomingBirthdays: async () => [] } }));
 vi.mock('../../services/api/apiClient', () => ({ apiClient: { get: vi.fn() } }));
+vi.mock('../../services/api/dashboardService', () => ({
+  dashboardService: {
+    getStats: vi.fn(),
+    getAlertsDetail: vi.fn(),
+  },
+}));
 // jsdom no mide el contenedor de las gráficas; exponemos los puntos de BarChart para verificar las series 12M/6M
 vi.mock('recharts', () => {
   const Nada = () => null;
@@ -162,5 +169,79 @@ describe('DashboardPage · gráfica Ingresos por mes (12M / 6M)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '6 Meses' }));
     expect(within(screen.getByTestId('revenue-empty-state')).getAllByRole('listitem')).toHaveLength(6);
+  });
+});
+
+describe('DashboardPage · alertas operativas accionables y panel desplegable', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    viewModel.error = null;
+    viewModel.stats = {
+      ...STATS,
+      alertasAccionables: {
+        miembrosSinAsistencia21Dias: 2,
+        membresiasPorVencer7Dias: 1,
+        deportistasEnMora: 3,
+        pagosPendientesRevision: 4,
+        totalAlertas: 10,
+      },
+    };
+  });
+
+  it('muestra conteos reales, enlaces prefiltrados y despliega el detalle del backend debajo de las tarjetas', async () => {
+    vi.mocked(dashboardService.getAlertsDetail).mockResolvedValueOnce({
+      generadoEn: '2026-12-02T10:00:00',
+      tipoFiltro: 'en-mora',
+      resumen: {
+        miembrosSinAsistencia21Dias: 2,
+        membresiasPorVencer7Dias: 1,
+        deportistasEnMora: 3,
+        pagosPendientesRevision: 4,
+        totalAlertas: 10,
+      },
+      sinAsistencia21Dias: [],
+      cuotasPorVencer7Dias: [],
+      deportistasEnMora: [
+        {
+          usuarioId: 14,
+          nombreCompleto: 'Camilo Torres',
+          cuotasVencidas: 2,
+          deudaAcumuladaCOP: 240000,
+          autorizadoEntrenarEnMora: false,
+        },
+      ],
+      pagosPendientesRevision: [],
+    });
+
+    abrir();
+
+    expect(screen.getByRole('link', { name: /Revisar asistencias/i })).toHaveAttribute('href', '/admin/trainings');
+    expect(screen.getByRole('link', { name: /Ver cuotas por vencer/i })).toHaveAttribute(
+      'href',
+      '/admin/payments?tab=mora&vista=por-vencer'
+    );
+    expect(screen.getByRole('link', { name: /Gestionar cartera/i })).toHaveAttribute(
+      'href',
+      '/admin/payments?tab=mora&vista=en-mora'
+    );
+    expect(screen.getByRole('link', { name: /Auditar pagos/i })).toHaveAttribute(
+      'href',
+      '/admin/payments?tab=pagos&estado=PENDIENTE'
+    );
+
+    const btnMora = screen.getByRole('button', { name: /Ver detalle de cartera en mora/i });
+    expect(btnMora).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(btnMora);
+
+    await waitFor(() => expect(dashboardService.getAlertsDetail).toHaveBeenCalledWith('en-mora'));
+    expect(btnMora).toHaveAttribute('aria-expanded', 'true');
+    const panel = await screen.findByTestId('dashboard-alert-detail-panel');
+    expect(panel).toHaveTextContent('Camilo Torres');
+    expect(panel).toHaveTextContent('2 cuotas vencidas');
+    expect(panel).toHaveTextContent(/240\.000/);
+
+    // Cerrar el panel desplegable
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar panel de detalle de alerta' }));
+    expect(screen.queryByTestId('dashboard-alert-detail-panel')).not.toBeInTheDocument();
   });
 });

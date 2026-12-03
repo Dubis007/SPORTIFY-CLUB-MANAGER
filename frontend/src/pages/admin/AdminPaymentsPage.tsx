@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import TableRegion from '../../components/common/TableRegion';
 import FieldError from '../../components/common/FieldError';
 import toast from 'react-hot-toast';
@@ -25,12 +26,25 @@ import Pagination from '../../components/Pagination';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { useDocumentViewer } from '../../components/common/useDocumentViewer';
 import AttendanceBillingPanel from '../../components/payments/AttendanceBillingPanel';
-import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPanel';
+import OverduePortfolioPanel, {
+  type OverduePortfolioViewFilter,
+} from '../../components/payments/OverduePortfolioPanel';
 import PaymentFiltersBar from '../../components/payments/PaymentFiltersBar';
 import PaymentReviewButtons from '../../components/payments/PaymentReviewButtons';
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
 import { MIN_PAYMENT_COP } from '../../services/api/paymentService';
 import { markAutofocus } from '../../utils/dialogAutofocus';
+
+type AdminPaymentsTab = 'pagos' | 'manual' | 'liquidacion' | 'mora';
+
+const parseTabParam = (value: string | null): AdminPaymentsTab =>
+  value === 'manual' || value === 'liquidacion' || value === 'mora' ? value : 'pagos';
+
+const parseEstadoParam = (value: string | null): Payment['estado'] | undefined =>
+  value === 'PENDIENTE' || value === 'APROBADO' || value === 'RECHAZADO' ? value : undefined;
+
+const parseMoraViewParam = (value: string | null): OverduePortfolioViewFilter =>
+  value === 'por-vencer' || value === 'en-mora' ? value : 'todos';
 
 const MAX_PAYMENT_COP = 999_999_999;
 
@@ -54,6 +68,11 @@ const validateManualAmount = (raw: string): string | undefined => {
 
 export default function AdminPaymentsPage() {
   const captionId = useId();
+  const [searchParams] = useSearchParams();
+  const urlTab = parseTabParam(searchParams.get('tab'));
+  const urlEstado = parseEstadoParam(searchParams.get('estado'));
+  const urlMoraView = parseMoraViewParam(searchParams.get('vista'));
+
   const {
     payments,
     summary,
@@ -77,9 +96,20 @@ export default function AdminPaymentsPage() {
     getReceiptPreview,
     getVoucherPreviewUrl,
     downloadReport,
-  } = useAdminPaymentsViewModel();
+  } = useAdminPaymentsViewModel(urlEstado ? { estado: urlEstado } : undefined);
 
-  const [activeTab, setActiveTab] = useState<'pagos' | 'manual' | 'liquidacion' | 'mora'>('pagos');
+  const [activeTab, setActiveTab] = useState<AdminPaymentsTab>(urlTab);
+  const prevSearchRef = useRef(searchParams.toString());
+
+  useEffect(() => {
+    const serialized = searchParams.toString();
+    if (serialized === prevSearchRef.current) return;
+    prevSearchRef.current = serialized;
+    setActiveTab(urlTab);
+    if (urlEstado !== undefined) {
+      applyFilters({ estado: urlEstado });
+    }
+  }, [searchParams, urlTab, urlEstado, applyFilters]);
   const [rejectingPayment, setRejectingPayment] = useState<Payment | null>(null);
   const [comentario, setComentario] = useState('');
   const rejectDialogRef = useRef<HTMLDialogElement>(null);
@@ -682,7 +712,7 @@ export default function AdminPaymentsPage() {
 
       {activeTab === 'liquidacion' && <AttendanceBillingPanel />}
 
-      {activeTab === 'mora' && <OverduePortfolioPanel />}
+      {activeTab === 'mora' && <OverduePortfolioPanel initialView={urlMoraView} />}
 
       <dialog
         ref={rejectDialogRef}
