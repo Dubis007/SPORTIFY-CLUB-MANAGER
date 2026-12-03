@@ -304,7 +304,7 @@ export default function MemberDashboard() {
                           <button
                             type="button"
                             onClick={() => setPaymentTarget(debt)}
-                            className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-colors text-xs font-semibold flex justify-center items-center gap-2"
+                            className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors text-xs font-semibold flex justify-center items-center gap-2"
                           >
                             <Upload size={15} aria-hidden="true" /> Reportar pago o abono
                           </button>
@@ -444,7 +444,7 @@ export default function MemberDashboard() {
                         onClick={() => void respond(c, true)}
                         aria-disabled={responding}
                         aria-label={`Aceptar convocatoria a ${c.nombre}`}
-                        className="px-3 py-2 bg-blue-600 hover:bg-blue-500 aria-disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                        className="px-3 py-2 bg-blue-600 hover:bg-blue-700 aria-disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
                         <Check size={14} aria-hidden="true" /> Aceptar
                       </button>
@@ -684,7 +684,7 @@ export default function MemberDashboard() {
                     <button
                       type="submit"
                       disabled={savingDoc}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold"
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold"
                     >
                       {savingDoc ? 'Guardando...' : 'Guardar CC/TI'}
                     </button>
@@ -731,7 +731,7 @@ export default function MemberDashboard() {
                     <button
                       type="submit"
                       disabled={savingBirthDate}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold"
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold"
                     >
                       {savingBirthDate ? 'Guardando...' : 'Guardar Fecha'}
                     </button>

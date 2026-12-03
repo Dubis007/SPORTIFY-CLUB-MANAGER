@@ -123,7 +123,7 @@ export default function SessionExpiryDialog({ warning, onExtend, onDismiss, onLo
                 ref={markAutofocus}
                 type="button"
                 onClick={() => dialogRef.current?.close()}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
               >
                 Entendido
               </button>
@@ -132,7 +132,7 @@ export default function SessionExpiryDialog({ warning, onExtend, onDismiss, onLo
                 ref={markAutofocus}
                 type="button"
                 onClick={() => void extend()}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
               >
                 {extending ? 'Renovando…' : 'Seguir conectado'}
               </button>

@@ -676,7 +676,7 @@ export default function MedicalRecordModal({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl"
+                      className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl"
                     >
                       {saving ? 'Cifrando y guardando...' : 'Guardar Ficha Médica'}
                     </button>

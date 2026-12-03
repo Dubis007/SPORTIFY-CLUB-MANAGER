@@ -135,7 +135,7 @@ export default function ChangePasswordForm({ idPrefix, correo, onSubmit }: Chang
       <button
         type="submit"
         disabled={saving}
-        className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl font-semibold text-xs w-full transition-colors"
+        className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl font-semibold text-xs w-full transition-colors"
       >
         {saving ? 'Actualizando...' : 'Actualizar Contraseña'}
       </button>

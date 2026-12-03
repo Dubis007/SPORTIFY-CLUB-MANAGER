@@ -391,7 +391,7 @@ function PaymentForm({ titleId, debt, submitting, onSubmit, onClose }: PaymentFo
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+            className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
           >
             {submitting ? 'Enviando…' : etiquetaEnviar}
           </button>

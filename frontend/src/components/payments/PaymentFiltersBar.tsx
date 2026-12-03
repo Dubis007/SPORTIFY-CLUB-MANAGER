@@ -90,7 +90,7 @@ export default function PaymentFiltersBar({ filters, totalCount, loading, onAppl
         </div>
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
         >
           <Search size={14} aria-hidden="true" /> Buscar pagos
         </button>

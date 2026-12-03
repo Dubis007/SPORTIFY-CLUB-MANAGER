@@ -179,7 +179,7 @@ export default function CompetitionsPage() {
         <button
           type="button"
           onClick={handleAddNew}
-          className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-colors self-start sm:self-auto"
         >
           <Plus size={16} /> Nueva Competencia
         </button>
@@ -450,7 +450,7 @@ export default function CompetitionsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition-colors"
                 >
                   {isSubmitting ? 'Guardando...' : 'Guardar Competencia'}
                 </button>

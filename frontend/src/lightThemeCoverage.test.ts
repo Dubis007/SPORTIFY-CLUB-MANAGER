@@ -55,4 +55,17 @@ describe('Tema claro (index.css)', () => {
     expect(canvasSelectors.length).toBeGreaterThan(50);
     expect(unscoped).toEqual([]);
   });
+
+  it('botones sólidos con texto blanco mantienen contraste WCAG AA (>= 4.5:1) en reposo y hover (J.5.2)', () => {
+    // bg-amber-600 (3.19:1), bg-emerald-600 (3.77:1), hover:bg-blue-500 (3.68:1), hover:bg-rose-500 (3.67:1),
+    // hover:bg-emerald-500 (2.54:1) y hover:bg-amber-500 (2.15:1) no llegan a 4.5:1 con texto blanco
+    const LOW_CONTRAST_SOLID =
+      /(?<![\w:/-])(bg-(?:amber|emerald)-600|hover:bg-(?:blue|rose|emerald|amber)-500)(?![\w/-])/g;
+    const offenders: string[] = [];
+    for (const source of [...sources, css]) {
+      for (const match of source.matchAll(LOW_CONTRAST_SOLID)) offenders.push(match[1]);
+    }
+
+    expect(offenders).toEqual([]);
+  });
 });

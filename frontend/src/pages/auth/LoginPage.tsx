@@ -151,7 +151,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg shadow-blue-950/60 flex items-center justify-center gap-2 text-sm"
+              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg shadow-blue-950/60 flex items-center justify-center gap-2 text-sm"
             >
               <span>{loading ? 'Verificando credenciales...' : 'Iniciar Sesión en ERP'}</span>
               {!loading && <ArrowRight size={16} aria-hidden="true" />}

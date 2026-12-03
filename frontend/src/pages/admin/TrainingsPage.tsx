@@ -544,7 +544,7 @@ export default function TrainingsPage() {
         <button
           type="button"
           onClick={handleAddNew}
-          className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm"
+          className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm"
         >
           <Plus size={18} /> Nueva Sesión
         </button>
@@ -1075,7 +1075,7 @@ export default function TrainingsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-xl disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-50"
                 >
                   {isSubmitting ? 'Guardando...' : 'Guardar Sesión'}
                 </button>
@@ -1357,7 +1357,7 @@ export default function TrainingsPage() {
                             {!isClosed && (
                               <button
                                 type="submit"
-                                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors"
+                                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
                               >
                                 Guardar nota
                               </button>

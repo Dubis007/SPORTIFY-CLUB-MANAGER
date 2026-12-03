@@ -346,7 +346,7 @@ export default function AccountantDashboard() {
           </button>
           <button
             onClick={downloadReport}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm"
           >
             <Download size={15} /> Exportar Reporte PDF
           </button>
@@ -660,7 +660,7 @@ export default function AccountantDashboard() {
               <button
                 type="submit"
                 disabled={saving}
-                className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl font-semibold text-sm w-full transition-colors shadow-lg shadow-blue-950/50"
+                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl font-semibold text-sm w-full transition-colors shadow-lg shadow-blue-950/50"
               >
                 {saving ? 'Registrando...' : 'Confirmar y Contabilizar Ingreso'}
               </button>
@@ -822,7 +822,7 @@ export default function AccountantDashboard() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-500 disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-700 disabled:opacity-50"
                 >
                   {saving ? 'Rechazando...' : 'Confirmar Rechazo'}
                 </button>

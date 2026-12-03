@@ -30,7 +30,7 @@ export default function PaymentReviewButtons({ payment, saving, onApprove, onRej
         aria-describedby={canApprove ? undefined : reasonId}
         disabled={saving}
         onClick={() => canApprove && onApprove(payment.id)}
-        className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold transition-colors"
+        className="px-3 py-1 bg-emerald-700 hover:bg-emerald-800 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold transition-colors"
       >
         Aprobar
       </button>
@@ -38,7 +38,7 @@ export default function PaymentReviewButtons({ payment, saving, onApprove, onRej
         type="button"
         aria-label={`Rechazar pago #${payment.id} de ${payment.nombreUsuario}`}
         onClick={() => onReject(payment)}
-        className="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold transition-colors"
+        className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-colors"
       >
         Rechazar
       </button>

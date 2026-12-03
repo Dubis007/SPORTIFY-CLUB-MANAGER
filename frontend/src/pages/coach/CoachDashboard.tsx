@@ -88,7 +88,7 @@ export default function CoachDashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/coach/trainings"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm"
           >
             <CheckSquare size={15} /> Gestionar Asistencias
           </Link>

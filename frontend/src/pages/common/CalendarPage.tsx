@@ -597,7 +597,7 @@ export default function CalendarPage() {
                 href={buildGoogleCalendarUrl(selectedEvent)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white"
               >
                 <ExternalLink size={14} aria-hidden="true" /> Añadir a Google Calendar
               </a>

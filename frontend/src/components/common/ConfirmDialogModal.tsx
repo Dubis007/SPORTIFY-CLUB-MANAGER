@@ -35,17 +35,17 @@ const VARIANT_STYLES: Record<
 > = {
   danger: {
     iconBox: 'bg-rose-500/15 border-rose-500/30 text-rose-400',
-    button: 'bg-rose-600 hover:bg-rose-500 text-white',
+    button: 'bg-rose-600 hover:bg-rose-700 text-white',
     Icon: ShieldAlert,
   },
   warning: {
     iconBox: 'bg-amber-500/15 border-amber-500/30 text-amber-400',
-    button: 'bg-amber-600 hover:bg-amber-500 text-white',
+    button: 'bg-amber-700 hover:bg-amber-800 text-white',
     Icon: AlertTriangle,
   },
   primary: {
     iconBox: 'bg-blue-500/15 border-blue-500/30 text-blue-400',
-    button: 'bg-blue-600 hover:bg-blue-500 text-white',
+    button: 'bg-blue-600 hover:bg-blue-700 text-white',
     Icon: CheckCircle2,
   },
 };

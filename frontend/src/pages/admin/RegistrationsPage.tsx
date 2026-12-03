@@ -141,7 +141,7 @@ export default function RegistrationsPage() {
         <button
           type="button"
           onClick={handleAddNew}
-          className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-colors self-start sm:self-auto"
         >
           <UserPlus size={16} /> Convocar Deportista
         </button>
@@ -353,7 +353,7 @@ export default function RegistrationsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white transition-colors"
                 >
                   {saving ? 'Guardando...' : editingRegistration ? 'Guardar' : 'Enviar Convocatoria'}
                 </button>

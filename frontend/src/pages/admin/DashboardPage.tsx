@@ -316,7 +316,7 @@ export default function DashboardPage() {
           </p>
           <button
             onClick={refresh}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-lg font-semibold text-sm"
+            className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-semibold text-sm"
           >
             Reintentar sincronización
           </button>
@@ -1058,7 +1058,7 @@ export default function DashboardPage() {
 
               <button
                 onClick={() => handleDownloadReport('payments')}
-                className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 shadow-sm"
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 shadow-sm"
               >
                 <FileDown size={16} /> Reporte Financiero (PDF)
               </button>

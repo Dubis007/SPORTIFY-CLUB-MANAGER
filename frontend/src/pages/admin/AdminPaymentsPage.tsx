@@ -702,7 +702,7 @@ export default function AdminPaymentsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="bg-blue-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm w-full hover:bg-blue-500 disabled:opacity-50"
+              className="bg-blue-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm w-full hover:bg-blue-700 disabled:opacity-50"
             >
               {saving ? 'Registrando...' : 'Registrar Pago en Sistema'}
             </button>
@@ -761,7 +761,7 @@ export default function AdminPaymentsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-500 disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-700 disabled:opacity-50"
                 >
                   {saving ? 'Rechazando...' : 'Confirmar Rechazo'}
                 </button>
