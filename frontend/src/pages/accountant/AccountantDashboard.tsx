@@ -51,7 +51,8 @@ const manualPaymentSchema = z.object({
   montoCOP: z.coerce
     .number({ error: 'Ingresa un monto numérico válido' })
     .int('El monto debe ser un valor en pesos, sin centavos')
-    .min(1000, 'El monto mínimo permitido es $1.000 COP'),
+    .min(1000, 'El monto mínimo permitido es $1.000 COP')
+    .max(999_999_999, 'El monto máximo permitido es $999.999.999 COP'),
 });
 
 // El formulario maneja la entrada del esquema (el monto llega como texto) y al enviar recibe la salida ya convertida
@@ -527,6 +528,8 @@ export default function AccountantDashboard() {
               </label>
               <select
                 id="manual-payment-usuario"
+                aria-invalid={errors.usuarioId ? 'true' : 'false'}
+                aria-describedby={errors.usuarioId ? 'manual-payment-usuario-error' : undefined}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                 {...register('usuarioId')}
               >
@@ -538,7 +541,7 @@ export default function AccountantDashboard() {
                 ))}
               </select>
               {errors.usuarioId && (
-                <p className="text-xs text-rose-400 mt-1">{errors.usuarioId.message}</p>
+                <p id="manual-payment-usuario-error" className="text-xs text-rose-400 mt-1">{errors.usuarioId.message}</p>
               )}
             </div>
 

@@ -296,7 +296,7 @@ export default function CompetitionsPage() {
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div>
                 <label htmlFor="competition-form-nombre" className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                   Nombre del Torneo

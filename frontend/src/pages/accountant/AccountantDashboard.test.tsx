@@ -152,6 +152,26 @@ describe('AccountantDashboard · ingreso manual', () => {
     registrar.mockRestore();
     viewModel.options = null;
   });
+
+  it('rechaza montos menores a $1.000 COP y enlaza los errores de miembro y monto con aria-describedby', async () => {
+    const registrar = vi.spyOn(viewModel, 'registerManualPayment');
+    viewModel.options = { members: [{ id: 4, nombre: 'Ana', apellido: 'Alarcón' }], memberships: [] };
+    renderAt('/accountant/dashboard?tab=manual');
+    const miembro = screen.getByLabelText('Miembro / Atleta');
+    const monto = screen.getByLabelText('Monto Recibido (COP)');
+
+    fireEvent.change(monto, { target: { value: '999' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y Contabilizar Ingreso' }));
+
+    await waitFor(() => expect(miembro).toHaveAccessibleDescription('Debes seleccionar un miembro'));
+    expect(miembro).toHaveAttribute('aria-invalid', 'true');
+    expect(monto).toHaveAccessibleDescription('El monto mínimo permitido es $1.000 COP');
+    expect(monto).toHaveAttribute('aria-invalid', 'true');
+    expect(registrar).not.toHaveBeenCalled();
+
+    registrar.mockRestore();
+    viewModel.options = null;
+  });
 });
 
 describe('AccountantDashboard · rechazo', () => {

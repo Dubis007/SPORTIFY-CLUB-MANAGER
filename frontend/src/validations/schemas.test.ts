@@ -145,6 +145,21 @@ describe('Validación de entradas y prevención XSS (competitionSchema, training
     expect(valida({ capacidadMaxima: 10.5 })).toBe(false);
   });
 
+  it('exige un costo de inscripción mínimo de $1.000 COP en competencias', () => {
+    const base = {
+      nombre: 'Copa Norte',
+      ubicacion: 'Patinódromo',
+      fechaInicio: '2026-11-15T08:00',
+      fechaFin: '2026-11-16T17:00',
+    };
+    const bajo = competitionSchema.safeParse({ ...base, costoInscripcionCOP: 999 });
+    expect(bajo.success).toBe(false);
+    expect(bajo.error?.issues[0]?.message).toContain('$1.000 COP');
+
+    const minimo = competitionSchema.safeParse({ ...base, costoInscripcionCOP: 1000 });
+    expect(minimo.success).toBe(true);
+  });
+
   it('escapa y limpia texto dinámico para renderizado seguro en React', () => {
     expect(sanitizeInputText('Torneo <b>Sub-17</b> <script>alert(1)</script>')).toBe(
       'Torneo Sub-17'

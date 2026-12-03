@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import TableRegion from '../../components/common/TableRegion';
+import FieldError from '../../components/common/FieldError';
 import toast from 'react-hot-toast';
 import {
   DollarSign,
@@ -28,6 +29,27 @@ import OverduePortfolioPanel from '../../components/payments/OverduePortfolioPan
 import PaymentFiltersBar from '../../components/payments/PaymentFiltersBar';
 import PaymentReviewButtons from '../../components/payments/PaymentReviewButtons';
 import { saldoFavorGeneradoTexto } from '../../utils/membershipDebt';
+import { MIN_PAYMENT_COP } from '../../services/api/paymentService';
+
+const MAX_PAYMENT_COP = 999_999_999;
+
+interface ManualPaymentErrors {
+  usuarioId?: string;
+  competenciaId?: string;
+  descripcionConcepto?: string;
+  montoCOP?: string;
+}
+
+const validateManualAmount = (raw: string): string | undefined => {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'Ingresa el monto del pago en COP.';
+  const amount = Number(trimmed);
+  if (!Number.isFinite(amount)) return 'Ingresa un monto numérico válido.';
+  if (!Number.isInteger(amount)) return 'El monto debe ser un valor en pesos, sin centavos.';
+  if (amount < MIN_PAYMENT_COP) return 'El monto mínimo permitido es $1.000 COP.';
+  if (amount > MAX_PAYMENT_COP) return 'El monto máximo permitido es $999.999.999 COP.';
+  return undefined;
+};
 
 export default function AdminPaymentsPage() {
   const captionId = useId();
@@ -70,6 +92,12 @@ export default function AdminPaymentsPage() {
     descripcionConcepto: '',
     montoCOP: '',
   });
+  const [manualErrors, setManualErrors] = useState<ManualPaymentErrors>({});
+  const [amountEdited, setAmountEdited] = useState(false);
+  const manualMemberRef = useRef<HTMLSelectElement>(null);
+  const manualCompetitionRef = useRef<HTMLSelectElement>(null);
+  const manualConceptRef = useRef<HTMLInputElement>(null);
+  const manualAmountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (typeof competitionService.getAll === 'function') {
@@ -109,12 +137,27 @@ export default function AdminPaymentsPage() {
 
   const handleManualPaymentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: ManualPaymentErrors = {};
+    if (!manualPayment.usuarioId) {
+      nextErrors.usuarioId = 'Debes seleccionar un miembro.';
+    }
     if (manualPayment.tipoPago === 'COMPETENCIA' && !manualPayment.competenciaId) {
-      toast.error('Debes seleccionar la competencia asociada al pago.');
-      return;
+      nextErrors.competenciaId = 'Debes seleccionar la competencia asociada al pago.';
     }
     if (manualPayment.tipoPago === 'OTRO' && !manualPayment.descripcionConcepto.trim()) {
-      toast.error('La descripción del concepto es obligatoria cuando el tipo de pago es OTRO.');
+      nextErrors.descripcionConcepto = 'La descripción del concepto es obligatoria cuando el tipo de pago es OTRO.';
+    }
+    const amountError = validateManualAmount(manualPayment.montoCOP);
+    if (amountError) {
+      nextErrors.montoCOP = amountError;
+    }
+
+    setManualErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      if (nextErrors.usuarioId) manualMemberRef.current?.focus();
+      else if (nextErrors.competenciaId) manualCompetitionRef.current?.focus();
+      else if (nextErrors.descripcionConcepto) manualConceptRef.current?.focus();
+      else if (nextErrors.montoCOP) manualAmountRef.current?.focus();
       return;
     }
 
@@ -132,7 +175,7 @@ export default function AdminPaymentsPage() {
         manualPayment.tipoPago === 'OTRO'
           ? manualPayment.descripcionConcepto.trim()
           : undefined,
-      montoCOP: parseFloat(manualPayment.montoCOP),
+      montoCOP: Number(manualPayment.montoCOP),
     };
 
     const created = await registerManualPayment(payload);
@@ -140,6 +183,8 @@ export default function AdminPaymentsPage() {
       toast.success(
         `Pago registrado y aprobado exitosamente.${saldoFavorGeneradoTexto(created.saldoFavorGeneradoCOP)}`
       );
+      setManualErrors({});
+      setAmountEdited(false);
       setManualPayment({
         usuarioId: '',
         membresiaId: '',
@@ -438,19 +483,25 @@ export default function AdminPaymentsPage() {
           <h2 className="font-bold text-lg text-slate-100 mb-4 flex items-center gap-2">
             <PlusCircle size={20} className="text-blue-400" /> Registrar Ingreso (Aprobado Inmediato)
           </h2>
-          <form onSubmit={handleManualPaymentSubmit} className="space-y-4">
+          <form onSubmit={handleManualPaymentSubmit} noValidate className="space-y-4">
             <div>
               <label htmlFor="manual-payment-member" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
                 Miembro
               </label>
               <select
+                ref={manualMemberRef}
                 id="manual-payment-member"
                 required
-                className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                aria-invalid={manualErrors.usuarioId ? 'true' : 'false'}
+                aria-describedby={manualErrors.usuarioId ? 'manual-payment-member-error' : undefined}
+                className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500 aria-[invalid=true]:border-rose-500"
                 value={manualPayment.usuarioId}
-                onChange={(e) =>
-                  setManualPayment({ ...manualPayment, usuarioId: e.target.value })
-                }
+                onChange={(e) => {
+                  setManualPayment({ ...manualPayment, usuarioId: e.target.value });
+                  if (manualErrors.usuarioId && e.target.value) {
+                    setManualErrors((prev) => ({ ...prev, usuarioId: undefined }));
+                  }
+                }}
               >
                 <option value="">Seleccione el miembro...</option>
                 {options.members.map((m) => (
@@ -459,6 +510,7 @@ export default function AdminPaymentsPage() {
                   </option>
                 ))}
               </select>
+              <FieldError id="manual-payment-member-error" message={manualErrors.usuarioId} />
             </div>
             <div>
               <label htmlFor="manual-payment-type" className="block text-xs font-semibold uppercase text-slate-300 mb-1">
@@ -468,12 +520,17 @@ export default function AdminPaymentsPage() {
                 id="manual-payment-type"
                 className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
                 value={manualPayment.tipoPago}
-                onChange={(e) =>
+                onChange={(e) => {
                   setManualPayment({
                     ...manualPayment,
                     tipoPago: e.target.value as TipoPago,
-                  })
-                }
+                  });
+                  setManualErrors((prev) => ({
+                    ...prev,
+                    competenciaId: undefined,
+                    descripcionConcepto: undefined,
+                  }));
+                }}
               >
                 <option value="MENSUALIDAD_TOTAL">MENSUALIDAD TOTAL (Liquidación / Plan)</option>
                 <option value="ABONO_PARCIAL">ABONO PARCIAL (Sin recargos)</option>
@@ -510,9 +567,12 @@ export default function AdminPaymentsPage() {
                   Competencia Asociada (Obligatoria *)
                 </label>
                 <select
+                  ref={manualCompetitionRef}
                   id="manual-payment-competition"
                   required
-                  className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                  aria-invalid={manualErrors.competenciaId ? 'true' : 'false'}
+                  aria-describedby={manualErrors.competenciaId ? 'manual-payment-competition-error' : undefined}
+                  className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500 aria-[invalid=true]:border-rose-500"
                   value={manualPayment.competenciaId}
                   onChange={(e) => {
                     const compId = e.target.value;
@@ -524,6 +584,9 @@ export default function AdminPaymentsPage() {
                         ? String(found.costoInscripcionCOP)
                         : manualPayment.montoCOP,
                     });
+                    if (manualErrors.competenciaId && compId) {
+                      setManualErrors((prev) => ({ ...prev, competenciaId: undefined }));
+                    }
                   }}
                 >
                   <option value="">Seleccione la competencia...</option>
@@ -533,6 +596,7 @@ export default function AdminPaymentsPage() {
                     </option>
                   ))}
                 </select>
+                <FieldError id="manual-payment-competition-error" message={manualErrors.competenciaId} />
               </div>
             )}
             {manualPayment.tipoPago === 'OTRO' && (
@@ -541,17 +605,24 @@ export default function AdminPaymentsPage() {
                   Descripción del Concepto (Obligatoria *)
                 </label>
                 <input
+                  ref={manualConceptRef}
                   id="manual-payment-concept"
                   type="text"
                   maxLength={300}
                   required
+                  aria-invalid={manualErrors.descripcionConcepto ? 'true' : 'false'}
+                  aria-describedby={manualErrors.descripcionConcepto ? 'manual-payment-concept-error' : undefined}
                   placeholder="Ej. Uniforme oficial de competencia, patines..."
                   value={manualPayment.descripcionConcepto}
-                  onChange={(e) =>
-                    setManualPayment({ ...manualPayment, descripcionConcepto: e.target.value })
-                  }
-                  className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                  onChange={(e) => {
+                    setManualPayment({ ...manualPayment, descripcionConcepto: e.target.value });
+                    if (manualErrors.descripcionConcepto && e.target.value.trim()) {
+                      setManualErrors((prev) => ({ ...prev, descripcionConcepto: undefined }));
+                    }
+                  }}
+                  className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500 aria-[invalid=true]:border-rose-500"
                 />
+                <FieldError id="manual-payment-concept-error" message={manualErrors.descripcionConcepto} />
               </div>
             )}
             <div>
@@ -559,17 +630,33 @@ export default function AdminPaymentsPage() {
                 Monto (COP)
               </label>
               <input
+                ref={manualAmountRef}
                 id="manual-payment-amount"
                 type="number"
                 required
-                min="1000"
+                min={MIN_PAYMENT_COP}
+                max={MAX_PAYMENT_COP}
+                step={1}
+                aria-invalid={manualErrors.montoCOP ? 'true' : 'false'}
+                aria-describedby={manualErrors.montoCOP ? 'manual-payment-amount-error' : undefined}
                 value={manualPayment.montoCOP}
-                onChange={(e) =>
-                  setManualPayment({ ...manualPayment, montoCOP: e.target.value })
-                }
-                className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400 outline-none focus:border-blue-500"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setManualPayment({ ...manualPayment, montoCOP: val });
+                  setAmountEdited(true);
+                  if (manualErrors.montoCOP && !validateManualAmount(val)) {
+                    setManualErrors((prev) => ({ ...prev, montoCOP: undefined }));
+                  }
+                }}
+                onBlur={() => {
+                  if (!amountEdited) return;
+                  const err = validateManualAmount(manualPayment.montoCOP);
+                  if (err) setManualErrors((prev) => ({ ...prev, montoCOP: err }));
+                }}
+                className="w-full border border-slate-800 bg-slate-950 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400 outline-none focus:border-blue-500 aria-[invalid=true]:border-rose-500"
                 placeholder="120000"
               />
+              <FieldError id="manual-payment-amount-error" message={manualErrors.montoCOP} />
             </div>
             <button
               type="submit"

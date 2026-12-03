@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AdminPaymentsPage from './AdminPaymentsPage';
 
 const viewModel = vi.hoisted(() => ({
@@ -55,5 +55,33 @@ describe('AdminPaymentsPage', () => {
     expect(aprobar).toHaveBeenCalledExactlyOnceWith(42);
     aprobar.mockRestore();
     viewModel.payments = [];
+  });
+
+  it('el ingreso manual exige mínimo $1.000 COP y enlaza el error al campo con aria-describedby', async () => {
+    const registrar = vi.spyOn(viewModel, 'registerManualPayment');
+    viewModel.options = { members: [{ id: 4, nombre: 'Ana', apellido: 'Alarcón' }], memberships: [] };
+    render(<AdminPaymentsPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Registrar Ingreso Manual/i }));
+    const miembro = screen.getByLabelText('Miembro');
+    const monto = screen.getByLabelText('Monto (COP)');
+
+    fireEvent.change(miembro, { target: { value: '4' } });
+    fireEvent.change(monto, { target: { value: '500' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar Pago en Sistema' }));
+
+    await waitFor(() => expect(monto).toHaveAccessibleDescription(/mínimo permitido es \$1\.000 COP/i));
+    expect(monto).toHaveAttribute('aria-invalid', 'true');
+    expect(monto).toHaveFocus();
+    expect(registrar).not.toHaveBeenCalled();
+
+    fireEvent.change(monto, { target: { value: '1000' } });
+    expect(monto).toHaveAttribute('aria-invalid', 'false');
+    expect(monto).not.toHaveAccessibleDescription();
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar Pago en Sistema' }));
+
+    await waitFor(() => expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ usuarioId: 4, montoCOP: 1000 })));
+    registrar.mockRestore();
+    viewModel.options = { members: [], memberships: [] };
   });
 });

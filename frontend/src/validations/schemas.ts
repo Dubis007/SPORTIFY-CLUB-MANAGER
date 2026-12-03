@@ -61,6 +61,7 @@ export const competitionSchema = z
     costoInscripcionCOP: z.coerce
       .number({ error: 'Ingresa un valor válido para la inscripción' })
       .min(1000, 'El costo mínimo de inscripción es $1.000 COP')
+      .max(999_999_999, 'El costo máximo de inscripción es $999.999.999 COP')
       .default(50000),
     descripcion: optionalSafeString(),
   })
