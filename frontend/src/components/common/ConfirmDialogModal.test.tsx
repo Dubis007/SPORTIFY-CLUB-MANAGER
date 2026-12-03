@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import ConfirmDialogModal from './ConfirmDialogModal';
 
 describe('ConfirmDialogModal', () => {
-  it('renderiza diálogo accesible, ejecuta confirmación y soporta cierre con Escape', () => {
+  it('renderiza diálogo accesible, ejecuta confirmación y soporta cierre con Escape', async () => {
     const onConfirm = vi.fn();
     const onClose = vi.fn();
 
@@ -19,17 +19,26 @@ describe('ConfirmDialogModal', () => {
       />
     );
 
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).not.toHaveAttribute('aria-modal');
     expect(screen.getByText('Eliminar registro')).toBeInTheDocument();
 
-    // Verifica que el foco inicial recae en el botón seguro ("Cancelar") para evitar patrones oscuros
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    // Verifica que el foco inicial recae en el botón seguro ("Cancelar") con autofocus para evitar patrones oscuros
+    const cancelBtn = screen.getByRole('button', { name: 'Cancelar' });
+    expect(cancelBtn).toHaveAttribute('autofocus');
+    expect(cancelBtn).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
 
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    // En <dialog> nativo Esc dispara `cancel` y, si no se previene, cierra el diálogo y dispara `close`
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    fireEvent(dialog, cancelEvent);
+    expect(cancelEvent.defaultPrevented).toBe(false);
+    (dialog as HTMLDialogElement).close();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('muestra estado de espera cómodo (Procesando...) y bloquea cierre accidental mientras procesa', () => {
@@ -46,10 +55,13 @@ describe('ConfirmDialogModal', () => {
       />
     );
 
+    const dialog = screen.getByRole('alertdialog');
     expect(screen.getByRole('button', { name: 'Procesando...' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    fireEvent(dialog, cancelEvent);
+    expect(cancelEvent.defaultPrevented).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });
 });

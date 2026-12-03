@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, ShieldAlert, CheckCircle2, X } from 'lucide-react';
+import { markAutofocus } from '../../utils/dialogAutofocus';
 
 export type ConfirmDialogVariant = 'danger' | 'warning' | 'primary';
 
@@ -102,115 +103,112 @@ export default function ConfirmDialogModal({
   const titleId = useId();
   const descriptionId = useId();
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  // Se registra antes de mover el foco al diálogo: al cerrarse vuelve al control que lo abrió, si sigue en la página
+  // <dialog> nativo con showModal(): el navegador deja inerte la página, contiene el foco, cierra con Esc y
+  // devuelve el foco al control que lo abrió.
   useEffect(() => {
-    if (!isOpen) return;
-    const invoker = document.activeElement;
-    return () => {
-      if (invoker instanceof HTMLElement && invoker.isConnected) invoker.focus();
-    };
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
+    }
   }, [isOpen]);
 
+  // Si cambia el paso dentro de una doble confirmación mientras el diálogo sigue abierto, devolver el foco al botón seguro
   useEffect(() => {
-    if (!isOpen) return;
-    // UX ética sin patrones oscuros: enfocar por defecto la acción segura ("Cancelar")
-    // para evitar confirmaciones destructivas accidentales al presionar Enter o Espacio.
-    cancelButtonRef.current?.focus();
+    if (isOpen && dialogRef.current?.open) {
+      cancelButtonRef.current?.focus();
+    }
+  }, [isOpen, title, description]);
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loading) {
-        onClose();
-        return;
-      }
+  const handleCancel = (event: React.SyntheticEvent<HTMLDialogElement>) => {
+    if (loading) {
+      event.preventDefault();
+    }
+  };
 
-      if (event.key === 'Tab' && dialogRef.current) {
-        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        );
-        if (focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
+  const handleRequestClose = () => {
+    if (loading) return;
+    dialogRef.current?.close();
+  };
 
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, loading, onClose]);
-
-  if (!isOpen) return null;
+  const handleDialogClose = () => {
+    if (isOpen && !dialogRef.current?.open) {
+      onClose();
+    }
+  };
 
   const { iconBox, button, Icon } = VARIANT_STYLES[variant];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
+    <dialog
+      ref={dialogRef}
       role="alertdialog"
-      aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
+      onCancel={handleCancel}
+      onClose={handleDialogClose}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
     >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div
-              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${iconBox}`}
-              aria-hidden="true"
+      {isOpen && (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${iconBox}`}
+                aria-hidden="true"
+              >
+                <Icon size={20} />
+              </div>
+              <div>
+                <h1 id={titleId} className="text-base font-bold text-slate-100">
+                  {title}
+                </h1>
+                <p id={descriptionId} className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                  {description}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleRequestClose}
+              aria-label="Cerrar confirmación"
+              className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
             >
-              <Icon size={20} />
-            </div>
-            <div>
-              <h2 id={titleId} className="text-base font-bold text-slate-100">
-                {title}
-              </h2>
-              <p id={descriptionId} className="mt-1.5 text-xs text-slate-300 leading-relaxed">
-                {description}
-              </p>
-            </div>
+              <X size={16} aria-hidden="true" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onClose}
-            aria-label="Cerrar confirmación"
-            className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-800 pt-4">
-          <button
-            ref={cancelButtonRef}
-            type="button"
-            disabled={loading}
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-40 transition-colors"
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void onConfirm()}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors ${button}`}
-          >
-            {loading ? 'Procesando...' : confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+          <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-800 pt-4">
+            <button
+              ref={(node) => {
+                cancelButtonRef.current = node;
+                markAutofocus(node);
+              }}
+              type="button"
+              disabled={loading}
+              onClick={handleRequestClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-40 transition-colors"
+            >
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void onConfirm()}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors ${button}`}
+            >
+              {loading ? 'Procesando...' : confirmLabel}
+            </button>
+          </div>
+        </>
+      )}
+    </dialog>
   );
 }
