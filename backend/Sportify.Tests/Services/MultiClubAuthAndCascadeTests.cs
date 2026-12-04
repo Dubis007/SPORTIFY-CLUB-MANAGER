@@ -232,4 +232,16 @@ public class MultiClubAuthAndCascadeTests
         Assert.False(reactivado.ClubSuspendido);
         Assert.True(reactivado.AptoBeneficiosComerciales);
     }
+
+    [Fact]
+    public void MultiClubSchemaInitializer_RolesBootstrapSetsCreadoEnDescripcionAndRepairsZeroDates()
+    {
+        var sql = Sportify.Infrastructure.Persistence.MultiClubSchemaInitializer.EnsureRolesAndOfficialSedesSql;
+
+        Assert.Contains("INSERT IGNORE INTO Roles (Id, Nombre, Descripcion, CreadoEn)", sql);
+        Assert.Contains("(5, 'SUPERADMIN'", sql);
+        Assert.Contains("UTC_TIMESTAMP()", sql);
+        Assert.Contains("UPDATE Roles", sql);
+        Assert.Contains("LIKE '0000%'", sql);
+    }
 }

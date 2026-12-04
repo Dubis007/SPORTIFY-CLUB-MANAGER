@@ -16,6 +16,29 @@ public static class MultiClubSchemaInitializer
 {
     private static readonly ConcurrentDictionary<string, bool> FullyInitializedDatabases = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// SQL idempotente que asegura los 5 roles (con <c>Descripcion</c> y <c>CreadoEn</c> válidos para evitar fechas
+    /// <c>0000-00-00</c> en MariaDB sobre bases preexistentes), repara cualquier <c>CreadoEn</c> en cero y sella las sedes oficiales.
+    /// </summary>
+    public const string EnsureRolesAndOfficialSedesSql = @"
+                    INSERT IGNORE INTO Roles (Id, Nombre, Descripcion, CreadoEn) VALUES
+                        (1, 'ADMIN', 'Administrador de club', UTC_TIMESTAMP()),
+                        (2, 'CONTADOR', 'Contador financiero de club', UTC_TIMESTAMP()),
+                        (3, 'ENTRENADOR', 'Entrenador deportivo de club', UTC_TIMESTAMP()),
+                        (4, 'MIEMBRO', 'Deportista miembro de club', UTC_TIMESTAMP()),
+                        (5, 'SUPERADMIN', 'Propietario global SaaS multi-club', UTC_TIMESTAMP());
+
+                    UPDATE Roles
+                    SET CreadoEn = UTC_TIMESTAMP()
+                    WHERE CAST(CreadoEn AS CHAR) LIKE '0000%';
+
+                    UPDATE Roles
+                    SET Descripcion = 'Propietario global SaaS multi-club'
+                    WHERE Nombre = 'SUPERADMIN' AND (Descripcion IS NULL OR Descripcion = '');
+
+                    UPDATE Sedes SET CodigoOficial = 'ESCUELA' WHERE Id = 1 AND CodigoOficial IS NULL;
+                    UPDATE Sedes SET CodigoOficial = 'CLUB' WHERE Id = 2 AND CodigoOficial IS NULL;";
+
     public static bool EnsureSchemaAndBackfill(string connectionString)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -152,16 +175,7 @@ public static class MultiClubSchemaInitializer
 
             using (var roleCmd = conn.CreateCommand())
             {
-                roleCmd.CommandText = @"
-                    INSERT IGNORE INTO Roles (Id, Nombre) VALUES
-                        (1, 'ADMIN'),
-                        (2, 'CONTADOR'),
-                        (3, 'ENTRENADOR'),
-                        (4, 'MIEMBRO'),
-                        (5, 'SUPERADMIN');
-
-                    UPDATE Sedes SET CodigoOficial = 'ESCUELA' WHERE Id = 1 AND CodigoOficial IS NULL;
-                    UPDATE Sedes SET CodigoOficial = 'CLUB' WHERE Id = 2 AND CodigoOficial IS NULL;";
+                roleCmd.CommandText = EnsureRolesAndOfficialSedesSql;
                 roleCmd.ExecuteNonQuery();
             }
 
