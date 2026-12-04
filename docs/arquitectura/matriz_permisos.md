@@ -1,8 +1,8 @@
 # 🔐 Matriz de Permisos por Rol – SPORTIFY CLUB MANAGER
 
-> **Versión:** 1.1.0  
-> **Fecha:** 2026-12-02  
-> **Sistema:** Role-Based Access Control (RBAC)  
+> **Versión:** 1.2.0  
+> **Fecha:** 2026-12-04  
+> **Sistema:** Role-Based Access Control (RBAC) + Aislamiento Multi-Club (`ClubId`)  
 > **Proyecto:** SPORTIFY CLUB MANAGER
 
 ---
@@ -24,10 +24,11 @@ La implementación técnica se apoya en **ASP.NET Core** con políticas de autor
 
 | Ícono | Rol | Descripción General |
 |-------|-----|---------------------|
-| 👑 | **ADMIN** | Administrador del sistema. Posee control total sobre usuarios, sedes, entrenamientos, competencias y reportes. Es el único que puede gestionar la estructura del sistema. |
-| 💰 | **CONTADOR** | Responsable financiero del club. Gestiona y valida pagos, aprueba o rechaza comprobantes de pago y genera reportes financieros detallados. |
-| 🏋️ | **ENTRENADOR** | Profesional de entrenamiento. Gestiona sus propias sesiones, registra y corrige asistencia de sus grupos, y realiza evaluaciones de desempeño a los miembros. |
-| 🧑‍🤝‍🧑 | **MIEMBRO** | Usuario final del club. Puede registrar y visualizar sus propios pagos, subir comprobantes, inscribirse a competencias disponibles y consultar su información personal. |
+| 🛡️ | **SUPERADMIN** | Propietario / operador SaaS global (`ClubId = null`). Gestiona clubes clientes (`/superadmin`), licencias y cobros SaaS, suspensión/reactivación en cascada por falta de pago, administradores de cada club, bitácora global y **Modo Soporte Operativo** (`X-Sportify-Club-Id`) sobre cualquier club sin perder trazabilidad. |
+| 👑 | **ADMIN** | Administrador asignado a un único club (`ClubId`). Posee control total sobre usuarios, sedes (ESCUELA, CLUB y sedes propias), planes, entrenamientos, competencias y reportes **exclusivamente dentro de su club**. |
+| 💰 | **CONTADOR** | Responsable financiero de su club (`ClubId`). Gestiona y valida pagos, aprueba o rechaza comprobantes de pago y genera reportes financieros detallados de su organización. |
+| 🏋️ | **ENTRENADOR** | Profesional de entrenamiento de su club (`ClubId`). Gestiona sus propias sesiones, registra y corrige asistencia de sus grupos, y realiza evaluaciones de desempeño a los miembros de su club. |
+| 🧑‍🤝‍🧑 | **MIEMBRO** | Usuario final de su club (`ClubId`). Puede registrar y visualizar sus propios pagos, subir comprobantes, consultar su Carnet QR, inscribirse a competencias disponibles de su club y consultar su información personal. |
 
 ---
 
@@ -276,7 +277,10 @@ Los permisos marcados con 🔒 no dependen únicamente del rol, sino también de
 
 | **Membresía al día** | `DELETE /api/memberships/{id}` solo se permite si el pre-chequeo (`delete-check`) confirma 0 cuotas vencidas, 0 cuotas por pagar, 0 pagos en revisión y sin saldo a favor aplicado en otra membresía; en caso contrario responde `400` y debe usarse «Desactivar». | ADMIN |
 | **Pago con comprobante** | `PATCH /api/payments/{id}/approve` rechaza con `400` pagos no manuales sin comprobante adjunto; los pagos manuales en caja (`POST /api/payments/manual`) se aprueban directamente. | ADMIN, CONTADOR |
-| **Modalidad oficial activa** | Desactivar ESCUELA o CLUB requiere que la otra modalidad oficial permanezca activa para recibir el traslado automático de deportistas; nunca pueden quedar ambas inactivas. | ADMIN |
+| **Modalidad oficial activa** | Desactivar ESCUELA o CLUB requiere que la otra modalidad oficial del mismo club permanezca activa para recibir el traslado automático de deportistas; nunca pueden quedar ambas inactivas. | ADMIN, SUPERADMIN (soporte) |
+| **Aislamiento por `ClubId`** | Ningún usuario de club (`ADMIN`, `CONTADOR`, `ENTRENADOR`, `MIEMBRO`) puede leer ni modificar recursos de otro club (`404 Not Found`); cualquier cabecera `X-Sportify-Club-Id` enviada por estos roles es ignorada. | ADMIN, CONTADOR, ENTRENADOR, MIEMBRO |
+| **Club operativo (suspensión en cascada)** | Si el club está suspendido (`!Activo` o `EstadoLicencia = SUSPENDIDO_PAGO`), todos sus roles reciben `403 ProblemDetails` (`code = "CLUB_SUSPENDED"`) en login, renovación y peticiones con JWT activo, y sus carnets QR públicos informan `CLUB_SUSPENDIDO`. | ADMIN, CONTADOR, ENTRENADOR, MIEMBRO |
+| **Modo Soporte Operativo** | `SUPERADMIN` opera en rutas de club únicamente enviando `X-Sportify-Club-Id` (sin ella recibe `400`). Además, tiene acceso exclusivo a `/api/superadmin/*` y `POST /auth/revoke-club-sessions` en MS1. | SUPERADMIN |
 
 > **Nota de implementación:** Todas las validaciones condicionales se centralizan en la **capa de servicios** (`Services/`) y **nunca** se delegan al cliente. La API devuelve `403 Forbidden` por falta de permisos o `400 Bad Request` (`application/problem+json`) cuando una regla de negocio bloquea la operación.
 
@@ -313,21 +317,24 @@ Los permisos marcados con 🔒 no dependen únicamente del rol, sino también de
 ┌─────────────────────────────────────────────────────────────┐
 │                    RESUMEN DE ACCESO POR ROL                │
 ├──────────────┬──────────────────────────────────────────────┤
-│  👑 ADMIN    │ Acceso total al sistema. Sin restricciones.  │
-│              │ Único que puede configurar estructura base.  │
+│ 🛡️SUPERADMIN │ Gobierno SaaS global: clubes, licencias,     │
+│              │ suspensión en cascada y soporte por club.    │
 ├──────────────┼──────────────────────────────────────────────┤
-│ 💰 CONTADOR  │ Dominio financiero: pagos, comprobantes      │
-│              │ y reportes de ingresos. Sin acceso operativo.│
+│  👑 ADMIN    │ Acceso total dentro de su club asignado      │
+│              │ (aislado por ClubId). Sin ver otros clubes.  │
 ├──────────────┼──────────────────────────────────────────────┤
-│ 🏋️ENTRENADOR │ Dominio operativo: sus sesiones, asistencia  │
-│              │ y evaluaciones propias. Sin acceso financiero│
+│ 💰 CONTADOR  │ Dominio financiero de su club: pagos,        │
+│              │ comprobantes y reportes. Sin acceso operativo│
 ├──────────────┼──────────────────────────────────────────────┤
-│  🧑 MIEMBRO  │ Solo su información personal: pagos propios, │
-│              │ membresía, comprobantes e inscripciones.     │
+│ 🏋️ENTRENADOR │ Dominio operativo de su club: sus sesiones,  │
+│              │ asistencia y evaluaciones propias.           │
+├──────────────┼──────────────────────────────────────────────┤
+│  🧑 MIEMBRO  │ Solo su información personal en su club:     │
+│              │ pagos, membresía, carnet QR e inscripciones. │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
 ---
 
 *Documento generado para el proyecto **SPORTIFY CLUB MANAGER** — Arquitectura del Sistema.*  
-*Última actualización: 2026-12-02 | Responsable: Equipo de Arquitectura Full Stack.*
+*Última actualización: 2026-12-04 | Responsable: Equipo de Arquitectura Full Stack.*

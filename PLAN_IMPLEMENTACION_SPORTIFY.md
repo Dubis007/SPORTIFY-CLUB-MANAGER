@@ -1547,7 +1547,7 @@ Además, sobre `1bba1bf2`:
 
 ### L.6 Pendientes
 
-1. **Publicación.** Hay **39 commits locales** sobre `origin` (`0d20d4e6`), sin cargar: por la respuesta 16, nada se carga hasta tener todo listo (`git push` lo hará el responsable junto con su limpieza final del sembrador de demostración).
+1. **Publicación.** Hay **45 commits locales** sobre `origin` (`0d20d4e6`), sin cargar: por la respuesta 16, nada se carga hasta tener todo listo (`git push` lo hará el responsable junto con su limpieza final del sembrador de demostración).
 2. **Dependencias del frontend (Resuelto — 3 de diciembre de 2026):** `frontend/node_modules` y `frontend/package-lock.json` quedaron sincronizados con `react-router@7.18.7` y **ESLint 10 (`10.16.0`)** + plugins compatibles (`@eslint/js@10.0.1`, `typescript-eslint@8.74.0`, `eslint-plugin-react-hooks@7.1.1`, `eslint-plugin-react-refresh@0.5.8`, `globals@17.15.0`) y flat config nativa (`defineConfig` + `globalIgnores`) (`7a57dc92`, `775b8c21`), con `0` vulnerabilidades en `npm audit`.
 3. **Antes del próximo despliegue en Render:** `JwtSettings__Secret` y `EncryptionSettings__MasterKey` (H.4).
 4. **Docker:** las imágenes todavía no se construyen (respuesta 17).
@@ -1594,3 +1594,20 @@ No hay llaves reales: las de `prod-check` se generan al azar en cada ejecución 
 - **Árbol de trabajo:** todo este ciclo quedó confirmado en commits atómicos. Los 4 archivos locales del sembrador demo (`Program.cs`, `package.json`, `DemoClubSeeder.cs`, `DemoClubSeederTests.cs`) y los 2 stashes de GitHub Desktop siguen intactos.
 - **Skill:** `modern-web-guidance` (guías `dialog`, `accessibility` y `color`).
 - **Evidencias:** `PROYECTO\Evidencias_Prueba_Navegador_2026-11-25\`.
+
+### L.9 Arquitectura SaaS Multi-Club, `SUPERADMIN` y suspensión en cascada (4 de diciembre de 2026)
+
+- **Commits de esta entrega (6):**
+  1. `3f9c9d73` — `feat(domain): modelar clubes licencias SaaS y aislamiento multi-club por ClubId`
+  2. `c9bed972` — `feat(auth): implementar bloqueo en cascada por club y estado suspendido en QR`
+  3. `86bdb5f8` — `feat(microservices): soportar rol superadmin y aislamiento de sesiones y analitica por club`
+  4. `2d8a018a` — `feat(api): agregar endpoints de superadmin licencias SaaS y soporte multi-club`
+  5. `b5f19e6c` — `feat(frontend): implementar consola superadmin modo soporte y estado QR suspendido`
+  6. Documentación técnica, reglas `RN-15`–`RN-17`, matriz de permisos, guía de instalación y [`docs/arquitectura/guia_licencias_saas.md`](docs/arquitectura/guia_licencias_saas.md).
+- **Alcance implementado y verificado:**
+  - **Aislamiento Multi-Club total (`ClubId`):** cada club (p. ej. *Hormigueros* vs. *Panteras*) dispone de sus propias sedes oficiales `ESCUELA`/`CLUB` (`Sedes.CodigoOficial`), libertad para crear sedes adicionales y 100 % de aislamiento en usuarios, planes, membresías, pagos, comprobantes, liquidaciones, entrenamientos, competencias, bitácora, MS1 (`club_id`) y MS2 (`CORE_API_LIVE` filtrado por club). Sin tocar `Program.cs` (auto-inicialización por `MultiClubSchemaInterceptor` + `MultiClubBootstrapHostedService`).
+  - **Suspensión en cascada y Carnet QR dinámico:** suspender un club por falta de pago bloquea al instante el login, la renovación y los JWT abiertos de todos sus roles (`403 ProblemDetails`, `code = "CLUB_SUSPENDED"`) sin afectar a otros clubes; los carnets QR públicos del club pasan dinámicamente a `CLUB_SUSPENDIDO` (*«CLUB SUSPENDIDO TEMPORALMENTE»*) y recuperan `ACTIVO` automáticamente al registrar el pago de la licencia SaaS.
+  - **Consola `/superadmin` + Modo Soporte Operativo:** tablero de clubes, cobros de licencia (`MENSUAL`/`SEMESTRAL`/`ANUAL`), guía comercial SaaS, inspección/gestión de administradores y botón *«Operar»* (`X-Sportify-Club-Id`) con banner visible y trazabilidad real de `SUPERADMIN` en `AuditLogs`.
+- **Pruebas automatizadas vigentes:** **1.202 en verde** (`733` Backend `.NET 10 Release` sin `DemoClubSeederTests` + `53` Microservicios `5` suites + `416` Frontend `62` archivos en Vitest a 2 procesos); `typecheck`, `eslint@10.16.0` (`0` errores), `npm run build` OK; NuGet y `npm audit` en **0 vulnerabilidades**.
+- **Verificación E2E aislada (`sportify_e2e` en `5200`/`5201`/`5202`/`5273`, sin capturas):** **15/15 PASS** (aprovisionamiento Hormigueros/Panteras, sedes propias, aislamiento total e IDOR `404` + rechazo de cabecera `X-Sportify-Club-Id` falsificada, MS1 aislamiento y revocación por club, suspensión en cascada sobre los 4 roles sin impactar a Hormigueros, QR `CLUB_SUSPENDIDO` -> `ACTIVO` tras pago de licencia, Modo Soporte Operativo + MS2 `$60.000` aislados para Hormigueros, **12 revisiones WCAG `axe-core` en oscuro y claro con 0 violaciones**, `0` `pageErrors`, `0` HTTP `5xx`). `sportify_e2e` borrada al finalizar; `sportify_db` y los 4 archivos locales del sembrador intactos.
+- **Skill:** `modern-web-guidance` (guías `dialog`, `responsive-table`, `tabs`, `color` y `accessibility`).

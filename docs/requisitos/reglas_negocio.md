@@ -21,9 +21,12 @@ Las reglas de negocio definen las condiciones y restricciones bajo las cuales op
 | RN-09 | Asistencia registrada por el ENTRENADOR   | Solo el ENTRENADOR responsable de una actividad puede registrar asistencia en ella.               | Asistencia, Entrenamientos  |
 | RN-10 | Comprobantes cargados solo por el MIEMBRO | Solo el MIEMBRO puede cargar el comprobante de su propio pago.                                    | Comprobantes                |
 | RN-11 | Código QR del carnet siempre vigente      | Si cambian los datos que muestra el carnet se genera otro código QR y el anterior deja de servir. | Carnet                      |
-| RN-12 | Sedes y modalidades oficiales ESCUELA/CLUB| Una sede se activa o desactiva y solo se elimina si ningún usuario ni entrenamiento la usó. ESCUELA y CLUB no se eliminan, pero sí se puede desactivar una (trasladando sus deportistas a la otra oficial); nunca se desactivan ambas a la vez. | Sedes |
-| RN-13 | Al menos un plan activo                   | Un plan se activa o desactiva cuando se quiera y se elimina si ninguna membresía lo usa, pero siempre queda al menos un plan activo. | Planes |
-| RN-14 | Aviso de documento provisional por rol    | El aviso/toast para actualizar documento provisional (`PROV-`) se muestra únicamente a MIEMBRO y ENTRENADOR, nunca a ADMIN ni CONTADOR. | Alertas, Perfil |
+| RN-12 | Sedes y modalidades oficiales ESCUELA/CLUB| Cada club posee sus propias modalidades oficiales ESCUELA y CLUB (`CodigoOficial`) y puede crear sedes adicionales aisladas. Una sede común se activa, desactiva o elimina solo sin historial; ESCUELA y CLUB no se eliminan, pero se puede desactivar una trasladando sus deportistas a la otra oficial del mismo club (nunca ambas a la vez). | Sedes, Multi-Club |
+| RN-13 | Al menos un plan activo                   | Un plan se activa o desactiva cuando se quiera y se elimina si ninguna membresía lo usa, pero siempre queda al menos un plan activo dentro de cada club. | Planes |
+| RN-14 | Aviso de documento provisional por rol    | El aviso/toast para actualizar documento provisional (`PROV-`) se muestra únicamente a MIEMBRO y ENTRENADOR, nunca a ADMIN, CONTADOR ni SUPERADMIN. | Alertas, Perfil |
+| RN-15 | Aislamiento total Multi-Club (`ClubId`)   | Cada organización deportiva cliente (p. ej. Hormigueros, Panteras) opera con datos 100 % aislados por `ClubId` (usuarios, sedes, planes, membresías, pagos, entrenamientos, competencias, bitácora, MS1 y MS2). Los intentos cruzados responden `404` y la cabecera `X-Sportify-Club-Id` se ignora para roles que no sean `SUPERADMIN`. | Transversal, Multi-Club |
+| RN-16 | Gobierno `SUPERADMIN` y suspensión en cascada | Solo `SUPERADMIN` gestiona clubes, licencias SaaS y cobros. Suspender un club bloquea inmediatamente en cascada el login, renovación y JWT activos de todos sus roles (`403 CLUB_SUSPENDED`) sin afectar a otros clubes. `SUPERADMIN` puede entrar en Modo Soporte Operativo sobre un club auditando su identidad real. | SuperAdmin, Auth, Auditoría |
+| RN-17 | Carnet QR dinámico en club suspendido     | Mientras un club está suspendido en cascada, la verificación pública de cualquiera de sus carnets QR responde `EstadoCarnet = CLUB_SUSPENDIDO` (*«CLUB SUSPENDIDO TEMPORALMENTE»*) y `aptoBeneficiosComerciales = false`, recuperando `ACTIVO` al reactivarse el club. | Carnet QR, SuperAdmin |
 
 ---
 
@@ -216,7 +219,30 @@ public class AttendanceController { }
 ### RN-14 — Aviso de documento provisional según rol
 
 - El aviso y el toast inmediato para reemplazar un número de documento provisional (`PROV-`) en `GET /api/alerts` (`requiereActualizarDocumentoPropio` y `ACTUALIZAR_DOCUMENTO_PROVISIONAL`) aplica **exclusivamente** a los roles `MIEMBRO` y `ENTRENADOR` (`2e2116a4`, `2e488812`).
-- Los roles `ADMIN` y `CONTADOR` nunca reciben ese aviso ni el toast en su campana de alertas.
+- Los roles `ADMIN`, `CONTADOR` y `SUPERADMIN` nunca reciben ese aviso ni el toast en su campana de alertas.
+
+---
+
+### RN-15 — Aislamiento total Multi-Club (`ClubId`) y sedes independientes por club
+
+- Cada club cliente (`Clubes`) tiene datos 100 % independientes: usuarios, sedes (sus propias modalidades oficiales `ESCUELA` y `CLUB` identificadas por `Sedes.CodigoOficial` más sedes adicionales propias), planes, membresías, pagos, comprobantes, saldo a favor, liquidaciones mensuales, entrenamientos, asistencias, competencias, inscripciones, evaluaciones, fichas médicas y bitácora (`3f9c9d73`).
+- `SportifyDbContext` aplica filtros globales por `ClubId` y sella automáticamente el `ClubId` del club actual en cada inserción. Las consultas cruzadas entre clubes por ID responden `404 Not Found` y la cabecera `X-Sportify-Club-Id` se ignora por completo para cualquier rol distinto de `SUPERADMIN`.
+- Microservicio 1 (`:5101`) aísla la telemetría de sesiones por `club_id`, y Microservicio 2 (`:5102`) agrega únicamente las métricas del club autenticado o del club seleccionado en Modo Soporte Operativo (`86bdb5f8`).
+
+---
+
+### RN-16 — Gobierno `SUPERADMIN`, suspensión en cascada y Modo Soporte Operativo
+
+- Exclusivo del rol `SUPERADMIN` (`/api/superadmin/*` y `/superadmin`): aprovisionamiento de nuevos clubes con sus sedes oficiales, planes iniciales y administrador inicial; gestión de administradores adicionales, desactivación y restablecimiento de clave; registro de pagos de licencia SaaS (`MENSUAL`, `SEMESTRAL`, `ANUAL`) y bitácora global (`2d8a018a`, `b5f19e6c`).
+- **Suspensión en cascada:** al marcar un club como `SUSPENDIDO_PAGO` (`Activo = false`), todos los roles del club (`ADMIN`, `CONTADOR`, `ENTRENADOR`, `MIEMBRO`) son bloqueados de inmediato tanto en login/renovación como en JWT abiertos (`403 ProblemDetails` con `code = "CLUB_SUSPENDED"`), sin impactar a ningún otro club (`c9bed972`). Al registrar el cobro de licencia con reactivación automática (o reactivar manualmente), todos los usuarios activos del club recuperan acceso al instante.
+- **Modo Soporte Operativo:** `SUPERADMIN` requiere enviar `X-Sportify-Club-Id` para operar sobre rutas administrativas de un club (sin esa cabecera, la API responde `400`). El frontend muestra un banner visible con botón para salir del modo soporte, y todas las acciones quedan trazadas en `AuditLogs` con la identidad real del `SUPERADMIN` y el `ClubId` intervenido.
+
+---
+
+### RN-17 — Carnet QR dinámico durante suspensión del club
+
+- `GET /api/carnet/verify/{qrToken}` evalúa en vivo el estado operativo del club del titular (`c9bed972`, `b5f19e6c`).
+- Si el club está suspendido en cascada (`!Club.EstaOperativo`), la verificación responde `EstadoCarnet = "CLUB_SUSPENDIDO"`, `ClubSuspendido = true` y `AptoBeneficiosComerciales = false`, mostrando *«CLUB SUSPENDIDO TEMPORALMENTE»* en `/carnet/verify/:qrToken`. Al reactivarse el club, el mismo QR retoma automáticamente su estado operativo (`ACTIVO` si el deportista está al día).
 
 ---
 
@@ -235,6 +261,9 @@ public class AttendanceController { }
 | RN-09 | AttendanceService       | [Authorize(ENTREN.)] | Menú oculto                | —                   |
 | RN-10 | ReceiptService          | ReceiptsController   | Solo su pago               | —                   |
 | RN-11 | VirtualCarnetService    | VirtualCarnetCtrl    | Aviso junto al código      | —                   |
-| RN-12 | LocationService         | [Authorize(ADMIN)]   | Doble confirmación traslado| FK sin cascada      |
+| RN-12 | LocationService         | [Authorize(ADMIN)]   | Doble confirmación traslado| FK sin cascada + `CodigoOficial` |
 | RN-13 | MembershipPlanService   | [Authorize(ADMIN)]   | Botones con el motivo      | FK sin cascada      |
 | RN-14 | AlertService            | AlertsController     | Popover filtrado por rol   | —                   |
+| RN-15 | TenantRlsMiddleware / DbContext | Transversal | Aislamiento por sesión / `X-Sportify-Club-Id` | `ClubId` + Global Query Filters |
+| RN-16 | SuperAdminService / ClubAccessEvaluator | SuperAdminController | Consola `/superadmin` + Banner Soporte | `Clubes`, `PagosLicenciaClub` |
+| RN-17 | VirtualCarnetService    | VirtualCarnetCtrl    | `PublicCarnetVerifyPage` (`CLUB_SUSPENDIDO`) | `Clubes.Activo` / `EstadoLicencia` |

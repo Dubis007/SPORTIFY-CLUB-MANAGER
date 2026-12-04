@@ -1,7 +1,7 @@
 # Guía de Instalación — SPORTIFY CLUB MANAGER
 
-> **Última actualización:** 2026-12-02  
-> **Arquitectura vigente:** API REST `.NET 10` (`:5000`) + Microservicios Node/TypeScript MS1 Auth (`:5101`) y MS2 Analítica (`:5102`) + Frontend React/Vite (`:5173`) + MariaDB/MySQL (`:3306`).
+> **Última actualización:** 2026-12-04  
+> **Arquitectura vigente:** API REST `.NET 10` (`:5000`, Multi-Club SaaS con `SUPERADMIN`) + Microservicios Node/TypeScript MS1 Auth (`:5101`) y MS2 Analítica (`:5102`) + Frontend React/Vite (`:5173`) + MariaDB/MySQL (`:3306`).
 
 ---
 
@@ -49,8 +49,10 @@ Para personalizar conexión o llaves locales, crea `backend/Sportify.Api/appsett
 | `Cors__AllowedOrigins__0` | Origen permitido del frontend (por defecto `http://localhost:5173`) |
 | `Microservices__Ms1AuthUrl` | URL de MS1 Auth (por defecto `http://localhost:5101`) |
 | `Microservices__Ms2ReportsUrl` | URL de MS2 Analítica (por defecto `http://localhost:5102`) |
+| `SuperAdmin__Email` | Correo de la cuenta propietaria `SUPERADMIN` (por defecto `superadmin@sportify.com`) |
+| `SuperAdmin__InitialPassword` | Contraseña inicial robusta para aprovisionar `SUPERADMIN` en entornos productivos nuevos |
 
-> **Importante para producción:** fuera de `Development`, tanto la API como los microservicios **rechazan arrancar** si faltan `JwtSettings__Secret`/`JWT_SECRET` o `EncryptionSettings__MasterKey`, si son cortas o si usan valores de ejemplo. Genera secretos propios con `openssl rand -base64 48` y **no cambies la llave AES** una vez que existan datos cifrados en base de datos.
+> **Importante para producción:** fuera de `Development`, tanto la API como los microservicios **rechazan arrancar** si faltan `JwtSettings__Secret`/`JWT_SECRET` o `EncryptionSettings__MasterKey`, si son cortas o si usan valores de ejemplo. Genera secretos propios con `openssl rand -base64 48` y **no cambies la llave AES** una vez que existan datos cifrados en base de datos. Para el modelo de comercialización, aislamiento por club y suspensión en cascada, consulta [`docs/arquitectura/guia_licencias_saas.md`](guia_licencias_saas.md).
 
 ### Microservicios (`backend/microservice`)
 
@@ -118,12 +120,13 @@ npm run dev
 
 | Rol | Correo inicial de desarrollo |
 | :--- | :--- |
+| **SUPERADMIN** | `superadmin@sportify.com` |
 | **ADMIN** | `admin@sportify.com` |
 | **CONTADOR** | `contador@sportify.com` |
 | **ENTRENADOR** | `entrenador@sportify.com` |
 | **MIEMBRO** | `miembro@sportify.com` |
 
-> Las contraseñas iniciales de desarrollo se inicializan únicamente en entornos locales nuevos y **no se publican en esta guía**; cámbialas desde el módulo de perfil o restablecimiento antes de cualquier despliegue.
+> Las contraseñas iniciales de desarrollo se inicializan únicamente en entornos locales nuevos y **no se publican en esta guía**; cámbialas desde el módulo de perfil o restablecimiento antes de cualquier despliegue. En `Development`, `MultiClubBootstrapHostedService` asegura automáticamente el esquema multi-club (`Clubes`, `PagosLicenciaClub`, `ClubId`, `Sedes.CodigoOficial`), el rol `SUPERADMIN` y la cuenta inicial `superadmin@sportify.com`.
 
 ---
 
